@@ -63,20 +63,33 @@ function listar(id,lista){
     $(id).append(b);
   });
 }
-function desenhaEquip(){
-  habs.forEach((h,i)=>{
-    const s=$('h'+i);
-    s.innerHTML='<option value="">Escolha a habilidade '+(i+1)+'</option>';
-    HAB.forEach(([nome])=>{
-      const o=new Option(nome);
-      o.disabled=(nome===habs[1-i]&&nome!=='Parrudeza')||(nome==='Sorte dos covardes'&&a[2]>1);
-      s.add(o);
-    });
-    if(h==='Sorte dos covardes'&&a[2]>1)habs[i]='';
-    s.value=habs[i];
-    $('d'+i).textContent=(HAB.find(x=>x[0]===habs[i])||[])[1]||'';
-    s.onchange=()=>{habs[i]=s.value;desenha()};
+const abertas=new Set(); // explicações abertas
+function desenhaHabs(){
+  if(a[2]>1)habs.forEach((h,i)=>{if(h==='Sorte dos covardes')habs[i]=''});
+  const cheias=habs.filter(Boolean).length;
+  $('ph').textContent=`Escolhidas: ${cheias} de 2`;
+  $('habs').innerHTML='';
+  HAB.forEach(([nome,desc],k)=>{
+    const vezes=habs.filter(h=>h===nome).length,presa=nome==='Sorte dos covardes'&&a[2]>1;
+    const d=document.createElement('div');d.className='hab'+(vezes?' sel':'');
+    d.innerHTML=`<button class="nome" aria-pressed="${!!vezes}"></button><button class="info" aria-label="O que faz ${nome}" aria-expanded="${abertas.has(k)}" aria-controls="exp${k}">i</button><p id="exp${k}"></p>`;
+    const [b,i]=d.querySelectorAll('button'),p=d.querySelector('p');
+    b.textContent=nome+(vezes>1?' (2 vezes)':vezes?' ✓':'')+(presa?' (exige Intelecto até 1)':'');
+    b.disabled=presa||(!vezes&&cheias>=2);
+    p.textContent=desc+(nome==='Parrudeza'?'. Toque de novo para pegar duas vezes.':'');
+    p.hidden=!abertas.has(k);
+    b.onclick=()=>{
+      // Parrudeza: toque repete; no limite, toque remove
+      if(vezes&&!(nome==='Parrudeza'&&cheias<2))habs.forEach((h,x)=>{if(h===nome)habs[x]=''});
+      else habs[habs.indexOf('')]=nome;
+      desenha();
+    };
+    i.onclick=()=>{p.hidden=!p.hidden;i.setAttribute('aria-expanded',!p.hidden);p.hidden?abertas.delete(k):abertas.add(k)};
+    $('habs').append(d);
   });
+}
+function desenhaEquip(){
+  desenhaHabs();
   linhas('mont',[['Potência','Força e velocidade do animal'],['Resistência','Cada ponto: +1 de Vida da montaria']],mont,3-soma(mont),3);
   $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
   listar('larmas',Object.assign(alocar(),{alvo:armas}));listar('litens',itens);
