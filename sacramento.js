@@ -16,7 +16,7 @@ const a=[0,0,0,0],n=ANT.map(()=>0);
 let etapa=0;
 const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
-const calc=()=>({vida:6+a[0],mov:1+a[1],acao:1+a[3]});
+const calc=()=>({vida:6+a[0]+parrudo(),mov:1+a[1],acao:1+a[3]});
 
 function linhas(caixa,itens,valores,sobra,max){
   $(caixa).innerHTML='';
@@ -40,10 +40,12 @@ function desenha(){
   $('pn').textContent=`Pontos para distribuir: ${sn}`;
   $('res').textContent=`Vida ${c.vida}, Dor 6, Movimentos ${c.mov}, Ações de Combate ${c.acao}, Defesa 5`;
   $('fim').textContent=`${$('nome').value}: Vida ${c.vida}, Movimentos ${c.mov}, Ações de Combate ${c.acao}.`;
+  desenhaEquip();
   document.querySelectorAll('section').forEach((s,i)=>s.hidden=i!==etapa);
   $('volta').hidden=!etapa;
-  $('prox').hidden=etapa===3;
-  $('prox').disabled=[!$('nome').value.trim(),sa!==0,sn!==0][etapa]||false;
+  $('prox').hidden=etapa===6;
+  $('aviso').textContent='';
+  $('prox').disabled=[!$('nome').value.trim(),sa!==0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001][etapa]||false;
 }
 $('nome').oninput=desenha;
 $('prox').onclick=()=>{etapa++;desenha();scrollTo(0,0)};
@@ -66,6 +68,26 @@ async function preencher(bytes){
     const r=cx.acroField.getWidgets()[0].getRectangle();
     doc.getPage(0).drawCircle({x:r.x+r.width/2,y:r.y+r.height/2,size:3,color:PDFLib.rgb(.62,.11,.07)});
   }));
+  texto('textarea_11lkas',habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[1].replace(/−/g,'-')).join('\n'));
+  const limpo=s=>s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'');
+  texto('text_52roeh',limpo($('mnome').value));
+  texto('text_53qekg',mont[0]);texto('text_72patf',mont[1]);texto('text_73jqtw','0/'+(6+mont[1]));
+  // a ficha oficial tem 9 linhas de item + dinheiro; o que passar vai junto na 9ª
+  const linha=itens.map(x=>({nome:x.nome,esp:espTxt(x.esp)}));
+  if(linha.length>9)linha.splice(8,linha.length,{nome:linha.slice(8).map(x=>x.nome).join(', '),esp:''});
+  linha.push({nome:'Dinheiro: '+din(sobraGrana()),esp:''});
+  linha.forEach((x,i)=>{
+    texto('text_'+['41dzr','42pshe','43lbzm','44vtoq','45srfm','46mjon','47xbvf','48izju','49qcni','50lxvf'][i],limpo(x.nome));
+    texto('text_'+['32wccf','33wbmg','34tkhm','35zgbc','36huub','37algz','38kkgy','39zhgz','40aget','31obry'][i],x.esp);
+  });
+  // a ficha tem 4 linhas de armas; o que passar vai junto na 4ª
+  const lin=alocar().map(x=>({nome:x.nome,dano:x.dano,esp:x.esp?espTxt(x.esp):'—'}));
+  if(lin.length>4){const r=lin.splice(3);lin.push({nome:r.map(x=>x.nome).join(', '),dano:r.map(x=>x.dano).join('; '),esp:r.map(x=>x.esp).join('; ')})}
+  lin.forEach((x,i)=>{
+    texto('text_'+['22lrgh','19rivw','20njio','21qvus'][i],limpo(x.nome));
+    texto('text_'+['23islq','24bajf','25dpos','26lacw'][i],x.esp);
+    texto('text_'+['27doka','28qfev','29irxn','30uwll'][i],limpo(x.dano));
+  });
   return doc.save();
 }
 $('pdf').onclick=async()=>{
@@ -78,4 +100,4 @@ $('pdf').onclick=async()=>{
     $('msg').textContent='Ficha baixada. Veja nos downloads do celular.';
   }catch(e){$('msg').textContent='Não foi possível gerar o PDF. Confira a internet e se o arquivo sacramento.pdf está no site.'}
 };
-desenha();
+prepararEquip();

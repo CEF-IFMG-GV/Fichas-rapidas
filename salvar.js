@@ -1,0 +1,85 @@
+// Personagens ficam no próprio aparelho (localStorage). Sem servidor.
+const CHAVE='sacramento-personagens';
+let atual=novoId();
+function novoId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function ler(){try{const l=JSON.parse(localStorage.getItem(CHAVE));return Array.isArray(l)?l:[]}catch(e){return[]}}
+function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));return true}catch(e){alert('Este navegador não deixou salvar. Saia da aba anônima e tente de novo.');return false}}
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,etapa});
+
+// dados de link ou backup vêm de fora: confere tudo antes de usar
+function carregar(d){
+  const int=(v,max)=>Math.min(max,Math.max(0,Math.floor(+v)||0));
+  const txt=(v,max)=>String(v||'').slice(0,max);
+  const lista=v=>Array.isArray(v)?v:[];
+  const num=v=>Math.max(0,+v||0);
+  $('nome').value=txt(d.nome,30);$('mnome').value=txt(d.mnome,24);
+  let resto=4;a.forEach((_,i)=>{a[i]=int(lista(d.a)[i],resto);resto-=a[i]});
+  n.forEach((_,i)=>n[i]=int(lista(d.n)[i],2));
+  habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=HAB.some(x=>x[0]===h)?h:''});
+  resto=3;mont.forEach((_,i)=>{mont[i]=int(lista(d.mont)[i],resto);resto-=mont[i]});
+  armas.splice(0,armas.length,...lista(d.armas).slice(0,20).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30)})));
+  itens.splice(0,itens.length,...lista(d.itens).slice(0,60).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
+  atual=/^[a-z0-9]{6,20}$/.test(d.id)?d.id:novoId();
+  etapa=int(d.etapa,6);
+  desenha();
+}
+const avisar=t=>$('aviso').textContent=t;
+function mostrarLista(){
+  const l=ler();$('lista').innerHTML='';
+  if(!l.length)$('lista').textContent='Nenhum personagem salvo neste aparelho.';
+  l.forEach(p=>{
+    const d=document.createElement('div');d.className='l';
+    d.innerHTML='<div><b></b></div><button>Abrir</button><button aria-label="Excluir">✕</button>';
+    d.querySelector('b').textContent=p.nome||'Sem nome';
+    const [abrir,apagar]=d.querySelectorAll('button');
+    abrir.onclick=()=>{carregar(p);$('meus').open=false};
+    apagar.onclick=()=>{if(confirm(`Excluir ${p.nome||'este personagem'}?`)){gravar(ler().filter(x=>x.id!==p.id));mostrarLista()}};
+    $('lista').append(d);
+  });
+}
+$('salvar').onclick=()=>{
+  if(!$('nome').value.trim())return avisar('Dê um nome ao personagem antes de salvar.');
+  const l=ler().filter(x=>x.id!==atual);l.push(estado());
+  if(gravar(l)){mostrarLista();avisar('Personagem salvo neste aparelho.')}
+};
+$('novo').onclick=()=>{
+  if(!confirm('Começar outro? O que não foi salvo será perdido.'))return;
+  carregar({});$('meus').open=false;
+};
+const codificar=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const decodificar=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+$('link').onclick=async()=>{
+  const url=location.href.split('#')[0]+'#p='+codificar(estado());
+  try{
+    if(navigator.share)await navigator.share({title:'Personagem de Sacramento',url});
+    else{await navigator.clipboard.writeText(url);avisar('Link copiado.')}
+  }catch(e){if(e.name!=='AbortError')prompt('Copie o link:',url)}
+};
+$('exportar').onclick=()=>{
+  const l=ler();
+  if(!l.length)return alert('Salve um personagem antes de fazer o backup.');
+  baixar(JSON.stringify(l),'backup-sacramento.json','application/json');
+};
+$('arquivo').onchange=async()=>{
+  try{
+    const vindos=JSON.parse(await $('arquivo').files[0].text());
+    const validos=vindos.filter(p=>p&&typeof p.id==='string');
+    if(!validos.length)throw 0;
+    const l=ler().filter(x=>!validos.some(p=>p.id===x.id));
+    if(gravar([...l,...validos])){mostrarLista();alert(`${validos.length} personagem(ns) restaurado(s).`)}
+  }catch(e){alert('Esse arquivo não é um backup válido.')}
+  $('arquivo').value='';
+};
+function abrirLink(){
+  if(!location.hash.startsWith('#p='))return false;
+  try{
+    const d=decodificar(location.hash.slice(3));
+    carregar(d);
+    history.replaceState(null,'',location.pathname);
+    avisar('Personagem aberto pelo link. Toque em "Salvar personagem" para guardar.');
+    return true;
+  }catch(e){return false}
+}
+mostrarLista();
+if(!abrirLink())desenha();
+addEventListener('hashchange',abrirLink);
