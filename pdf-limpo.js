@@ -29,7 +29,7 @@ async function pdfLimpo(){
   bolinhas('Vida',c.vida);bolinhas('Dor',6);
   txt(`Defesa 5     Movimentos ${c.mov}     Ações de Combate ${c.acao}`,{f:B,t:13});
   titulo('Armas');
-  alocar().forEach(x=>txt(`${x.nome}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12}));
+  agrupar(alocar(),x=>x.nome+'|'+x.onde).forEach(x=>txt(`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12}));
   if(!armas.length)txt('Nenhuma');
   titulo('Atributos');txt(ATR.map((x,i)=>`${x[0]} ${a[i]}`).join('     '));
   titulo('Antecedentes');txt(ANT.map((x,i)=>`${x[0]} ${n[i]}`).join('     '));
@@ -39,7 +39,7 @@ async function pdfLimpo(){
   txt(`${$('mnome').value.trim()||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}`);
   bolinhas('Vida da montaria',6+mont[1]);
   titulo(`Mochila (dinheiro: ${din(sobraGrana())})`);
-  itens.forEach(x=>txt(x.esp?`${x.nome}  [${espTxt(x.esp)} linha]`:x.nome));
+  agrupar(itens).forEach(x=>txt(x.total?`${comQtd(x)}  [${espTxt(x.total)} linha(s)]`:comQtd(x)));
   return doc.save();
 }
 const arquivoNome=()=>($('nome').value.trim().toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-')||'personagem');

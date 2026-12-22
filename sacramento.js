@@ -73,7 +73,7 @@ async function preencher(bytes){
   texto('text_52roeh',limpo($('mnome').value));
   texto('text_53qekg',mont[0]);texto('text_72patf',mont[1]);texto('text_73jqtw','0/'+(6+mont[1]));
   // a ficha oficial tem 9 linhas de item + dinheiro; o que passar vai junto na 9ª
-  const linha=itens.map(x=>({nome:x.nome,esp:espTxt(x.esp)}));
+  const linha=agrupar(itens).map(x=>({nome:comQtd(x),esp:espTxt(x.total)}));
   if(linha.length>9)linha.splice(8,linha.length,{nome:linha.slice(8).map(x=>x.nome).join(', '),esp:''});
   linha.push({nome:'Dinheiro: '+din(sobraGrana()),esp:''});
   linha.forEach((x,i)=>{
@@ -81,7 +81,7 @@ async function preencher(bytes){
     texto('text_'+['32wccf','33wbmg','34tkhm','35zgbc','36huub','37algz','38kkgy','39zhgz','40aget','31obry'][i],x.esp);
   });
   // a ficha tem 4 linhas de armas; o que passar vai junto na 4ª
-  const lin=alocar().map(x=>({nome:x.nome,dano:x.dano,esp:x.esp?espTxt(x.esp):'—'}));
+  const lin=agrupar(alocar(),x=>x.nome+'|'+x.onde).map(x=>({nome:comQtd(x),dano:x.dano,esp:espTxt(x.total)}));
   if(lin.length>4){const r=lin.splice(3);lin.push({nome:r.map(x=>x.nome).join(', '),dano:r.map(x=>x.dano).join('; '),esp:r.map(x=>x.esp).join('; ')})}
   lin.forEach((x,i)=>{
     texto('text_'+['22lrgh','19rivw','20njio','21qvus'][i],limpo(x.nome));

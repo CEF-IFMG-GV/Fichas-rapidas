@@ -30,4 +30,4 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .busca{position:relative}.busca input{padding-left:46px;min-height:52px}
 .busca svg{position:absolute;left:14px;top:50%;width:22px;height:22px;transform:translateY(-50%);fill:none;stroke:var(--t);stroke-width:2.5;pointer-events:none}
 .cat{margin:8px 0}.cat summary{border-bottom:2px solid var(--t)}
-.cat .l button{width:auto;padding:0 12px;font-size:.95rem}
+.l button{font-size:1.3rem}
