@@ -26,3 +26,8 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .hab.sel{background:var(--t)}.hab.sel .nome,.hab.sel p{color:var(--c)}
 .hab .info{position:absolute;top:4px;right:4px;width:44px;min-height:44px;margin:0;padding:0;border-radius:50%;background:var(--c);color:var(--t);font:italic 700 1.1rem Georgia,serif}
 .hab p{margin:0;padding:0 12px 12px}
+.bolsa{position:sticky;top:0;z-index:2;background:var(--f);padding:4px 0;border-bottom:2px solid var(--t)}.bolsa p{margin:4px 0}
+.busca{position:relative}.busca input{padding-left:46px;min-height:52px}
+.busca svg{position:absolute;left:14px;top:50%;width:22px;height:22px;transform:translateY(-50%);fill:none;stroke:var(--t);stroke-width:2.5;pointer-events:none}
+.cat{margin:8px 0}.cat summary{border-bottom:2px solid var(--t)}
+.cat .l button{width:auto;padding:0 12px;font-size:.95rem}

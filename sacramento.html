@@ -10,11 +10,13 @@
 <section hidden><h2>Antecedentes</h2><p>São as coisas que seu personagem sabe fazer. No nível 1, o máximo é 2 em cada.</p><p class="p" id="pn"></p><div id="ant"></div></section>
 <section hidden><h2>Habilidades</h2><p>Escolha duas. Toque no nome para escolher e no "i" para ler o que faz.</p><p class="p" id="ph"></p><div id="habs"></div></section>
 <section hidden><h2>Montaria</h2><input id="mnome" maxlength="24" placeholder="Nome da montaria" aria-label="Nome da montaria"><p class="p" id="pm"></p><div id="mont"></div></section>
-<section hidden><h2>Armas e itens</h2><p class="p" id="grana"></p><p>Primeira compra: os preços são os máximos do livro.</p>
-<select id="arma" aria-label="Arma"></select><button id="addarma">Comprar arma</button><div id="larmas"></div>
-<select id="cat" aria-label="Item do catálogo"></select><label id="vestirl" class="marca"><input id="vestir" type="checkbox" checked> Vou vestir (não ocupa a mochila)</label><button id="addcat">Comprar item</button>
-<details><summary>Item que não está na lista</summary><input id="item" maxlength="30" placeholder="Nome do item" aria-label="Nome do item"><input id="preco" type="number" min="0" step="any" placeholder="Preço em $" aria-label="Preço"><select id="esp" aria-label="Espaço que ocupa"><option value="1">1 linha</option><option value="0.5">½ linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option><option value="0">Não ocupa espaço</option></select><button id="additem">Comprar este item</button></details>
-<div id="litens"></div></section>
+<section hidden><h2>Armas e itens</h2><div class="bolsa"><p class="p" id="grana"></p><p id="comprado" role="status"></p></div>
+<p>Primeira compra: os preços são os máximos do livro. No máximo 3 armas.</p>
+<div id="larmas"></div><div id="litens"></div>
+<div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><input id="busca" type="search" placeholder="Pesquisar em todas as categorias" aria-label="Pesquisar item" autocomplete="off"></div>
+<label class="marca"><input id="vestir" type="checkbox" checked> Vestir as roupas que eu comprar (não ocupam a mochila)</label>
+<div id="catalogo"></div><p id="nada" hidden>Nada encontrado. Use "Item que não está na lista".</p>
+<details><summary>Item que não está na lista</summary><input id="item" maxlength="30" placeholder="Nome do item" aria-label="Nome do item"><input id="preco" type="number" min="0" step="any" placeholder="Preço em $" aria-label="Preço"><select id="esp" aria-label="Espaço que ocupa"><option value="1">1 linha</option><option value="0.5">½ linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option><option value="0">Não ocupa espaço</option></select><button id="additem">Comprar este item</button></details></section>
 <section hidden><h2>Sua ficha está pronta</h2><p id="fim"></p><button id="limpo">Baixar PDF limpo (para a sessão)</button><button id="pdf" class="sec">Baixar ficha oficial em PDF</button><p id="msg" role="status"></p></section>
 <p id="aviso" role="status"></p>
 <button id="prox">Continuar</button><button id="volta" class="sec" hidden>Etapa anterior</button>

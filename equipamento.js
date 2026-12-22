@@ -34,12 +34,13 @@ const gasto=()=>[...armas,...itens].reduce((s,x)=>s+centavos(x.preco),0)/100;
 const sobraGrana=()=>(centavos(200)-centavos(gasto()))/100;
 const din=v=>'$'+(Number.isInteger(v)?v:v.toFixed(2).replace('.',','));
 const espTxt=e=>!e?'—':e===.5?'½':Number.isInteger(e)?String(e):'1/'+Math.round(1/e);
-// até 4 armas e 1 arma branca. Com coldre, bandoleira ou bainha livre, não ocupa a mochila
+// até 3 armas, de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
 const BRANCAS=['Faca','Sabre','Lança','Machadinha','Machado de lenha','Martelo de mão'];
 const NO_COLDRE=['Revólver','Garrucha','Pistola automática','Magnum de cano alongado','Mauser C69','Derringer','Espingarda de cano serrado'];
 const NA_BANDOLEIRA=['Fuzil','Espingarda','Carabina de repetição'];
 const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Explosivos (TNT/dinamite)':.5};
 const tipoArma=x=>x.nome.startsWith('Explosivos')?'explosivo':BRANCAS.includes(x.nome)?'branca':'arma';
+const qtdArmas=()=>armas.filter(x=>tipoArma(x)!=='explosivo').length;
 function alocar(lista=armas){
   const tem=nome=>itens.filter(x=>x.nome.toLowerCase()===nome).length;
   const livre={coldre:tem('coldre'),bandoleira:Math.min(2,tem('bandoleira')),bainha:tem('bainha')};
@@ -93,39 +94,58 @@ function desenhaEquip(){
   linhas('mont',[['Potência','Força e velocidade do animal'],['Resistência','Cada ponto: +1 de Vida da montaria']],mont,3-soma(mont),3);
   $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
   listar('larmas',Object.assign(alocar(),{alvo:armas}));listar('litens',itens);
-  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${+ocupado().toFixed(2)} de 10 linhas.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}`;
+  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${+ocupado().toFixed(2)} de 10 linhas. Armas: ${qtdArmas()} de 3.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}${qtdArmas()>3?' Remova armas até ficar com 3.':''}`;
+  $('comprado').textContent='';
 }
 function comprar(lista,x){
   if(centavos(x.preco)>centavos(sobraGrana()))return alert('Dinheiro insuficiente.');
-  if(lista===armas){
-    const t=tipoArma(x),qtd=armas.filter(y=>tipoArma(y)===t).length;
-    if(t==='arma'&&qtd>=4)return alert('Você já tem 4 armas, que é o máximo.');
-    if(t==='branca'&&qtd>=1)return alert('Você já tem 1 arma branca, que é o máximo.');
-  }
+  if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return alert('Você já tem 3 armas, que é o máximo.');
   const antes=ocupado();
   lista.push(x);
   if(ocupado()>10.001&&ocupado()>antes){lista.pop();return alert('Não há espaço na mochila.')}
   desenha();
+  $('comprado').textContent='Comprado: '+x.nome;
+  return true;
 }
+const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function prepararEquip(){
-  ARMAS.forEach((x,i)=>$('arma').add(new Option(`${x.nome}: ${din(x.preco)}, ${x.dano}`,i)));
-  $('addarma').onclick=()=>comprar(armas,{...ARMAS[$('arma').value]});
-  let g;
-  CATALOGO.forEach((x,i)=>{
-    if(!g||g.label!==x.g){g=document.createElement('optgroup');g.label=x.g;$('cat').append(g)}
-    g.append(new Option(`${x.nome}: ${din(x.preco)}`,i));
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:`${din(x.preco)}, ${x.dano}`,comprar:()=>comprar(armas,{...x})}))}];
+  CATALOGO.forEach(({g,nome,preco,esp})=>{
+    if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
+    grupos[grupos.length-1].itens.push({nome,info:din(preco)+(esp?`, ${espTxt(esp)} linha`:''),comprar:()=>{
+      const vestido=g==='Roupas'&&$('vestir').checked;
+      comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco,esp:vestido?0:esp});
+    }});
   });
-  const vestivel=()=>$('vestirl').hidden=CATALOGO[$('cat').value].g!=='Roupas';
-  $('cat').onchange=vestivel;vestivel();
-  $('addcat').onclick=()=>{
-    const {g,nome,preco,esp}=CATALOGO[$('cat').value],vestido=g==='Roupas'&&$('vestir').checked;
-    comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco,esp:vestido?0:esp});
+  grupos.forEach(grupo=>{
+    const d=document.createElement('details');d.className='cat';
+    const s=document.createElement('summary');s.textContent=`${grupo.g} (${grupo.itens.length})`;d.append(s);
+    grupo.itens.forEach(x=>{
+      const l=document.createElement('div');l.className='l';
+      l.innerHTML='<div><b></b><small></small></div><button>Comprar</button>';
+      l.querySelector('b').textContent=x.nome;l.querySelector('small').textContent=x.info;
+      const b=l.querySelector('button');b.setAttribute('aria-label','Comprar '+x.nome);b.onclick=x.comprar;
+      d.append(l);x.linha=l;
+    });
+    grupo.el=d;$('catalogo').append(d);
+  });
+  let antes=null; // listas que estavam abertas antes da pesquisa
+  $('busca').oninput=()=>{
+    const q=semAcento($('busca').value.trim());
+    if(q&&!antes)antes=grupos.map(g=>g.el.open);
+    let total=0;
+    grupos.forEach((g,i)=>{
+      let achou=0;
+      g.itens.forEach(x=>{x.linha.hidden=!semAcento(x.nome).includes(q);if(!x.linha.hidden)achou++});
+      total+=achou;g.el.hidden=!achou;
+      if(q)g.el.open=true;else if(antes)g.el.open=antes[i];
+    });
+    if(!q)antes=null;
+    $('nada').hidden=!!total;
   };
   $('additem').onclick=()=>{
     const nome=$('item').value.trim();
     if(!nome)return;
-    const antes=itens.length;
-    comprar(itens,{nome,preco:Math.max(0,+$('preco').value||0),esp:+$('esp').value});
-    if(itens.length>antes)$('item').value=$('preco').value='';
+    if(comprar(itens,{nome,preco:Math.max(0,+$('preco').value||0),esp:+$('esp').value}))$('item').value=$('preco').value='';
   };
 }

@@ -45,7 +45,7 @@ function desenha(){
   $('volta').hidden=!etapa;
   $('prox').hidden=etapa===6;
   $('aviso').textContent='';
-  $('prox').disabled=[!$('nome').value.trim(),sa!==0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001][etapa]||false;
+  $('prox').disabled=[!$('nome').value.trim(),sa!==0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3][etapa]||false;
 }
 $('nome').oninput=desenha;
 $('prox').onclick=()=>{etapa++;desenha();scrollTo(0,0)};
