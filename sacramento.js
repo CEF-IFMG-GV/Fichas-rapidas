@@ -16,7 +16,7 @@ const a=[0,0,0,0],n=ANT.map(()=>0);
 let etapa=0;
 const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
-const calc=()=>({vida:6+a[0]+parrudo(),mov:1+a[1],acao:1+a[3]});
+const calc=()=>{const e=efetivo();return{vida:6+e.a[0]+parrudo()+e.vida,mov:1+e.a[1],acao:1+e.a[3]}};
 
 function linhas(caixa,itens,valores,sobra,max){
   $(caixa).innerHTML='';
@@ -32,6 +32,7 @@ function linhas(caixa,itens,valores,sobra,max){
   });
 }
 function desenha(){
+  podarEvolucao();
   // se o Intelecto baixar, remove antecedentes excedentes
   for(let i=n.length-1;soma(n)>totalAnt();i--){while(n[i]&&soma(n)>totalAnt())n[i]--}
   const sa=4-soma(a),sn=totalAnt()-soma(n),c=calc();
@@ -39,7 +40,7 @@ function desenha(){
   $('pa').textContent=`Pontos para distribuir: ${sa}`;
   $('pn').textContent=`Pontos para distribuir: ${sn}`;
   $('res').textContent=`Vida ${c.vida}, Dor 6, Movimentos ${c.mov}, Ações de Combate ${c.acao}, Defesa 5`;
-  $('fim').textContent=`${$('nome').value}: Vida ${c.vida}, Movimentos ${c.mov}, Ações de Combate ${c.acao}.`;
+  desenhaEvolucao();
   desenhaEquip();
   document.querySelectorAll('section').forEach((s,i)=>s.hidden=i!==etapa);
   $('volta').hidden=!etapa;
@@ -52,15 +53,15 @@ $('prox').onclick=()=>{etapa++;desenha();scrollTo(0,0)};
 $('volta').onclick=()=>{etapa--;desenha();scrollTo(0,0)};
 
 async function preencher(bytes){
-  const doc=await PDFLib.PDFDocument.load(bytes),f=doc.getForm(),c=calc();
+  const doc=await PDFLib.PDFDocument.load(bytes),f=doc.getForm(),c=calc(),e=efetivo();
   const texto=(id,v)=>f.getTextField(id).setText(String(v));
   // remove caracteres que a fonte do PDF não aceita (ex.: emojis)
   texto('text_2gdrn',$('nome').value.trim().replace(/[^\x20-\x7E\u00A0-\u00FF]/g,''));
-  ATR.forEach((x,i)=>texto(x[2],a[i]));
+  ATR.forEach((x,i)=>texto(x[2],e.a[i]));
   texto('text_7mjum',c.mov);texto('text_8ejwm',c.acao);
   texto('text_9kngf',5);texto('text_74xwsz','0/'+c.vida);
   const nomes=f.getFields().map(x=>x.getName());
-  ANT.forEach((x,i)=>x[2].split(' ').slice(0,n[i]).forEach(num=>
+  ANT.forEach((x,i)=>x[2].split(' ').slice(0,e.n[i]).forEach(num=>
     {
     const cx=f.getCheckBox(nomes.find(k=>k.startsWith(`checkbox_${num}`)&&!/\d/.test(k[9+num.length]||'')));
     cx.check();
@@ -68,12 +69,13 @@ async function preencher(bytes){
     const r=cx.acroField.getWidgets()[0].getRectangle();
     doc.getPage(0).drawCircle({x:r.x+r.width/2,y:r.y+r.height/2,size:3,color:PDFLib.rgb(.62,.11,.07)});
   }));
-  texto('textarea_11lkas',habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[1].replace(/−/g,'-')).join('\n'));
+  if(e.habs.length>3)f.getTextField('textarea_11lkas').setFontSize(7);
+  texto('textarea_11lkas',e.habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[1].replace(/−/g,'-')).join('\n'));
   const limpo=s=>s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'');
   texto('text_52roeh',limpo($('mnome').value));
   texto('text_53qekg',mont[0]);texto('text_72patf',mont[1]);texto('text_73jqtw','0/'+(6+mont[1]));
   // a ficha oficial tem 9 linhas de item + dinheiro; o que passar vai junto na 9ª
-  const linha=agrupar(itens).map(x=>({nome:comQtd(x),esp:espTxt(x.total)}));
+  const linha=agrupar(alocarItens(),x=>x.nome+'|'+x.preco+'|'+x.onde).map(x=>({nome:comQtd(x),esp:espTxt(x.total)}));
   if(linha.length>9)linha.splice(8,linha.length,{nome:linha.slice(8).map(x=>x.nome).join(', '),esp:''});
   linha.push({nome:'Dinheiro: '+din(sobraGrana()),esp:''});
   linha.forEach((x,i)=>{
@@ -81,7 +83,7 @@ async function preencher(bytes){
     texto('text_'+['32wccf','33wbmg','34tkhm','35zgbc','36huub','37algz','38kkgy','39zhgz','40aget','31obry'][i],x.esp);
   });
   // a ficha tem 4 linhas de armas; o que passar vai junto na 4ª
-  const lin=agrupar(alocar(),x=>x.nome+'|'+x.onde).map(x=>({nome:comQtd(x),dano:x.dano,esp:espTxt(x.total)}));
+  const lin=agrupar(alocar(),x=>x.nome+'|'+x.onde).map(x=>({nome:comQtd(x)+(BALAS[x.nome]?` (${BALAS[x.nome]} balas)`:''),dano:x.dano,esp:espTxt(x.total)}));
   if(lin.length>4){const r=lin.splice(3);lin.push({nome:r.map(x=>x.nome).join(', '),dano:r.map(x=>x.dano).join('; '),esp:r.map(x=>x.esp).join('; ')})}
   lin.forEach((x,i)=>{
     texto('text_'+['22lrgh','19rivw','20njio','21qvus'][i],limpo(x.nome));

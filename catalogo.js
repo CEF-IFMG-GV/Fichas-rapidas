@@ -110,6 +110,7 @@ Morfina (ampola)|100|.5
 Pomada de cavalo (pasta)|10|.5
 Tônico milagroso (frasco)|50|.5
 Unguento (pasta)|10|.5
+Unguento Cura Tudo (cura +1 Vida)|10|.5
 Xarope de tosse (frasco)|5|.5`),
 // roupas: ocupam ½ linha só se não estiverem vestidas
 ...grupo('Roupas',`
@@ -175,7 +176,9 @@ Proteção: panelas chumbadas (reduz 3, limite 4; -1 Mov., -2 Ações)|400|0`),
 ...grupo('Acessórios e munição',`
 Bainha|10|0
 Bandoleira|20|0
-Coldre|15|0
+Coldre de revólver|15|0
+Coldre de ombro|20|0
+Cinturão de bala|15|0
 Munição de revólver (12)|8|1
 Munição de espingarda (6)|10|1
 Munição de fuzil (6)|12|1`),
@@ -205,6 +208,8 @@ Estilingue|5|2 Dor
 Boleadeira|1|3 Dor
 Arco e flecha|25|1 Vida
 Faca|5|3 Dor
+Faca de caça|3|3 Dor
+Navalha|15|3 Dor
 Sabre|25|1 Vida
 Lança|25|1 Vida
 Machadinha|10|1 Vida
@@ -216,4 +221,9 @@ Mauser C69|4000|1 Vida
 Carabina de repetição|2000|2 Vida
 Derringer|300|1 Vida
 Espingarda de cano serrado|150|3 Vida
-Explosivos (TNT/dinamite)|40|5 Vida`.split('\n').map(l=>{const [nome,preco,dano]=l.split('|');return{nome,preco:+preco,dano}});
+Dinamite (unidade)|30|5 Vida
+Explosivos (TNT)|40|5 Vida`.split('\n').map(l=>{const [nome,preco,dano]=l.split('|');return{nome,preco:+preco,dano}});
+// balas que cada arma de fogo comporta; vem carregada na compra
+const BALAS={'Revólver':6,'Fuzil':5,'Espingarda':2,'Garrucha':1,'Pistola automática':11,'Magnum de cano alongado':6,'Mauser C69':15,'Carabina de repetição':7,'Derringer':2,'Espingarda de cano serrado':2};
+// importadas: só são vendidas nas cidades principais (bloqueadas na criação)
+const ESPECIAIS=['Pistola automática','Magnum de cano alongado','Mauser C69','Carabina de repetição','Derringer','Espingarda de cano serrado'];

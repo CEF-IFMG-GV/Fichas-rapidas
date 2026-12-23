@@ -58,33 +58,52 @@ function linhaContador(nome,info){
 const tirar=(lista,serve)=>{for(let i=lista.length-1;i>=0;i--)if(serve(lista[i])){lista.splice(i,1);return desenha()}};
 const contadores=[]; // atualizam os números nas listas do catálogo
 // até 3 armas, de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
-const BRANCAS=['Faca','Sabre','Lança','Machadinha','Machado de lenha','Martelo de mão'];
+const BRANCAS=['Faca','Faca de caça','Navalha','Sabre','Lança','Machadinha','Machado de lenha','Martelo de mão'];
 const NO_COLDRE=['Revólver','Garrucha','Pistola automática','Magnum de cano alongado','Mauser C69','Derringer','Espingarda de cano serrado'];
 const NA_BANDOLEIRA=['Fuzil','Espingarda','Carabina de repetição'];
-const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Explosivos (TNT/dinamite)':.5};
-const tipoArma=x=>x.nome.startsWith('Explosivos')?'explosivo':BRANCAS.includes(x.nome)?'branca':'arma';
+const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Explosivos (TNT/dinamite)':.5,'Explosivos (TNT)':.5,'Dinamite (unidade)':.5};
+const tipoArma=x=>/^(Explosivos|Dinamite)/.test(x.nome)?'explosivo':BRANCAS.includes(x.nome)?'branca':'arma';
 const qtdArmas=()=>armas.filter(x=>tipoArma(x)!=='explosivo').length;
 function alocar(lista=armas){
   const tem=nome=>itens.filter(x=>x.nome.toLowerCase()===nome).length;
-  const livre={coldre:tem('coldre'),bandoleira:Math.min(2,tem('bandoleira')),bainha:tem('bainha')};
+  const livre={coldre:tem('coldre')+tem('coldre de revólver')+tem('coldre de ombro'),bandoleira:Math.min(2,tem('bandoleira')),bainha:tem('bainha')};
   return lista.map(x=>{
     const onde=NO_COLDRE.includes(x.nome)?'coldre':NA_BANDOLEIRA.includes(x.nome)?'bandoleira':BRANCAS.includes(x.nome)?'bainha':'';
     if(onde&&livre[onde]>0){livre[onde]--;return{...x,onde,esp:0}}
     return{...x,onde:'',esp:ESP_ARMA[x.nome]??1};
   });
 }
+// munição vai primeiro para o cinturão (36 de revólver) ou bandoleira (24 de fuzil/espingarda)
+function alocarItens(){
+  const tem=(...nomes)=>itens.filter(x=>nomes.includes(x.nome.toLowerCase())).length;
+  let cinto=36*Math.max(tem('coldre','coldre de revólver'),tem('cinturão de bala')),band=24*Math.min(2,tem('bandoleira'));
+  return itens.map(x=>{
+    const m=x.nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)/);
+    if(!m)return{...x,onde:''};
+    const balas=+m[2];
+    if(m[1]==='revólver'){if(cinto>=balas){cinto-=balas;return{...x,esp:0,onde:'no cinturão'}}}
+    else if(band>=balas){band-=balas;return{...x,esp:0,onde:'na bandoleira'}}
+    return{...x,onde:''};
+  });
+}
 const somaEsp=l=>l.reduce((s,x)=>s+x.esp,0);
-const ocupado=()=>somaEsp(itens)+somaEsp(alocar());
+const ocupado=()=>somaEsp(alocarItens())+somaEsp(alocar());
+const balasTxt=nome=>BALAS[nome]?`, carregada com ${BALAS[nome]} ${BALAS[nome]>1?'balas':'bala'}`:'';
 const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.esp?'na mochila, '+espTxt(x.esp)+' linha':'sem espaço';
-const parrudo=()=>2*habs.filter(h=>h==='Parrudeza').length;
+const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
 
 function listar(id,lista){
   $(id).innerHTML='';
   const ehArma=lista===armas,postas=ehArma?alocar():[];
   agrupar(lista,ehArma?x=>x.nome:undefined).forEach(g=>{
     const igual=x=>x.nome===g.nome&&(ehArma||(x.preco===g.preco&&x.esp===g.esp));
-    const info=ehArma?`Dano ${g.dano}, ${[...new Set(postas.filter(igual).map(ondeTxt))].join('; ')}. ${din(g.preco)} cada`
-      :`${din(g.preco)} cada${g.total?', '+espTxt(g.total)+' linha(s) no total':''}`;
+    let info;
+    if(ehArma)info=`Dano ${g.dano}${balasTxt(g.nome)}, ${[...new Set(postas.filter(igual).map(ondeTxt))].join('; ')}. ${din(g.preco)} cada`;
+    else{
+      const meus=alocarItens().filter((x,i)=>igual(itens[i])),total=somaEsp(meus);
+      const onde=[...new Set(meus.map(x=>x.onde).filter(Boolean))].join(', ');
+      info=`${din(g.preco)} cada${onde?', '+onde:''}${total?', '+espTxt(total)+' linha(s) na mochila':''}`;
+    }
     const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
     r.menos.onclick=()=>tirar(lista,igual);
     r.mais.onclick=()=>comprar(lista,{...[...lista].reverse().find(igual)});
@@ -92,28 +111,36 @@ function listar(id,lista){
   });
 }
 const abertas=new Set(); // explicações abertas
+function cartoes(caixa,{vezes,bloqueio,cheio,escolher}){
+  $(caixa).innerHTML='';
+  HAB.forEach(([nome,desc],k)=>{
+    const v=vezes(nome),presa=bloqueio(nome),chave=caixa+k;
+    const d=document.createElement('div');d.className='hab'+(v?' sel':'');
+    d.innerHTML=`<button class="nome" aria-pressed="${!!v}"></button><button class="info" aria-label="O que faz ${nome}" aria-expanded="${abertas.has(chave)}">i</button><p></p>`;
+    const [b,i]=d.querySelectorAll('button'),p=d.querySelector('p');
+    b.textContent=nome+(v>1?` (${v} vezes)`:v?' ✓':'')+(presa?` (${presa})`:'');
+    b.disabled=!!presa||(!v&&cheio);
+    p.textContent=desc+(nome==='Parrudeza'?'. Pode ser escolhida mais de uma vez.':'');
+    p.hidden=!abertas.has(chave);
+    b.onclick=()=>escolher(nome,v);
+    i.onclick=()=>{p.hidden=!p.hidden;i.setAttribute('aria-expanded',!p.hidden);p.hidden?abertas.delete(chave):abertas.add(chave)};
+    $(caixa).append(d);
+  });
+}
 function desenhaHabs(){
   if(a[2]>1)habs.forEach((h,i)=>{if(h==='Sorte dos covardes')habs[i]=''});
   const cheias=habs.filter(Boolean).length;
   $('ph').textContent=`Escolhidas: ${cheias} de 2`;
-  $('habs').innerHTML='';
-  HAB.forEach(([nome,desc],k)=>{
-    const vezes=habs.filter(h=>h===nome).length,presa=nome==='Sorte dos covardes'&&a[2]>1;
-    const d=document.createElement('div');d.className='hab'+(vezes?' sel':'');
-    d.innerHTML=`<button class="nome" aria-pressed="${!!vezes}"></button><button class="info" aria-label="O que faz ${nome}" aria-expanded="${abertas.has(k)}" aria-controls="exp${k}">i</button><p id="exp${k}"></p>`;
-    const [b,i]=d.querySelectorAll('button'),p=d.querySelector('p');
-    b.textContent=nome+(vezes>1?' (2 vezes)':vezes?' ✓':'')+(presa?' (exige Intelecto até 1)':'');
-    b.disabled=presa||(!vezes&&cheias>=2);
-    p.textContent=desc+(nome==='Parrudeza'?'. Toque de novo para pegar duas vezes.':'');
-    p.hidden=!abertas.has(k);
-    b.onclick=()=>{
+  cartoes('habs',{
+    vezes:nome=>habs.filter(h=>h===nome).length,
+    bloqueio:nome=>nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
+    cheio:cheias>=2,
+    escolher:(nome,v)=>{
       // Parrudeza: toque repete; no limite, toque remove
-      if(vezes&&!(nome==='Parrudeza'&&cheias<2))habs.forEach((h,x)=>{if(h===nome)habs[x]=''});
+      if(v&&!(nome==='Parrudeza'&&cheias<2))habs.forEach((h,x)=>{if(h===nome)habs[x]=''});
       else habs[habs.indexOf('')]=nome;
       desenha();
-    };
-    i.onclick=()=>{p.hidden=!p.hidden;i.setAttribute('aria-expanded',!p.hidden);p.hidden?abertas.delete(k):abertas.add(k)};
-    $('habs').append(d);
+    }
   });
 }
 function desenhaEquip(){
@@ -126,6 +153,7 @@ function desenhaEquip(){
 }
 function comprar(lista,x){
   if(centavos(x.preco)>centavos(sobraGrana()))return alert('Dinheiro insuficiente.');
+  if(lista===armas&&ESPECIAIS.includes(x.nome))return alert('Item especial: só é vendido nas cidades principais.');
   if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return alert('Você já tem 3 armas, que é o máximo.');
   const antes=ocupado();
   lista.push(x);
@@ -136,7 +164,7 @@ function comprar(lista,x){
 }
 const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function prepararEquip(){
-  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:`${din(x.preco)}, ${x.dano}`,lista:armas,igual:y=>y.nome===x.nome,comprar:()=>comprar(armas,{...x})}))}];
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:ESPECIAIS.includes(x.nome)?`Bloqueado: só em cidades principais. ${din(x.preco)}, ${x.dano}`:`${din(x.preco)}, ${x.dano}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x})}))}];
   CATALOGO.forEach(({g,nome,preco,esp})=>{
     if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
     grupos[grupos.length-1].itens.push({nome,info:din(preco)+(esp?`, ${espTxt(esp)} linha`:''),lista:itens,igual:y=>y.preco===preco&&(y.nome===nome||y.nome===nome+' (vestindo)'),comprar:()=>{
@@ -150,7 +178,7 @@ function prepararEquip(){
     grupo.itens.forEach(x=>{
       const r=linhaContador(x.nome,x.info);
       r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
-      contadores.push(()=>{const q=x.lista.filter(x.igual).length;r.qtd.textContent=q;r.menos.disabled=!q});
+      contadores.push(()=>{const q=x.lista.filter(x.igual).length;r.qtd.textContent=q;r.menos.disabled=!q;r.mais.disabled=!!x.trava});
       d.append(r.l);x.linha=r.l;
     });
     grupo.el=d;$('catalogo').append(d);

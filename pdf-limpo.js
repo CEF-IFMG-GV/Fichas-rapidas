@@ -19,27 +19,30 @@ async function pdfLimpo(){
   const titulo=s=>{espaco(50);y-=8;txt(s,{f:B,t:14,cor:vermelho});p.drawLine({start:{x:M,y:y+2},end:{x:M+W,y:y+2},thickness:1,color:vermelho});y-=6};
   const bolinhas=(rotulo,qtd)=>{
     espaco(26);p.drawText(rotulo,{x:M,y:y-13,size:12,font:B,color:preto});
-    for(let i=0;i<qtd;i++)p.drawCircle({x:M+130+i*24,y:y-9,size:9,borderWidth:1.5,borderColor:preto});
+    for(let i=0;i<qtd;i++)p.drawCircle({x:M+130+i*Math.min(24,(W-140)/qtd),y:y-9,size:9,borderWidth:1.5,borderColor:preto});
     y-=26;
   };
-  const c=calc();
+  const c=calc(),e=efetivo();
   txt($('nome').value.trim()||'Sem nome',{f:B,t:22});
-  txt('Sacramento RPG, nível 1',{t:10});
+  txt('Sacramento RPG, nível '+e.nivel,{t:10});
   titulo('Em combate');
   bolinhas('Vida',c.vida);bolinhas('Dor',6);
   txt(`Defesa 5     Movimentos ${c.mov}     Ações de Combate ${c.acao}`,{f:B,t:13});
   titulo('Armas');
-  agrupar(alocar(),x=>x.nome+'|'+x.onde).forEach(x=>txt(`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12}));
+  agrupar(alocar(),x=>x.nome+'|'+x.onde).forEach(x=>{txt(`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12});
+    // um círculo por bala, para marcar os tiros (uma fileira por arma)
+    for(let i=0;BALAS[x.nome]&&i<x.qtd;i++)bolinhas('Balas',BALAS[x.nome]);
+  });
   if(!armas.length)txt('Nenhuma');
-  titulo('Atributos');txt(ATR.map((x,i)=>`${x[0]} ${a[i]}`).join('     '));
-  titulo('Antecedentes');txt(ANT.map((x,i)=>`${x[0]} ${n[i]}`).join('     '));
+  titulo('Atributos');txt(ATR.map((x,i)=>`${x[0]} ${e.a[i]}`).join('     '));
+  titulo('Antecedentes');txt(ANT.map((x,i)=>`${x[0]} ${e.n[i]}`).join('     '));
   titulo('Habilidades');
-  habs.filter(Boolean).forEach(h=>{txt(h,{f:B});txt(HAB.find(x=>x[0]===h)[1].replace(/−/g,'-'))});
+  [...new Set(e.habs)].forEach(h=>{const v=e.habs.filter(x=>x===h).length;txt(v>1?`${h} (${v} vezes)`:h,{f:B});txt(HAB.find(x=>x[0]===h)[1].replace(/−/g,'-'))});
   titulo('Montaria');
   txt(`${$('mnome').value.trim()||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}`);
   bolinhas('Vida da montaria',6+mont[1]);
   titulo(`Mochila (dinheiro: ${din(sobraGrana())})`);
-  agrupar(itens).forEach(x=>txt(x.total?`${comQtd(x)}  [${espTxt(x.total)} linha(s)]`:comQtd(x)));
+  agrupar(alocarItens(),x=>x.nome+'|'+x.preco+'|'+x.onde).forEach(x=>txt(comQtd(x)+(x.onde?` (${x.onde})`:'')+(x.total?`  [${espTxt(x.total)} linha(s)]`:'')));
   return doc.save();
 }
 const arquivoNome=()=>($('nome').value.trim().toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-')||'personagem');
