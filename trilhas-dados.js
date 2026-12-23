@@ -19,7 +19,7 @@ passos:['Fazer uma façanha que prove à gangue que ainda sou útil','Causar 3 p
 {nome:'Ambição',leva:'Leva ao topo do Oeste: você enfrenta os melhores, faz nome e disputa o combate decisivo, podendo perder alguém no caminho.',
 inicio:'Vou me tornar o [maior, melhor, mais rápido] [duelista, jogador, bandido] que já pisou no Oeste.',
 passos:['Encontrar e enfrentar 3 outros [duelistas, jogadores, bandidos]','Perder alguém importante por causa da ambição (não pode ser o primeiro)','Fazer 3 grandes nomes conhecerem minha reputação','Ficar amigo de [rival, xerife ou bandido] com a mesma ambição','Causar 3 problemas à gangue por causa da ambição','Vencer o combate final e me tornar o número um do Oeste']}];
-const PREMIO='Recompensa: +1 Habilidade, um bônus de +2 (confira qual na p. 43) e uma carta a mais na Iniciativa, ficando com a melhor.';
+const PREMIO='Recompensa: +1 Habilidade, +2 círculos de Vida e uma carta a mais na Iniciativa, ficando com a melhor.';
 const NAO_PRIMEIRO='5-1';
 // trilha salva no personagem: {livre, base, passos:['t-i' x6], feito:[x6], lac:{}}
 function novaTrilha(base,livre){return{livre:!!livre,base,passos:[0,1,2,3,4,5].map(i=>base+'-'+i),feito:[0,0,0,0,0,0],lac:{}}}
