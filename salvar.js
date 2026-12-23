@@ -1,10 +1,12 @@
 // Personagens ficam no próprio aparelho (localStorage). Sem servidor.
 const CHAVE='sacramento-personagens';
-let atual=novoId();
+let atual=novoId(),trilhaLida=null;
 function novoId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function ler(){try{const l=JSON.parse(localStorage.getItem(CHAVE));return Array.isArray(l)?l:[]}catch(e){return[]}}
 function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));return true}catch(e){alert('Este navegador não deixou salvar. Saia da aba anônima e tente de novo.');return false}}
-const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,etapa});
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,etapa,trilha:trilhaAtual()});
+// a trilha é editada em trilha.html: vale a que está salva
+function trilhaAtual(){const p=ler().find(x=>x.id===atual);return p?conferirTrilha(p.trilha):trilhaLida}
 
 // dados de link ou backup vêm de fora: confere tudo antes de usar
 function carregar(d){
@@ -23,6 +25,7 @@ function carregar(d){
     hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',
     atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
   nova=null;
+  trilhaLida=conferirTrilha(d.trilha);
   atual=/^[a-z0-9]{6,20}$/.test(d.id)?d.id:novoId();
   etapa=int(d.etapa,6);
   desenha();

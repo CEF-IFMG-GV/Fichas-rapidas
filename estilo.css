@@ -32,3 +32,6 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .cat{margin:8px 0}.cat summary{border-bottom:2px solid var(--t)}
 .l button{font-size:1.3rem}
 #fim{white-space:pre-line}select.escolha{margin-bottom:12px}
+.detalhe{padding:0 12px 8px}.hab .detalhe p{padding:0 0 8px}.hab.sel .detalhe{color:var(--c)}
+.passo{margin:8px 0;padding:10px;background:var(--c);border:2px solid var(--t)}.passo p{margin:4px 0}
+#aviso{font-weight:700}

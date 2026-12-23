@@ -38,6 +38,11 @@ async function pdfLimpo(){
   titulo('Antecedentes');txt(ANT.map((x,i)=>`${x[0]} ${e.n[i]}`).join('     '));
   titulo('Habilidades');
   [...new Set(e.habs)].forEach(h=>{const v=e.habs.filter(x=>x===h).length;txt(v>1?`${h} (${v} vezes)`:h,{f:B});txt(HAB.find(x=>x[0]===h)[1].replace(/−/g,'-'))});
+  const tr=trilhaAtual();
+  if(tr){titulo(tr.livre?'Trilha de Redenção (modificada)':'Trilha de '+TRILHAS[tr.base].nome);
+    txt(preenchido(tr.base+'-p',tr.lac),{f:B});
+    tr.passos.forEach((r,i)=>txt(`${tr.feito[i]?'[X]':'[  ]'} ${i+1}. ${r?preenchido(r,tr.lac):'________________'}`));
+  }
   titulo('Montaria');
   txt(`${$('mnome').value.trim()||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}`);
   bolinhas('Vida da montaria',6+mont[1]);
