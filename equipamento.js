@@ -136,7 +136,7 @@ function desenhaHabs(){
   $('ph').textContent=`Escolhidas: ${cheias} de 2`;
   cartoes('habs',{
     vezes:nome=>habs.filter(h=>h===nome).length,
-    bloqueio:nome=>nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
+    bloqueio:nome=>nome==='Gatilho furioso'?'a partir do nível 2':nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
     cheio:cheias>=2,
     escolher:(nome,v)=>{
       // Parrudeza: toque repete; no limite, toque remove

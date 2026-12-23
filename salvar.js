@@ -17,7 +17,7 @@ function carregar(d){
   $('nome').value=txt(d.nome,30);$('mnome').value=txt(d.mnome,24);
   let resto=4;a.forEach((_,i)=>{a[i]=int(lista(d.a)[i],resto);resto-=a[i]});
   n.forEach((_,i)=>n[i]=int(lista(d.n)[i],2));
-  habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=HAB.some(x=>x[0]===h)?h:''});
+  habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=h!=='Gatilho furioso'&&HAB.some(x=>x[0]===h)?h:''});
   resto=3;mont.forEach((_,i)=>{mont[i]=int(lista(d.mont)[i],resto);resto-=mont[i]});
   armas.splice(0,armas.length,...lista(d.armas).slice(0,20).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30)})));
   itens.splice(0,itens.length,...lista(d.itens).slice(0,60).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
