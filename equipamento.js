@@ -76,14 +76,17 @@ function alocar(lista=armas){
 // munição vai primeiro para o cinturão (36 de revólver) ou bandoleira (24 de fuzil/espingarda)
 function alocarItens(){
   const tem=(...nomes)=>itens.filter(x=>nomes.includes(x.nome.toLowerCase())).length;
-  let cinto=36*Math.max(tem('coldre','coldre de revólver'),tem('cinturão de bala')),band=24*Math.min(2,tem('bandoleira'));
+  const cintos=tem('cinturão de bala'),bands=Math.min(2,tem('bandoleira'));
+  let cinto=36*cintos,band=24*bands;
   return itens.map(x=>{
     const m=x.nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)/);
     if(!m)return{...x,onde:''};
     const balas=+m[2];
     if(m[1]==='revólver'){if(cinto>=balas){cinto-=balas;return{...x,esp:0,onde:'no cinturão'}}}
     else if(band>=balas){band-=balas;return{...x,esp:0,onde:'na bandoleira'}}
-    return{...x,onde:''};
+    // ficou na mochila: diz o motivo
+    const rev=m[1]==='revólver';
+    return{...x,onde:'',motivo:(rev?cintos:bands)?(rev?'cinturão cheio':'bandoleira cheia'):(rev?'sem cinturão de balas':'sem bandoleira')};
   });
 }
 const somaEsp=l=>l.reduce((s,x)=>s+x.esp,0);
@@ -101,7 +104,7 @@ function listar(id,lista){
     if(ehArma)info=`Dano ${g.dano}${balasTxt(g.nome)}, ${[...new Set(postas.filter(igual).map(ondeTxt))].join('; ')}. ${din(g.preco)} cada`;
     else{
       const meus=alocarItens().filter((x,i)=>igual(itens[i])),total=somaEsp(meus);
-      const onde=[...new Set(meus.map(x=>x.onde).filter(Boolean))].join(', ');
+      const onde=[...new Set(meus.map(x=>x.onde||(x.motivo?'na mochila ('+x.motivo+')':'')).filter(Boolean))].join(', ');
       info=`${din(g.preco)} cada${onde?', '+onde:''}${total?', '+espTxt(total)+' linha(s) na mochila':''}`;
     }
     const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
