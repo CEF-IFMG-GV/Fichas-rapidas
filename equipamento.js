@@ -28,6 +28,8 @@ Sabugos e peçonhas|Venenos mais fortes
 Salve-se quem puder|2d6, fica o melhor, para fugir
 Sorrisão, chapéu na mão|Compra 25% mais barato e vende 25% mais caro
 Zói de coruja|2d6, fica o melhor, para lembrar em Tradição`.split('\n').map(l=>l.split('|'));
+// forte demais para ser escolhida: só um NPC ensina, quando o Juiz libera (sessao.js)
+const SO_NPC='Gatilho furioso';
 const habs=['',''],mont=[0,0],armas=[],itens=[];
 const centavos=v=>Math.round(v*100);
 const gasto=()=>[...armas,...itens].reduce((s,x)=>s+centavos(x.preco),0)/100;
@@ -136,7 +138,7 @@ function desenhaHabs(){
   $('ph').textContent=`Escolhidas: ${cheias} de 2`;
   cartoes('habs',{
     vezes:nome=>habs.filter(h=>h===nome).length,
-    bloqueio:nome=>nome==='Gatilho furioso'?'a partir do nível 2':nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
+    bloqueio:nome=>nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
     cheio:cheias>=2,
     escolher:(nome,v)=>{
       // Parrudeza: toque repete; no limite, toque remove

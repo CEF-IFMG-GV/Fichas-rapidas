@@ -124,7 +124,7 @@ function lerPersonagem(d){
   n.forEach((_,i)=>n[i]=int(lista(d.n)[i],2));
   habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=HAB.some(x=>x[0]===h)?h:''});
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
-  podarEvolucao();
+  lerEnsinadas(d);podarEvolucao();
   const e=efetivo(),redimido=lista(d.trilha?.feito).length===6&&d.trilha.feito.every(Boolean),nota=[];
   if(redimido)nota.push('Redenção alcançada: +2 de Vida e 1 carta a mais na Iniciativa, já somados.');
   lista(d.itens).slice(0,60).forEach(x=>{const t=String(x?.nome||'');if(t.startsWith('Proteção'))nota.push(t.slice(0,90)+'.')});
@@ -136,6 +136,8 @@ function lerPersonagem(d){
 function porPj(p){
   const ja=p.ref&&mesa.lista.find(c=>c.ref===p.ref);
   mudar(()=>{
+    // ensinada pelo Juiz, mas o jogador ainda não abriu o link
+    if(ja?.ensinou){if(p.habs?.includes(SO_NPC))delete ja.ensinou;else p.habs=[...p.habs||[],SO_NPC]}
     if(ja){Object.assign(ja,p);ja.membros[0].nome=p.nome;return p.nome+' já estava na mesa. A ficha foi atualizada.'}
     mesa.lista.push(base({tipo:'pj',...p,membros:[membro(p.nome)]}));
     return p.nome+' entrou.';

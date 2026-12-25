@@ -91,6 +91,25 @@ function desenhaXp(c){
   d.append(campoNumero('Corrigir o XP total',total,0,999,v=>{c.xp=v}));
   return d;
 }
+// O Juiz libera, e o link leva a habilidade para a ficha salva no celular do jogador
+const linkEnsina=c=>new URL('sacramento.html',location.href).href.split('#')[0]+'#ensina='+codificar({id:c.ref,nome:c.nome,hab:SO_NPC});
+async function mandarEnsino(c){
+  const url=linkEnsina(c);
+  try{
+    if(navigator.share)await navigator.share({title:`${c.nome} aprendeu ${SO_NPC}`,url});
+    else{await navigator.clipboard.writeText(url);$('aviso').textContent='Link copiado. Mande para o jogador.'}
+  }catch(e){if(e.name!=='AbortError')$('aviso').textContent='Não deu para copiar sozinho. Segure o dedo no link e copie.'}
+}
+function desenhaEnsino(c){
+  const d=el('div',null,'pj');d.append(el('p',c.nome,'p'));
+  if(c.ensinou){
+    const i=el('input');i.readOnly=true;i.value=linkEnsina(c);i.setAttribute('aria-label','Link para '+c.nome);i.onfocus=()=>i.select();
+    d.append(el('p','Liberado. O jogador precisa abrir este link no celular em que a ficha está salva.'),i,botao('Mandar o link para '+c.nome,()=>mandarEnsino(c)));
+  }else if(c.habs.includes(SO_NPC))d.append(el('p','Já tem a habilidade na ficha.'));
+  else if(!c.ref)d.append(el('p','Foi adicionado à mão. Para liberar, adicione pelo link da ficha, na aba Combate.'));
+  else d.append(botao(`Um NPC ensinou ${c.nome}`,()=>mudar(()=>{c.ensinou=true;c.habs=[...c.habs,SO_NPC];return`Liberado para ${c.nome}. Agora mande o link.`}),'sec'));
+  return d;
+}
 function desenhaNota(s){
   const atual=+s===mesa.sessao,d=dobra('nota'+s,`Sessão ${s}${atual?' (atual)':''}`,notas[s]?.data),t=el('textarea');
   t.value=notas[s]?.texto||'';t.setAttribute('aria-label','Anotações da sessão '+s);
@@ -112,8 +131,9 @@ function desenhaSessao(){
   ['combate','sessao','campanha'].forEach(t=>$(t+'-tela').hidden=t!==tela);
   document.querySelector('.barra').classList.toggle('so-aviso',tela!=='combate');
   document.querySelectorAll('.abas a').forEach(x=>x.hash==='#'+tela?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
-  $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=!l.length;
+  $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=$('sec-ensinar').hidden=!l.length;
   $('crimes').replaceChildren(...l.map(desenhaCrimes));
+  $('ensinar').replaceChildren(...l.map(desenhaEnsino));
   $('bando').textContent=l.length>1?`O bando todo vale ${din(l.reduce((t,c)=>t+cabeca(c),0))}.`:'';
   $('notas').replaceChildren(...[...new Set([mesa.sessao,...Object.keys(notas).map(Number)])].sort((x,y)=>y-x).map(desenhaNota));
   $('sem-npc').hidden=!!mesa.npcs.length;

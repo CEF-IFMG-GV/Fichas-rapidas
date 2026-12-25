@@ -1,8 +1,14 @@
 // Tabela de nível do livro (pág. 49). vida 'f' = +1 por ponto de Físico (mín. 1)
 const NIVEIS={2:{xp:10,vida:'f',hab:1,ant:1},3:{xp:20,vida:'f',atr:1,hab:1},4:{xp:30,vida:3,atr:1,hab:1},5:{xp:45,vida:'f',atr:1},6:{xp:65,atr:1,hab:1}};
 const evo=[]; // escolhas de cada nível, a partir do 2
+const ensinadas=[]; // habilidades que um NPC ensinou, fora das escolhas de nível
 let nova=null; // nível sendo escolhido
-const todasHabs=()=>[...habs,...evo.map(x=>x.hab)].filter(Boolean);
+const todasHabs=()=>[...habs,...evo.map(x=>x.hab),...ensinadas].filter(Boolean);
+const temSoNpc=d=>[d?.habs,d?.ensinadas,Array.isArray(d?.evo)?d.evo.map(x=>x?.hab):[]].some(l=>Array.isArray(l)&&l.includes(SO_NPC));
+// chamar depois de ler evo: quem já tinha escolhido num nível não ganha de novo
+function lerEnsinadas(d){ensinadas.length=0;if(Array.isArray(d.ensinadas)&&d.ensinadas.includes(SO_NPC)&&!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)}
+const codificar=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const decodificar=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
 function efetivo(){
   const at=[...a],an=[...n];let vida=0;
   evo.forEach((x,i)=>{
@@ -70,7 +76,7 @@ Habilidades: ${e.habs.join(', ')}${inativa?'\nAtenção: Sorte dos covardes deix
     if(covarde&&nova.hab==='Sorte dos covardes')nova.hab='';
     cartoes('nhabs',{
       vezes:nome=>(nome===nova.hab?1:0),
-      bloqueio:nome=>nome!=='Parrudeza'&&e.habs.includes(nome)?'já tem':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
+      bloqueio:nome=>nome!=='Parrudeza'&&e.habs.includes(nome)?'já tem':nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
       cheio:false,
       escolher:nome=>{nova.hab=nova.hab===nome?'':nome;desenha()}
     });
