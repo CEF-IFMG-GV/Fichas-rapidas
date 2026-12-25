@@ -1,4 +1,4 @@
-// Mesa do Juiz: combate. Fica salvo só neste aparelho.
+// Mesa do Juiz: combate. Fica salvo só neste aparelho. A aba Sessão está em sessao.js.
 // As contas da ficha vêm de equipamento.js e evolucao.js, que leem a, n, habs e evo.
 const $=id=>document.getElementById(id);
 const a=[0,0,0,0],n=[0,0,0,0,0,0,0,0];
@@ -18,9 +18,9 @@ const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
 // Estado. rodada 0 = preparação
 const CHAVE_JUIZ='sacramento-juiz';
-const novo=()=>({v:1,rodada:0,vez:null,seq:0,sina:0,lista:[]});
+const novo=()=>({v:1,rodada:0,vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[]});
 let mesa=novo();
-try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa=d}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}
 const passado=[],abertos=new Set(),ajustes=new Set();
 let semSalvar=false;
 function salvar(){try{localStorage.setItem(CHAVE_JUIZ,JSON.stringify(mesa));semSalvar=false}catch(e){semSalvar=true}}
@@ -125,7 +125,7 @@ function lerPersonagem(d){
   const e=efetivo(),redimido=lista(d.trilha?.feito).length===6&&d.trilha.feito.every(Boolean),nota=[];
   if(redimido)nota.push('Redenção alcançada: +2 de Vida e 1 carta a mais na Iniciativa, já somados.');
   lista(d.itens).slice(0,60).forEach(x=>{const t=String(x?.nome||'');if(t.startsWith('Proteção'))nota.push(t.slice(0,90)+'.')});
-  return{ref:String(d.id||'').slice(0,20),nome:String(d.nome||'Sem nome').slice(0,30),
+  return{ref:String(d.id||'').slice(0,20),nome:String(d.nome||'Sem nome').slice(0,30),nivel:e.nivel,
     vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:1+e.a[1],acoes:1+e.a[3],viol:e.n[7],
     defesa:tem(e,'Fúria dos aflitos')?4:5,ncartas:1+(tem(e,'Coldre de sabão')?1:0)+(redimido?1:0),
     habs:[...new Set(e.habs)],nota:nota.join(' ')};
@@ -238,12 +238,14 @@ function desenhaCombatente(c){
   g.append(campoNumero('Vida total',c.vida,1,60,v=>{c.vida=v;c.membros.forEach(m=>{if(m.dano>=vidaMax(c)&&!m.morto)m.dano=vidaMax(c)-1})}),campoNumero('Defesa',c.defesa,1,9,v=>{c.defesa=v}),campoNumero('Ações',c.acoes,1,20,v=>{c.acoes=v}));
   if(c.tipo==='pj')g.append(campoNumero('Movim.',c.mov,0,20,v=>{c.mov=v}),campoNumero('Violência',c.viol,0,9,v=>{c.viol=v}));
   g.append(campoNumero('Cartas',c.ncartas,1,4,v=>{c.ncartas=v}));
-  aj.append(g,botao('Tirar '+c.nome+' da mesa',()=>mudar(()=>{
+  aj.append(g);
+  if(c.tipo==='npc')aj.append(botao('Guardar '+c.nome+' para usar de novo',()=>guardarNpc({...c,q:c.membros.length}),'sec'));
+  aj.append(botao('Tirar '+c.nome+' da mesa',()=>mudar(()=>{
     if(naVez)passarVez();
     mesa.lista=mesa.lista.filter(x=>x!==c);
     if(mesa.vez===c.id)mesa.vez=null;
     if(!mesa.lista.length)mesa.rodada=0;
-    return c.nome+' saiu da mesa.';
+    return c.nome+' saiu da mesa.'+(c.tipo==='pj'&&(c.crimes||c.xp)?' Os crimes e o XP saíram junto: "Desfazer" traz de volta.':'');
   }),'sec'));
   corpo.append(aj);d.append(corpo);return d;
 }
@@ -258,7 +260,7 @@ function desenhaSina(){
   mesa.lista.filter(c=>c.tipo==='pj').forEach(c=>linha(c.nome,c.sina>=2?'Está no limite':'Refazer um teste, reanimar, trocar no Duelo',c.sina,
     ()=>mudar(()=>{usarSinaPj(c);return`${c.nome} usou uma Carta de Sina. O Juiz ganhou uma.`}),()=>mudar(()=>{c.sina++;return c.nome+' ganhou uma Carta de Sina.'}),
     c.nome+' usa uma Carta de Sina','Dar Carta de Sina a '+c.nome,c.sina>=2));
-  if(mesa.sina||mesa.lista.some(c=>c.sina))caixa.append(botao('Zerar as Cartas de Sina (nova sessão)',()=>mudar(()=>{mesa.sina=0;mesa.lista.forEach(c=>c.sina=0);return'Cartas de Sina zeradas.'}),'sec'));
+  if(mesa.sina||mesa.lista.some(c=>c.sina))caixa.append(botao('Zerar as Cartas de Sina',()=>mudar(()=>{mesa.sina=0;mesa.lista.forEach(c=>c.sina=0);return'Cartas de Sina zeradas.'}),'sec'));
 }
 function desenhaSalvos(){
   const caixa=$('salvos');caixa.innerHTML='';
@@ -278,7 +280,7 @@ function previa(){
 function desenha(){
   const foco=document.activeElement?.getAttribute?.('aria-label');
   const l=ordem(),atual=l.find(c=>c.id===mesa.vez),faltam=l.filter(c=>!c.carta).length;
-  $('vez').textContent=mesa.rodada?`Rodada ${mesa.rodada}. ${atual?'Vez de '+atual.nome:'Ninguém de pé'}`:l.length?(faltam?`Preparação: ${faltam===1?'falta 1 carta':'faltam '+faltam+' cartas'}`:'Preparação: tudo pronto'):'Mesa vazia';
+  $('vez').textContent=naSessao()?'Sessão '+mesa.sessao:mesa.rodada?`Rodada ${mesa.rodada}. ${atual?'Vez de '+atual.nome:'Ninguém de pé'}`:l.length?(faltam?`Preparação: ${faltam===1?'falta 1 carta':'faltam '+faltam+' cartas'}`:'Preparação: tudo pronto'):'Mesa vazia';
   $('avancar').textContent=mesa.rodada?'Próximo turno':'Começar combate';
   $('avancar').disabled=!l.some(vivo)||(!mesa.rodada&&faltam>0);
   $('desfazer').disabled=!passado.length;
@@ -287,7 +289,7 @@ function desenha(){
   $('encerrar').hidden=$('notaenc').hidden=!l.length;
   $('ordem').replaceChildren(...l.map(desenhaCombatente));
   $('aviso').textContent='';
-  desenhaSina();desenhaSalvos();
+  desenhaSina();desenhaSalvos();desenhaSessao();
   if(foco)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
 const irParaVez=()=>document.querySelector('.comb.vez')?.scrollIntoView({block:'start'});
@@ -324,15 +326,21 @@ $('addmao').onclick=()=>{
 $('arma').add(new Option('Sem arma definida',''));
 ARMAS.forEach(x=>$('arma').add(new Option(`${x.nome}: ${x.dano}`)));
 $('ndc').onchange=$('especial').onchange=previa;
-$('addnpcb').onclick=()=>{
-  const ndc=+$('ndc').value,esp=$('especial').checked,q=inteiro('qtd',1,12),nome=$('npcnome').value.trim()||(esp?'Vilão':q>1?'Capangas':'Capanga');
+function porNpc(x){
   mudar(()=>{
-    mesa.lista.push(base({tipo:'npc',nome,ndc,esp,...fichaNpc(ndc,esp),arma:$('arma').value,nota:$('npcnota').value.trim(),
-      membros:Array.from({length:q},(_,i)=>membro(q>1?`${nome} ${i+1}`:nome))}));
-    return nome+' entrou.';
+    const{q,...dados}=x;
+    mesa.lista.push(base({tipo:'npc',...dados,membros:Array.from({length:q},(_,i)=>membro(q>1?`${x.nome} ${i+1}`:x.nome))}));
+    return x.nome+' entrou no combate.';
   });
+}
+function npcDoFormulario(){
+  const ndc=+$('ndc').value,esp=$('especial').checked,q=inteiro('qtd',1,12),nome=$('npcnome').value.trim()||(esp?'Vilão':q>1?'Capangas':'Capanga');
+  const x={nome,ndc,esp,...fichaNpc(ndc,esp),arma:$('arma').value,nota:$('npcnota').value.trim(),q};
   $('npcnome').value=$('npcnota').value='';$('qtd').value=1;
-};
+  return x;
+}
+$('addnpcb').onclick=()=>porNpc(npcDoFormulario());
+$('guardar').onclick=()=>guardarNpc(npcDoFormulario());
 $('encerrar').onclick=()=>mudar(()=>{
   mesa.lista=mesa.lista.filter(c=>c.tipo==='pj');
   mesa.lista.forEach(c=>{
@@ -345,4 +353,3 @@ $('encerrar').onclick=()=>mudar(()=>{
   Object.assign(mesa,{rodada:0,vez:null,seq:0});abertos.clear();
   return'Combate encerrado.';
 });
-previa();desenha();

@@ -1,0 +1,134 @@
+// Mesa do Juiz: sessão (recompensas, XP, anotações e NPCs guardados).
+// Usa a mesa e o "Desfazer" de juiz.js, que carrega antes.
+
+// Regras do livro (pág. 47, 48 e 94). A ordem dos crimes é a que fica salva: novos só no fim
+const CRIMES=[['Agressão',50],['Agressão contra agentes da lei',100],['Agressão a cavalos',20],['Arrombamento de cofre',100],['Assalto',100],['Assassinato',400],['Assassinato de agentes da lei',500],['Assassinato de cavalo',200],['Destruição de propriedade',50],['Furto',100],['Insultar agentes da lei',10],['Incêndio',200],['Roubo de cavalo',250],['Roubo de diligências',200],['Roubo de propriedade',150],['Roubo de trem',400],['Sequestro',200],['Sequestro de agentes da lei',300],['Vandalismo',10]];
+const PERGUNTAS=['Chegou vivo ao final da sessão?','Tem mais dinheiro do que no começo da sessão?','Fez algo que ajudou o bando?','Resolveu o problema de alguém?'];
+
+const naSessao=()=>location.hash==='#sessao';
+const pjs=()=>mesa.lista.filter(c=>c.tipo==='pj');
+// c.crimes: {índice do crime: vezes}
+const cabeca=c=>Object.entries(c.crimes||{}).reduce((s,[i,q])=>s+CRIMES[i][1]*q,0);
+
+// c.respostas só guarda o que o Juiz mudou; o resto vem do que a mesa já sabe
+const sugestao=(c,i)=>i===0&&!c.membros[0].morto;
+const resposta=(c,i)=>c.respostas?.[i]??sugestao(c,i);
+// cada Carta de Sina que sobrou vale 1 XP (decisão da mesa para a 5ª pergunta do livro)
+const sobraram=c=>c.sobraram??c.sina;
+const xpGanho=c=>PERGUNTAS.filter((_,i)=>resposta(c,i)).length+sobraram(c);
+// quem entra com ficha de nível alto já teve o XP daquele nível
+const xpTotal=c=>c.xp??NIVEIS[c.nivel]?.xp??0;
+const nivelPorXp=xp=>Object.keys(NIVEIS).reduce((n,k)=>xp>=NIVEIS[k].xp?+k:n,1);
+
+// Anotações ficam fora da mesa, para o "Desfazer" nunca apagar texto. {número da sessão: {texto, data}}
+const CHAVE_NOTAS='sacramento-juiz-notas';
+let notas={};
+try{const d=JSON.parse(localStorage.getItem(CHAVE_NOTAS));if(d&&typeof d==='object'&&!Array.isArray(d))notas=d}catch(e){}
+function anotar(s,texto){
+  notas[s]={data:notas[s]?.data||new Date().toLocaleDateString('pt-BR'),texto};
+  if(!texto.trim())delete notas[s];
+  try{localStorage.setItem(CHAVE_NOTAS,JSON.stringify(notas))}catch(e){$('aviso').textContent='Este navegador não deixou salvar as anotações. Copie o texto antes de sair.'}
+}
+
+function guardarNpc({nome,ndc,esp,vida,acoes,defesa=5,arma,nota,q}){
+  mudar(()=>{
+    const x={id:novoId(),nome,ndc,esp,vida,acoes,defesa,arma,nota,q},i=mesa.npcs.findIndex(y=>y.nome.toLowerCase()===nome.toLowerCase());
+    if(i<0){mesa.npcs.push(x);return nome+' foi guardado.'}
+    mesa.npcs[i]={...x,id:mesa.npcs[i].id};return nome+' já estava guardado e foi atualizado.';
+  });
+}
+
+// Tela. O que está aberto continua aberto quando a tela é redesenhada
+const abertosSessao=new Set();
+function dobra(chave,titulo,lado){
+  const d=el('details',null,'pj'),s=el('summary',titulo);
+  if(lado)s.append(el('span',lado));
+  d.append(s);d.dataset.chave=chave;d.open=abertosSessao.has(chave);
+  return d;
+}
+function mudarCrime(c,i,q){
+  mudar(()=>{
+    c.crimes={...c.crimes,[i]:(c.crimes?.[i]||0)+q};
+    if(c.crimes[i]<1)delete c.crimes[i];
+    return`${c.nome}: ${din(cabeca(c))} pela cabeça.`;
+  });
+}
+function desenhaCrimes(c){
+  const d=dobra('crimes'+c.id,c.nome,din(cabeca(c)));
+  const s=el('select');s.setAttribute('aria-label','Crime de '+c.nome);
+  s.add(new Option('Marcar um crime',''));
+  CRIMES.forEach(([nome,v],i)=>s.add(new Option(`${nome} (${din(v)})`,i)));
+  s.onchange=()=>{if(s.value!=='')mudarCrime(c,+s.value,1)};
+  d.append(s);
+  const feitos=Object.entries(c.crimes||{});
+  if(!feitos.length)d.append(el('p','Nenhum crime marcado.'));
+  feitos.forEach(([i,q])=>{
+    const [nome,v]=CRIMES[i],l=el('div',null,'l'),t=el('div');
+    t.append(el('b',nome),el('small',q>1?`${q} × ${din(v)} = ${din(q*v)}`:din(v)));
+    const menos=botao('−',()=>mudarCrime(c,i,-1),'sec'),mais=botao('+',()=>mudarCrime(c,i,1));
+    menos.setAttribute('aria-label',`Tirar 1 ${nome} de ${c.nome}`);mais.setAttribute('aria-label',`Somar 1 ${nome} a ${c.nome}`);
+    l.append(t,menos,el('output',q),mais);d.append(l);
+  });
+  if(feitos.length)d.append(botao('Zerar a recompensa de '+c.nome,()=>mudar(()=>{delete c.crimes;return'Ninguém mais paga pela cabeça de '+c.nome+'.'}),'sec'));
+  return d;
+}
+function desenhaXp(c){
+  const ganho=xpGanho(c),total=xpTotal(c),d=dobra('xp'+c.id,c.nome,`+${ganho} XP`);
+  PERGUNTAS.forEach((p,i)=>{
+    const l=el('label',null,'marca'),x=el('input');x.type='checkbox';x.checked=resposta(c,i);
+    x.setAttribute('aria-label',`${c.nome}: ${p}`);
+    // igual ao que a mesa sugere: volta a acompanhar a mesa
+    x.onchange=()=>mudar(()=>{
+      c.respostas={...c.respostas,[i]:x.checked};
+      if(x.checked===sugestao(c,i))delete c.respostas[i];
+    });
+    l.append(x,p);d.append(l);
+  });
+  d.append(campoNumero('Cartas de Sina que sobraram (1 XP cada)',sobraram(c),0,2,v=>{if(v===c.sina)delete c.sobraram;else c.sobraram=v}));
+  const nivel=nivelPorXp(total),prox=NIVEIS[nivel+1];
+  d.append(el('p',`Tem ${total} XP${c.ultimo!=null?` (ganhou ${c.ultimo} na última sessão)`:''}. ${prox?`Nível ${nivel+1} com ${prox.xp} XP.`:'É o nível máximo.'}`));
+  if(nivel>(c.nivel||nivel))d.append(el('p',`Já pode subir para o nível ${nivel}. O jogador sobe na ficha dele e manda o link de novo.`,'p'));
+  d.append(campoNumero('Corrigir o XP total',total,0,999,v=>{c.xp=v}));
+  return d;
+}
+function desenhaNota(s){
+  const atual=+s===mesa.sessao,d=dobra('nota'+s,`Sessão ${s}${atual?' (atual)':''}`,notas[s]?.data),t=el('textarea');
+  t.value=notas[s]?.texto||'';t.setAttribute('aria-label','Anotações da sessão '+s);
+  t.placeholder='Quem eles encontraram, o que prometeram, onde pararam...';
+  t.oninput=()=>anotar(s,t.value);
+  d.append(t);return d;
+}
+const resumoNpc=x=>`${x.esp?'Especial, ':''}NdC ${x.ndc}, Vida ${x.vida}, ${plural(x.acoes,'Ação','Ações')}${x.q>1?`, grupo de ${x.q}`:''}${x.arma?`. ${x.arma}`:''}${x.nota?`. ${x.nota}`:''}`;
+function desenhaNpc(x){
+  const l=el('div',null,'l'),t=el('div');t.append(el('b',x.nome),el('small',resumoNpc(x)));
+  const por=botao('Pôr no combate',()=>porNpc(x),'por'),tirar=botao('✕',()=>mudar(()=>{mesa.npcs=mesa.npcs.filter(y=>y.id!==x.id);return x.nome+' foi apagado dos guardados.'}),'sec');
+  por.setAttribute('aria-label',`Pôr ${x.nome} no combate`);tirar.setAttribute('aria-label',`Apagar ${x.nome} dos guardados`);
+  l.append(t,por,tirar);return l;
+}
+function desenhaSessao(){
+  const s=naSessao(),l=pjs();
+  // lê direto da tela: o evento toggle chega atrasado e o cartão fecharia sozinho
+  document.querySelectorAll('[data-chave]').forEach(d=>d.open?abertosSessao.add(d.dataset.chave):abertosSessao.delete(d.dataset.chave));
+  $('combate-tela').hidden=s;$('sessao-tela').hidden=!s;
+  document.querySelector('.barra').classList.toggle('so-aviso',s);
+  document.querySelectorAll('.abas a').forEach(x=>x.hash===(s?'#sessao':'#combate')?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
+  $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=!l.length;
+  $('crimes').replaceChildren(...l.map(desenhaCrimes));
+  $('bando').textContent=l.length>1?`O bando todo vale ${din(l.reduce((t,c)=>t+cabeca(c),0))}.`:'';
+  $('notas').replaceChildren(...[...new Set([mesa.sessao,...Object.keys(notas).map(Number)])].sort((x,y)=>y-x).map(desenhaNota));
+  $('sem-npc').hidden=!!mesa.npcs.length;
+  $('npcs').replaceChildren(...mesa.npcs.map(desenhaNpc));
+  $('npcs-combate').replaceChildren(...(mesa.npcs.length?[el('h3','Guardados'),...mesa.npcs.map(x=>botao(x.nome+(x.q>1?` (${x.q})`:''),()=>porNpc(x),'sec')),el('h3','Novo')]:[]));
+  $('xp').replaceChildren(...l.map(desenhaXp));
+  $('fim-sessao').textContent=`Encerrar a sessão ${mesa.sessao}`;
+}
+$('fim-sessao').onclick=()=>mudar(()=>{
+  const s=mesa.sessao;
+  pjs().forEach(c=>{c.ultimo=xpGanho(c);c.xp=xpTotal(c)+c.ultimo;delete c.respostas;delete c.sobraram});
+  mesa.lista.forEach(c=>c.sina=0);mesa.sina=0;
+  mesa.sessao++;abertosSessao.add('nota'+mesa.sessao);
+  return`Sessão ${s} encerrada. Veja abaixo quem já pode subir de nível.`;
+});
+addEventListener('hashchange',()=>{desenha();scrollTo(0,0)});
+abertosSessao.add('nota'+mesa.sessao);
+previa();desenha();

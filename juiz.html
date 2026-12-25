@@ -1,7 +1,9 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mesa do Juiz</title><link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&family=Rye&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"></head><body><main class="juiz">
 <a href="index.html">Voltar ao início</a>
 <h1>Mesa do Juiz</h1>
+<nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#sessao">Sessão</a></nav>
 <div class="barra"><p class="p" id="vez"></p><p id="aviso" role="status"></p><div class="dupla"><button id="avancar"></button><button id="desfazer" class="sec">Desfazer</button></div></div>
+<div id="combate-tela">
 <p id="vazio">Coloque os personagens dos jogadores e os NPCs. Depois é só sortear as cartas de Iniciativa.</p>
 <button id="sortear" class="sec">Sortear as cartas de todos</button>
 <div id="ordem"></div>
@@ -13,13 +15,23 @@
 <div class="grade"><label>Vida<input id="pjvida" type="number" inputmode="numeric" min="1" max="60" value="6"></label><label>Ações<input id="pjacoes" type="number" inputmode="numeric" min="1" max="20" value="1"></label><label>Movim.<input id="pjmov" type="number" inputmode="numeric" min="0" max="20" value="1"></label></div>
 <button id="addmao" class="sec">Adicionar personagem</button></details>
 <details id="addnpc" class="cat"><summary>Adicionar NPC</summary>
+<div id="npcs-combate"></div>
 <input id="npcnome" maxlength="30" placeholder="Nome do NPC ou do grupo" aria-label="Nome do NPC ou do grupo">
 <div class="grade"><label>Canalhice (NdC)<select id="ndc"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label><label>Quantos<input id="qtd" type="number" inputmode="numeric" min="1" max="12" value="1"></label></div>
 <label class="marca"><input id="especial" type="checkbox"> NPC Especial (vilão ou aliado importante)</label>
 <label>Arma<select id="arma"></select></label>
 <input id="npcnota" maxlength="200" placeholder="Habilidades ou anotação (opcional)" aria-label="Habilidades ou anotação">
-<p class="p" id="previa"></p><button id="addnpcb">Adicionar NPC</button></details>
+<p class="p" id="previa"></p><button id="addnpcb">Adicionar NPC</button><button id="guardar" class="sec">Só guardar para depois</button></details>
 <section><h2>Cartas de Sina</h2><p>Cada personagem fica com no máximo 2. Quando um deles usa uma, o Juiz ganha uma para os NPCs.</p><div id="sina"></div></section>
 <button id="encerrar" class="sec">Encerrar combate</button><p id="notaenc">Tira os NPCs, as cartas de Iniciativa e as penalidades. Os personagens ficam com a Vida, a Dor e as Cartas de Sina que têm.</p>
+</div>
+<div id="sessao-tela" hidden>
+<p id="sem-pj">Para somar crimes e XP, coloque os personagens dos jogadores na mesa, na aba Combate.</p>
+<section id="sec-crimes"><h2>Recompensas</h2><p>Marque os crimes que cada personagem cometeu em público. O valor pela cabeça continua de uma sessão para a outra.</p><div id="crimes"></div><p class="p" id="bando"></p></section>
+<section><h2>Anotações</h2><p>Ficam salvas neste aparelho enquanto você escreve.</p><div id="notas"></div></section>
+<section><h2>NPCs guardados</h2><p id="sem-npc">Nenhum ainda. Na aba Combate, abra "Adicionar NPC" e toque em "Só guardar para depois", ou guarde um NPC que já está na mesa em "Ajustar ou tirar".</p><div id="npcs"></div></section>
+<section id="sec-xp"><h2>Fim da sessão</h2><p>Cada "sim" e cada Carta de Sina que sobrou valem 1 XP.</p><div id="xp"></div>
+<button id="fim-sessao"></button><p>Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. As anotações e os crimes ficam.</p></section>
+</div>
 </main>
-<script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="juiz.js"></script></body></html>
+<script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="juiz.js"></script><script src="sessao.js"></script></body></html>
