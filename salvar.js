@@ -1,9 +1,9 @@
-// Personagens ficam no próprio aparelho (localStorage). Sem servidor.
+// Personagens ficam no próprio aparelho (localStorage). Quem entra em uma mesa também guarda lá (nuvem.js).
 const CHAVE='sacramento-personagens';
 let atual=novoId(),trilhaLida=null;
 function novoId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function ler(){try{const l=JSON.parse(localStorage.getItem(CHAVE));return Array.isArray(l)?l:[]}catch(e){return[]}}
-function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));return true}catch(e){alert('Este navegador não deixou salvar. Saia da aba anônima e tente de novo.');return false}}
+function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou();return true}catch(e){alert('Este navegador não deixou salvar. Saia da aba anônima e tente de novo.');return false}}
 // armas especiais achadas com NPCs: {id, nome}. O id não deixa o mesmo link entregar duas vezes
 const achados=[];
 const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&/^[a-z0-9]{6,20}$/.test(x.id)).map(({id,nome})=>({id,nome}));
@@ -37,7 +37,19 @@ function carregar(d){
   atual=/^[a-z0-9]{6,20}$/.test(d.id)?d.id:novoId();
   etapa=int(d.etapa,6);
   desenha();
+  marca=semSalvar();
 }
+// a ficha aberta mudou em outro aparelho ou aba: troca pela nova, a não ser que haja algo sem salvar aqui
+let marca='';
+const semSalvar=()=>JSON.stringify({...estado(),etapa:0,trilha:0});
+function conferirAberta(){
+  mostrarLista();
+  const p=ler().find(x=>x.id===atual);
+  if(!p||JSON.stringify({...p,etapa:0,trilha:0})===semSalvar())return;
+  if(semSalvar()!==marca)return avisar('Esta ficha mudou em outro aparelho. Se você salvar aqui, vale a daqui. Para ver a outra, abra de novo em "Meus personagens".');
+  carregar({...p,etapa});avisar('Ficha atualizada com o que mudou em outro aparelho.');
+}
+nuvem.aoPuxar=conferirAberta;
 // o link do Juiz pode ter sido aberto em outra aba: não deixa esta apagar o que ele deu
 function puxarDoJuiz(){
   const p=ler().find(x=>x.id===atual),novos=lerAchados(p).filter(x=>!achados.some(y=>y.id===x.id));
@@ -47,7 +59,7 @@ function puxarDoJuiz(){
   novos.forEach(x=>{achados.push(x);armas.push(armaAchada(x.nome))});
   desenha();
 }
-addEventListener('storage',puxarDoJuiz);
+addEventListener('storage',e=>{puxarDoJuiz();if(e.key===CHAVE)conferirAberta()});
 const avisar=t=>$('aviso').textContent=t;
 function mostrarLista(){
   const l=ler();$('lista').innerHTML='';
@@ -58,7 +70,7 @@ function mostrarLista(){
     d.querySelector('b').textContent=p.nome||'Sem nome';
     const [abrir,apagar]=d.querySelectorAll('button');
     abrir.onclick=()=>{carregar(p);$('meus').open=false};
-    apagar.onclick=()=>{if(confirm(`Excluir ${p.nome||'este personagem'}?`)){gravar(ler().filter(x=>x.id!==p.id));mostrarLista()}};
+    apagar.onclick=()=>{if(confirm(`Excluir ${p.nome||'este personagem'}?${nuvem.conta()?' Some de todos os seus aparelhos.':''}`)){gravar(ler().filter(x=>x.id!==p.id));mostrarLista()}};
     $('lista').append(d);
   });
 }
@@ -66,7 +78,7 @@ $('salvar').onclick=()=>{
   if(!$('nome').value.trim())return avisar('Dê um nome ao personagem antes de salvar.');
   puxarDoJuiz();
   const l=ler().filter(x=>x.id!==atual);l.push(estado());
-  if(gravar(l)){mostrarLista();avisar('Personagem salvo neste aparelho.')}
+  if(gravar(l)){marca=semSalvar();mostrarLista();avisar(nuvem.conta()?'Personagem salvo.':'Personagem salvo neste aparelho.')}
 };
 $('novo').onclick=()=>{
   if(!confirm('Começar outro? O que não foi salvo será perdido.'))return;
@@ -149,4 +161,5 @@ function abrirLink(inicio){
 }
 mostrarLista();
 if(!abrirLink(true))desenha();
+marca=marca||semSalvar();
 addEventListener('hashchange',()=>abrirLink());

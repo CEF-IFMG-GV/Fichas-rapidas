@@ -67,3 +67,8 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .pj>button{min-height:48px}
 #duelo-desistir button{flex:1}
 dialog{width:min(420px,calc(100% - 32px));padding:16px;border:4px double var(--t);background:var(--f);color:var(--t)}dialog::backdrop{background:#1d1712b3}dialog h2{margin-top:0}
+
+#nuvem{font-size:.95rem;margin:8px 0}#nuvem p{margin:6px 0;font-weight:700}
+.dupla.igual button,.dupla.igual button:last-child{flex:1}
+#ficha{max-height:calc(100dvh - 32px);overflow:auto}#ficha p,#ficha ol{margin:4px 0}#ficha>button{position:sticky;bottom:-16px;margin-bottom:0}#ficha summary{padding:8px 0;min-height:44px}
+.pontos{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}.pontos span{display:flex;justify-content:space-between;border-bottom:1px solid var(--t)}

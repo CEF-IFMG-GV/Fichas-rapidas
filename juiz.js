@@ -1,4 +1,4 @@
-// Mesa do Juiz: combate. Fica salvo só neste aparelho. A aba Sessão está em sessao.js e a Campanha em campanha.js.
+// Mesa do Juiz: combate. Fica salvo neste aparelho e, se o Juiz entrou na mesa, também lá (nuvem.js). A aba Sessão está em sessao.js e a Campanha em campanha.js.
 // As contas da ficha vêm de equipamento.js e evolucao.js, que leem a, n, habs e evo.
 const $=id=>document.getElementById(id);
 const a=[0,0,0,0],n=[0,0,0,0,0,0,0,0];
@@ -24,10 +24,11 @@ const CHAVE_JUIZ='sacramento-juiz';
 const novo=()=>({v:1,rodada:0,vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,
   base:{nome:'',caixa:0,npcs:[],prazo:0,sina:0,saidas:0,seguidas:0,fase:null}});
 let mesa=novo();
-try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}
+function lerMesa(){mesa=novo();try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}}
+lerMesa();
 const passado=[],abertos=new Set(),ajustes=new Set();
 let semSalvar=false;
-function salvar(){try{localStorage.setItem(CHAVE_JUIZ,JSON.stringify(mesa));semSalvar=false}catch(e){semSalvar=true}}
+function salvar(){try{localStorage.setItem(CHAVE_JUIZ,JSON.stringify(mesa));semSalvar=false;nuvem.mudou()}catch(e){semSalvar=true}}
 // toda mudança passa por aqui, para poder ser desfeita. acao devolve a mensagem
 function mudar(acao){
   passado.push(JSON.stringify(mesa));if(passado.length>40)passado.shift();
@@ -352,6 +353,7 @@ function desenhaCombatente(c){
   if(c.descarte)corpo.append(el('p',`Descartou ${c.descarte}: ${BONUS[c.descarte]}, já somado.`));
   if(c.habs.length)corpo.append(el('p','Habilidades: '+c.habs.join(', ')+'.'));
   if(c.nota&&!misto(c))corpo.append(el('p',c.nota));
+  if(c.tipo==='pj'&&acharFicha(c.ref))corpo.append(botao('Ver a ficha completa',()=>verFicha(c.ref),'sec'));
   (c.lembretes||[]).forEach(x=>{
     const l=el('div',null,'pena'),b=botao('✕',()=>mudar(()=>{c.lembretes=c.lembretes.filter(y=>y!==x)}),'sec');
     b.setAttribute('aria-label',`Tirar ${x.t} de ${c.nome}`);l.append(el('p',(x.combate?'Neste combate: ':'')+x.t),b);corpo.append(l);
@@ -394,10 +396,17 @@ function desenhaSalvos(){
   l=Array.isArray(l)?l:[];
   caixa.append(el('h3','Salvos neste aparelho'));
   if(!l.length)caixa.append(el('p','Nenhum personagem salvo aqui.'));
-  l.forEach(p=>{
+  const por=(p,jogador)=>{
     const ja=mesa.lista.some(c=>c.ref&&c.ref===p.id);
-    caixa.append(botao((p.nome||'Sem nome')+(ja?' (atualizar ficha)':''),()=>porPj(lerPersonagem(p)),'sec'));
-  });
+    const l=el('div',null,'dupla'),ver=botao('Ver ficha',()=>verFicha(p.id),'sec');ver.setAttribute('aria-label','Ver a ficha de '+(p.nome||'Sem nome'));
+    l.append(botao((p.nome||'Sem nome')+(jogador?`, de ${jogador}`:'')+(ja?' (atualizar ficha)':''),()=>porPj(lerPersonagem(p)),'sec'),ver);caixa.append(l);
+  };
+  l.forEach(p=>por(p));
+  if(!nuvem.conta()?.juiz)return;
+  const grupo=nuvem.grupo();
+  caixa.append(el('h3','Fichas dos jogadores da mesa'));
+  if(!grupo.length)caixa.append(el('p','Nenhum jogador salvou uma ficha na mesa ainda.'));
+  grupo.forEach(x=>por(x.p,x.jogador));
 }
 const marcados=new Set();
 function desenhaAgrupar(){

@@ -23,11 +23,16 @@ const nivelPorXp=xp=>Object.keys(NIVEIS).reduce((n,k)=>xp>=NIVEIS[k].xp?+k:n,1);
 // Anotações ficam fora da mesa, para o "Desfazer" nunca apagar texto. {número da sessão: {texto, data}}
 const CHAVE_NOTAS='sacramento-juiz-notas';
 let notas={};
-try{const d=JSON.parse(localStorage.getItem(CHAVE_NOTAS));if(d&&typeof d==='object'&&!Array.isArray(d))notas=d}catch(e){}
+function lerNotas(){notas={};try{const d=JSON.parse(localStorage.getItem(CHAVE_NOTAS));if(d&&typeof d==='object'&&!Array.isArray(d))notas=d}catch(e){}}
+lerNotas();
+// a mesa mudou em outro aparelho ou aba. O "Desfazer" recomeça, para não voltar por cima do que veio
+nuvem.aoPuxarMesa=()=>{lerMesa();lerNotas();passado.length=0;abertosSessao.add('nota'+mesa.sessao);desenha()};
+nuvem.aoMudarGrupo=()=>{desenhaSalvos();atualizarFicha()};
+addEventListener('storage',e=>{if(e.key===CHAVE_JUIZ||e.key===CHAVE_NOTAS)nuvem.aoPuxarMesa()});
 function anotar(s,texto){
   notas[s]={data:notas[s]?.data||new Date().toLocaleDateString('pt-BR'),texto};
   if(!texto.trim())delete notas[s];
-  try{localStorage.setItem(CHAVE_NOTAS,JSON.stringify(notas))}catch(e){$('aviso').textContent='Este navegador não deixou salvar as anotações. Copie o texto antes de sair.'}
+  try{localStorage.setItem(CHAVE_NOTAS,JSON.stringify(notas));nuvem.mudou()}catch(e){$('aviso').textContent='Este navegador não deixou salvar as anotações. Copie o texto antes de sair.'}
 }
 
 function guardarNpc({nome,ndc,esp,vida,acoes,defesa=5,arma,nota,q,nomes,fichas,soltos}){

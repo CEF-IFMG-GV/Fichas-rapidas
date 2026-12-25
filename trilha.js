@@ -7,7 +7,7 @@ const el=(tag,texto,classe)=>{const e=document.createElement(tag);if(texto)e.tex
 function gravar(){
   const l=ler(),p=l.find(x=>x.id===id);if(!p)return;
   p.trilha=trilha;
-  try{localStorage.setItem(CHAVE,JSON.stringify(l));$('aviso').textContent='Trilha salva no personagem.'}
+  try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou();$('aviso').textContent='Trilha salva no personagem.'}
   catch(e){$('aviso').textContent='Este navegador não deixou salvar. Saia da aba anônima.'}
 }
 function escolher(nova){
@@ -83,10 +83,20 @@ function desenha(){
   $('trad').className=livre?'sec':'';$('livre').className=livre?'':'sec';
   caminhos();minha();
 }
-const lista=ler();
-lista.forEach(p=>$('quem').add(new Option(p.nome||'Sem nome',p.id)));
-$('quem').hidden=!lista.length;$('sem').hidden=!!lista.length;
-if(id)$('quem').value=id;
+function listar(){
+  const lista=ler();if(!lista.some(p=>p.id===id))id=lista.at(-1)?.id;
+  $('quem').replaceChildren(...lista.map(p=>new Option(p.nome||'Sem nome',p.id)));
+  $('quem').hidden=!lista.length;$('sem').hidden=!!lista.length;
+  if(id)$('quem').value=id;
+}
+listar();
+// chegou algo de outro aparelho
+nuvem.aoPuxar=()=>{
+  const antes=id+JSON.stringify(trilha);listar();
+  const nova=conferirTrilha(ler().find(x=>x.id===id)?.trilha);
+  if(id+JSON.stringify(nova)===antes)return;
+  trilha=nova;livre=!!trilha?.livre;desenha();
+};
 $('quem').onchange=()=>{id=$('quem').value;trilha=conferirTrilha(ler().find(x=>x.id===id)?.trilha);livre=!!trilha?.livre;$('aviso').textContent='';desenha()};
 $('trad').onclick=()=>{livre=false;$('aviso').textContent='Agora toque no nome de um caminho.';desenha()};
 $('livre').onclick=()=>{livre=true;$('aviso').textContent='Toque no caminho que dá o começo da sua história; depois escolha os 6 passos.';desenha()};

@@ -1,0 +1,45 @@
+{
+  "rules": {
+    "mesas": {
+      "$mesa": {
+        ".read": "auth != null && data.child('dono').val() === auth.uid",
+        "dono": {
+          ".read": true,
+          ".write": "auth != null && newData.val() === auth.uid && !data.exists()",
+          ".validate": "$mesa.matches(/^[A-Z0-9]{6,20}$/)"
+        },
+        "membros": {
+          "$pessoa": {
+            ".read": "auth != null && auth.uid === $pessoa",
+            ".write": "auth != null && auth.uid === $pessoa && newData.exists() && root.child('mesas/' + $mesa + '/dono').exists()",
+            ".validate": "newData.hasChildren(['nome'])",
+            "nome": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30" },
+            "$outro": { ".validate": false }
+          }
+        },
+        "fichas": {
+          "$pessoa": {
+            ".read": "auth != null && auth.uid === $pessoa",
+            "$ficha": {
+              ".write": "auth != null && auth.uid === $pessoa && newData.exists() && root.child('mesas/' + $mesa + '/membros/' + $pessoa).exists()",
+              ".validate": "$ficha.matches(/^[a-z0-9]{6,20}$/) && newData.hasChildren(['m']) && newData.child('b').val() === data.child('m').val()",
+              "m": { ".validate": "newData.isNumber()" },
+              "b": { ".validate": "newData.isNumber() && newData.val() < newData.parent().child('m').val()" },
+              "d": { ".validate": "newData.isString() && newData.val().length < 100000" },
+              "x": { ".validate": "newData.val() === true" },
+              "$outro": { ".validate": false }
+            }
+          }
+        },
+        "juiz": {
+          ".write": "auth != null && newData.exists() && root.child('mesas/' + $mesa + '/dono').val() === auth.uid",
+          ".validate": "newData.hasChildren(['m', 'd']) && newData.child('b').val() === data.child('m').val()",
+          "m": { ".validate": "newData.isNumber()" },
+          "b": { ".validate": "newData.isNumber() && newData.val() < newData.parent().child('m').val()" },
+          "d": { ".validate": "newData.isString() && newData.val().length < 1000000" },
+          "$outro": { ".validate": false }
+        }
+      }
+    }
+  }
+}

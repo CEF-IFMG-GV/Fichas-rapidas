@@ -1,5 +1,6 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mesa do Juiz</title><link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&family=Rye&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"></head><body><main class="juiz">
 <a href="index.html">Voltar ao início</a>
+<div id="nuvem" role="status"></div>
 <h1>Mesa do Juiz</h1>
 <nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#sessao">Sessão</a><a class="b sec" href="#campanha">Campanha</a></nav>
 <div class="barra"><p class="p" id="vez"></p><p id="aviso" role="status"></p><div class="dupla"><button id="avancar"></button><button id="desfazer" class="sec">Desfazer</button></div></div>
@@ -32,7 +33,7 @@
 <section id="sec-crimes"><h2>Recompensas</h2><p>Marque os crimes que cada personagem cometeu em público. O valor pela cabeça continua de uma sessão para a outra.</p><div id="crimes"></div><p class="p" id="bando"></p></section>
 <section id="sec-ensinar"><h2>Gatilho furioso</h2><p>Ninguém escolhe esta habilidade ao subir de nível. Quando um NPC ensinar, libere aqui e mande o link para o jogador. Cada link só serve para aquele personagem.</p><div id="ensinar"></div></section>
 <section id="sec-achados"><h2>Armas especiais achadas</h2><p>Só um NPC Especial pode ter arma especial. No cartão dele, na aba Combate, diga quem ficou com a arma. O link para o jogador aparece aqui.</p><p id="sem-achado">Nenhuma para mandar.</p><div id="achados"></div></section>
-<section><h2>Anotações</h2><p>Ficam salvas neste aparelho enquanto você escreve.</p><div id="notas"></div></section>
+<section><h2>Anotações</h2><p>Ficam salvas enquanto você escreve.</p><div id="notas"></div></section>
 <section><h2>NPCs guardados</h2><p id="sem-npc">Nenhum ainda. Na aba Combate, abra "Adicionar NPC" e toque em "Só guardar para depois", ou guarde um NPC que já está na mesa em "Ajustar ou tirar".</p><div id="npcs"></div></section>
 <section id="sec-xp"><h2>Fim da sessão</h2><p>Cada "sim" e cada Carta de Sina que sobrou valem 1 XP.</p><div id="xp"></div>
 <button id="fim-sessao"></button><p>Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. As anotações e os crimes ficam.</p></section>
@@ -69,6 +70,7 @@
 <details class="cat"><summary>Dor, morte e cura</summary><p><b>Dor:</b> ao riscar 6, perde 1 de Vida, sofre uma penalidade e a Dor zera.</p><p><b>Sem Vida:</b> Teste de Morte. Com 1 ou 6, volta com 3 de Vida, gastando 1 Movimento e 1 Ação. Só um teste por combate.</p><p><b>Descanso de 24 horas:</b> toda a Dor e 2 de Vida, ou 3 com cuidado médico. Unguento ou pomada dá +1.</p><p><b>Tratamento arriscado:</b> Teste de Medicina. Passou, +2 de Vida. Falhou, não recupera Vida.</p></details>
 <details class="cat"><summary>Bebedeira</summary><p>Teste de Resistência em Físico, com NA +1 por dose. Quem passa fica até o dia seguinte com +1 carta na Iniciativa, −1 em Violência e +1 Movimento. Quem falha desmaia.</p><button class="sec" data-sorteio="bebedeira">Sortear o que aconteceu</button></details></section>
 </div>
+<dialog id="ficha" aria-labelledby="ficha-nome"><h2 id="ficha-nome"></h2><div id="ficha-corpo"></div><button id="ficha-fechar">Fechar</button></dialog>
 <dialog id="fim-fase" aria-labelledby="fim-fase-titulo"><h2 id="fim-fase-titulo"></h2><p id="fim-fase-texto"></p><button id="fim-fase-outra">Começar outra Fase</button><button id="fim-fase-estrada" class="sec">Voltar para a estrada</button><button id="fim-fase-fechar" class="sec">Fechar</button></dialog>
 </main>
-<script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="juiz.js"></script><script src="sessao.js"></script><script src="campanha.js"></script></body></html>
+<script src="nuvem.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="trilhas-dados.js"></script><script src="juiz.js"></script><script src="ver-ficha.js"></script><script src="sessao.js"></script><script src="campanha.js"></script></body></html>
