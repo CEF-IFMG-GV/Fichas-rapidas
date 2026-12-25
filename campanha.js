@@ -323,12 +323,11 @@ function desenhaFase(){
 
 // Duelo: pôquer com 2 cartas na mão e 5 na mesa (pág. 108 a 111)
 const JOGADAS=['Carta mais alta','Um par','Dois pares','Trinca','Sequência','Flush (5 do mesmo naipe)','Full house','Quadra','Sequência do mesmo naipe','Royal flush'];
-// naipe vazio = falta conferir no livro (pág. 111): o site avisa que há presença, sem dizer nem aplicar o efeito
 const PRESENCAS=[
-  {naipe:'',nome:'Enfermeira (Proteção)',v:'+1 na Defesa só no próximo combate, podendo chegar a 8 com cobertura.',p:'O tiro não é mortal, seja qual for a aposta. Se apostou Atributos, entrega 1 ponto a menos (mínimo 1).'},
-  {naipe:'',nome:'Fiandeira (Passado)',v:'Troque os pontos de dois Antecedentes do adversário (menos Violência).',p:'Troque os pontos de dois dos seus Antecedentes.'},
-  {naipe:'',nome:'Faroleiro (Jornada)',v:'Elimine um dos passos da sua Trilha de Redenção.',p:'Adicione mais um passo à sua Trilha de Redenção.'},
-  {naipe:'',nome:'Açougueiro (Morte)',v:'Quem perdeu precisa fazer um Teste de Morte, e só o 6 o mantém vivo.',p:'Um tiro ainda acerta o vencedor, que fica só com 1 de Vida e tem −1 em Violência no próximo combate.'}
+  {naipe:'♥',nome:'Enfermeira (Proteção)',v:'+1 na Defesa só no próximo combate, podendo chegar a 8 com cobertura.',p:'O tiro não é mortal, seja qual for a aposta. Se apostou Atributos, entrega 1 ponto a menos (mínimo 1).'},
+  {naipe:'♦',nome:'Fiandeira (Passado)',v:'Troque os pontos de dois Antecedentes do adversário (menos Violência).',p:'Troque os pontos de dois dos seus Antecedentes.'},
+  {naipe:'♣',nome:'Faroleiro (Jornada)',v:'Elimine um dos passos da sua Trilha de Redenção.',p:'Adicione mais um passo à sua Trilha de Redenção.'},
+  {naipe:'♠',nome:'Açougueiro (Morte)',v:'Quem perdeu precisa fazer um Teste de Morte, e só o 6 o mantém vivo.',p:'Um tiro ainda acerta o vencedor, que fica só com 1 de Vida e tem −1 em Violência no próximo combate.'}
 ];
 const ENFERMEIRA=PRESENCAS[0].naipe,ACOUGUEIRO=PRESENCAS[3].naipe;
 const forca=k=>14-CARTAS.indexOf(numero(k));
@@ -436,7 +435,7 @@ function desenhaFimDuelo(){
     l.push(paragrafo(`${v.nome} atirou primeiro e venceu!`,'p'));
     [g,1-g].forEach(i=>ativas(i).forEach(s=>{
       const e=PRESENCAS.find(x=>x.naipe===s),d=el('div',null,'passo');
-      d.append(el('b',`${s} ${e?e.nome:'Presença'}: ${u.d[i].nome}`),paragrafo(e?(i===g?e.v:e.p):`Tem 3 ou mais cartas de ${s}. Veja na pág. 111 o efeito de ${i===g?'vencer':'perder'} com esse naipe.`));l.push(d);
+      d.append(el('b',`${s} ${e.nome}: ${u.d[i].nome}`),paragrafo(i===g?e.v:e.p));l.push(d);
     }));
     if(u.atr)l.push(paragrafo(`Atributos: ${p.nome} entrega ${ativas(1-g).includes(ENFERMEIRA)?Math.max(1,u.atr-1):u.atr} e ${v.nome} distribui na ficha dele. Cada um muda na própria ficha.`));
     if(!u.cobrada)l.push(botao(`Cobrar a aposta de ${p.nome}`,()=>mudar(()=>cobrarAposta(g))));
