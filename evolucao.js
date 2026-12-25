@@ -49,7 +49,7 @@ function desenhaEvolucao(){
 Vida ${c.vida}, Movimentos ${c.mov}, Ações de Combate ${c.acao}
 Atributos: ${lista(ATR,e.a)}
 Antecedentes: ${lista(ANT,e.n)}
-Habilidades: ${e.habs.join(', ')}${inativa?'\nAtenção: Sorte dos covardes deixou de funcionar (Intelecto acima de 1 ou Violência acima de 2).':''}`;
+Habilidades: ${e.habs.join(', ')}${inativa?'\nAtenção: Sorte dos covardes deixou de funcionar (Intelecto acima de 1 ou Violência acima de 2).':''}${atrDemais().length?`\nAtenção: na criação, cada Atributo vai até ${MAX_ATR}. Volte aos Atributos e corrija ${atrDemais().join(' e ')}.`:''}`;
   caixa.innerHTML='<h2>Evolução</h2>';
   const prox=e.nivel+1,r=NIVEIS[prox];
   if(!nova){

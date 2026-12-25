@@ -13,6 +13,9 @@ const PENAS=[['Atordoamento','−1 Ação de Combate no próximo turno'],['Queda
 const SANGRAMENTO=3;
 const SEQUELAS=['Perdeu 1 de Vida para sempre','−1 para sempre em Intelecto','Nada acontece','Perdeu todos os equipamentos enquanto estava inconsciente','Perdeu a montaria enquanto estava inconsciente','−1 para sempre em um Atributo à escolha'];
 const SITUACAO=['Sem cobertura','Cobertura parcial','Cobertura completa (−1 para atirar)','Pego de surpresa'];
+// arma especial (pág. 58) só com NPC Especial. O texto da arma é "nome: dano"
+const armaEspecial=t=>ESPECIAIS.find(e=>String(t||'').startsWith(e+':'));
+const semProibida=f=>!f.esp&&armaEspecial(f.arma)?{...f,arma:''}:f;
 const HAB_ESPECIAL=[1,1,2,2,4,5];
 const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
@@ -201,16 +204,18 @@ function lerPersonagem(d){
   const e=efetivo(),redimido=lista(d.trilha?.feito).length===6&&d.trilha.feito.every(Boolean),nota=[];
   if(redimido)nota.push('Redenção alcançada: +2 de Vida e 1 carta a mais na Iniciativa, já somados.');
   lista(d.itens).slice(0,60).forEach(x=>{const t=String(x?.nome||'');if(t.startsWith('Proteção'))nota.push(t.slice(0,90)+'.')});
-  return{ref:String(d.id||'').slice(0,20),nome:String(d.nome||'Sem nome').slice(0,30),nivel:e.nivel,
+  return{recebidos:lista(d.achados).map(x=>x?.id),ref:String(d.id||'').slice(0,20),nome:String(d.nome||'Sem nome').slice(0,30),nivel:e.nivel,
     vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:1+e.a[1],acoes:1+e.a[3],viol:e.n[7],
     defesa:tem(e,'Fúria dos aflitos')?4:5,ncartas:1+(tem(e,'Coldre de sabão')?1:0)+(redimido?1:0),
     habs:[...new Set(e.habs)],nota:nota.join(' ')};
 }
-function porPj(p){
+function porPj({recebidos=[],...p}){
   const ja=p.ref&&mesa.lista.find(c=>c.ref===p.ref);
   mudar(()=>{
     // ensinada pelo Juiz, mas o jogador ainda não abriu o link
     if(ja?.ensinou){if(p.habs?.includes(SO_NPC))delete ja.ensinou;else p.habs=[...p.habs||[],SO_NPC]}
+    // o que já chegou na ficha sai da lista de links
+    if(ja?.achados)ja.achados=ja.achados.filter(x=>!recebidos.includes(x.id));
     if(ja){Object.assign(ja,p);ja.membros[0].nome=p.nome;return p.nome+' já estava na mesa. A ficha foi atualizada.'}
     mesa.lista.push(base({tipo:'pj',...p,membros:[membro(p.nome)]}));
     return p.nome+' entrou.';
@@ -231,6 +236,21 @@ function medidor(c,m,rotulo,total,riscados,acao){
   const b=(sinal,q)=>{const x=botao(sinal,()=>mudar(()=>acao(c,m,q)),q>0?'':'sec');x.setAttribute('aria-label',`${sinal==='+'?'Somar':'Tirar'} 1 de ${rotulo} ${sinal==='+'?'a':'de'} ${m.nome}`);x.disabled=q>0?riscados>=total:!riscados;return x};
   l.append(t,b('−',menos),b('+',-menos));return l;
 }
+// a arma sai do NPC e vai para a lista de links do personagem, na aba Sessão
+function entregaArma(c,m){
+  const arma=armaEspecial(fichaDe(c,m).arma),l=pjs().filter(x=>x.ref);
+  if(!l.length)return el('p',`Para alguém ficar com a arma (${arma}), adicione o personagem pelo link da ficha.`);
+  const s=el('select');s.setAttribute('aria-label',`Quem ficou com a arma de ${m.nome}`);
+  s.add(new Option(`Quem ficou com a arma (${arma})?`,''));
+  l.forEach(x=>s.add(new Option(x.nome,x.id)));
+  s.onchange=()=>mudar(()=>{
+    const pj=mesa.lista.find(x=>x.id===s.value);
+    c.membros.forEach(y=>{y.f=soFicha(fichaDe(c,y))});m.f.arma='';arrumarGrupo(c);
+    pj.achados=[...(pj.achados||[]),{id:novoId(),nome:arma}];
+    return`${pj.nome} ficou com: ${arma}. Mande o link na aba Sessão.`;
+  });
+  return s;
+}
 function desenhaMembro(c,m){
   const d=el('div',null,'membro'),max=vidaMax(c,m),caido=!m.morto&&m.dano>=max;
   if(c.membros.length>1)d.append(el('h3',m.nome+(m.morto?' (fora)':'')));
@@ -247,6 +267,7 @@ function desenhaMembro(c,m){
     const x=botao('✕',()=>mudar(()=>{m.penas=m.penas.filter(y=>y!==p)}),'sec');x.setAttribute('aria-label',`Tirar ${PENAS[p.i][0]} de ${m.nome}`);
     l.append(x);d.append(l);
   });
+  if(c.tipo==='npc'&&fichaDe(c,m).esp&&armaEspecial(fichaDe(c,m).arma))d.append(entregaArma(c,m));
   if(m.teste)d.append(el('p','Já fez o Teste de Morte neste combate.','p'));
   if(caido){
     d.append(el('p',m.teste?'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':`Caiu! Faça o Teste de Morte: ${m.so6?'só o 6':'1 ou 6'} no dado e ainda está vivo.`,'p'));
@@ -456,9 +477,19 @@ $('addmao').onclick=()=>{
   $('pjnome').value='';
 };
 $('arma').add(new Option('Sem arma definida',''));
-ARMAS.forEach(x=>$('arma').add(new Option(`${x.nome}: ${x.dano}`)));
-$('ndc').onchange=$('especial').onchange=previa;
-function porNpc(x){
+ARMAS.forEach(x=>$('arma').add(new Option(`${x.nome}: ${x.dano}`,`${x.nome}: ${x.dano}`)));
+// NPC comum não usa arma especial
+function travaArmas(){
+  const esp=$('especial').checked;
+  [...$('arma').options].forEach(o=>{if(armaEspecial(o.value)){o.disabled=!esp;o.textContent=o.value+(esp?'':' (só NPC Especial)')}});
+  if(!esp&&armaEspecial($('arma').value))$('arma').value='';
+}
+$('ndc').onchange=previa;
+$('especial').onchange=()=>{travaArmas();previa()};
+travaArmas();
+function porNpc(guardado){
+  // guardados antes desta regra podem ser comuns com arma especial
+  const x={...semProibida(guardado),fichas:guardado.fichas?.map(semProibida)};
   mudar(()=>{
     const{q,nomes,fichas,soltos,...dados}=x,l=nomesNovos(x),npc=(nome,membros)=>mesa.lista.push(base({tipo:'npc',...dados,nome,membros}));
     if(q===1||soltos){l.forEach(t=>npc(t,[membro(t)]));return q>1?`${l.join(', ')} entraram no combate.`:l[0]+' entrou no combate.'}

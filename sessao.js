@@ -93,10 +93,9 @@ function desenhaXp(c){
 }
 // O Juiz libera, e o link leva a habilidade para a ficha salva no celular do jogador
 const linkEnsina=c=>new URL('sacramento.html',location.href).href.split('#')[0]+'#ensina='+codificar({id:c.ref,nome:c.nome,hab:SO_NPC});
-async function mandarEnsino(c){
-  const url=linkEnsina(c);
+async function mandarLink(title,url){
   try{
-    if(navigator.share)await navigator.share({title:`${c.nome} aprendeu ${SO_NPC}`,url});
+    if(navigator.share)await navigator.share({title,url});
     else{await navigator.clipboard.writeText(url);$('aviso').textContent='Link copiado. Mande para o jogador.'}
   }catch(e){if(e.name!=='AbortError')$('aviso').textContent='Não deu para copiar sozinho. Segure o dedo no link e copie.'}
 }
@@ -104,10 +103,18 @@ function desenhaEnsino(c){
   const d=el('div',null,'pj');d.append(el('p',c.nome,'p'));
   if(c.ensinou){
     const i=el('input');i.readOnly=true;i.value=linkEnsina(c);i.setAttribute('aria-label','Link para '+c.nome);i.onfocus=()=>i.select();
-    d.append(el('p','Liberado. O jogador precisa abrir este link no celular em que a ficha está salva.'),i,botao('Mandar o link para '+c.nome,()=>mandarEnsino(c)));
+    d.append(el('p','Liberado. O jogador precisa abrir este link no celular em que a ficha está salva.'),i,botao('Mandar o link para '+c.nome,()=>mandarLink(`${c.nome} aprendeu ${SO_NPC}`,linkEnsina(c))));
   }else if(c.habs.includes(SO_NPC))d.append(el('p','Já tem a habilidade na ficha.'));
   else if(!c.ref)d.append(el('p','Foi adicionado à mão. Para liberar, adicione pelo link da ficha, na aba Combate.'));
   else d.append(botao(`Um NPC ensinou ${c.nome}`,()=>mudar(()=>{c.ensinou=true;c.habs=[...c.habs,SO_NPC];return`Liberado para ${c.nome}. Agora mande o link.`}),'sec'));
+  return d;
+}
+const linkAchado=(c,x)=>new URL('sacramento.html',location.href).href.split('#')[0]+'#achado='+codificar({id:c.ref,nome:c.nome,achado:x.id,arma:x.nome});
+function desenhaAchado(c,x){
+  const d=el('div',null,'pj'),i=el('input');
+  i.readOnly=true;i.value=linkAchado(c,x);i.setAttribute('aria-label',`Link de ${x.nome} para ${c.nome}`);i.onfocus=()=>i.select();
+  d.append(el('p',`${c.nome}: ${x.nome}`,'p'),i,botao('Mandar o link para '+c.nome,()=>mandarLink(`${c.nome} ficou com: ${x.nome}`,i.value)),
+    botao('Já mandei, tirar da lista',()=>mudar(()=>{c.achados=c.achados.filter(y=>y.id!==x.id);return'Saiu da lista.'}),'sec'));
   return d;
 }
 function desenhaNota(s){
@@ -134,6 +141,9 @@ function desenhaSessao(){
   $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=$('sec-ensinar').hidden=!l.length;
   $('crimes').replaceChildren(...l.map(desenhaCrimes));
   $('ensinar').replaceChildren(...l.map(desenhaEnsino));
+  const achados=l.flatMap(c=>(c.achados||[]).map(x=>desenhaAchado(c,x)));
+  $('sec-achados').hidden=!l.length;$('sem-achado').hidden=!!achados.length;
+  $('achados').replaceChildren(...achados);
   $('bando').textContent=l.length>1?`O bando todo vale ${din(l.reduce((t,c)=>t+cabeca(c),0))}.`:'';
   $('notas').replaceChildren(...[...new Set([mesa.sessao,...Object.keys(notas).map(Number)])].sort((x,y)=>y-x).map(desenhaNota));
   $('sem-npc').hidden=!!mesa.npcs.length;

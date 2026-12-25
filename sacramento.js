@@ -13,6 +13,9 @@ const ANT=[['Atenção','Notar detalhes e emboscadas','16 15 14 17 18'],
 ['Tradição','Costumes e saberes','118 119 120 121 93'],
 ['Violência','Brigar e atirar','109 108 107 106 82']];
 const a=[0,0,0,0],n=ANT.map(()=>0);
+// na criação; subir de nível pode passar disso
+const MAX_ATR=2;
+const atrDemais=()=>ATR.filter((_,i)=>a[i]>MAX_ATR).map(x=>x[0]);
 let etapa=0;
 const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
@@ -36,17 +39,18 @@ function desenha(){
   // se o Intelecto baixar, remove antecedentes excedentes
   for(let i=n.length-1;soma(n)>totalAnt();i--){while(n[i]&&soma(n)>totalAnt())n[i]--}
   const sa=4-soma(a),sn=totalAnt()-soma(n),c=calc();
-  linhas('atr',ATR,a,sa,4);linhas('ant',ANT,n,sn,2);
-  $('pa').textContent=`Pontos para distribuir: ${sa}`;
+  linhas('atr',ATR,a,sa,MAX_ATR);linhas('ant',ANT,n,sn,2);
+  $('pa').textContent=`Pontos para distribuir: ${sa}${atrDemais().length?`. Tire pontos de ${atrDemais().join(' e ')}: o máximo é ${MAX_ATR}.`:''}`;
   $('pn').textContent=`Pontos para distribuir: ${sn}`;
   $('res').textContent=`Vida ${c.vida}, Dor 6, Movimentos ${c.mov}, Ações de Combate ${c.acao}, Defesa 5`;
   desenhaEvolucao();
   desenhaEquip();
+  desenhaEspeciais();
   document.querySelectorAll('section').forEach((s,i)=>s.hidden=i!==etapa);
   $('volta').hidden=!etapa;
   $('prox').hidden=etapa===6;
   $('aviso').textContent='';
-  $('prox').disabled=[!$('nome').value.trim(),sa!==0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3][etapa]||false;
+  $('prox').disabled=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3][etapa]||false;
 }
 $('nome').oninput=desenha;
 $('prox').onclick=()=>{etapa++;desenha();scrollTo(0,0)};
@@ -102,4 +106,4 @@ $('pdf').onclick=async()=>{
     $('msg').textContent='Ficha baixada. Veja nos downloads do celular.';
   }catch(e){$('msg').textContent='Não foi possível gerar o PDF. Confira a internet e se o arquivo sacramento.pdf está no site.'}
 };
-prepararEquip();
+prepararEquip();prepararEspeciais();

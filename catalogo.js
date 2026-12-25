@@ -225,5 +225,7 @@ Dinamite (unidade)|30|5 Vida
 Explosivos (TNT)|40|5 Vida`.split('\n').map(l=>{const [nome,preco,dano]=l.split('|');return{nome,preco:+preco,dano}});
 // balas que cada arma de fogo comporta; vem carregada na compra
 const BALAS={'Revólver':6,'Fuzil':5,'Espingarda':2,'Garrucha':1,'Pistola automática':11,'Magnum de cano alongado':6,'Mauser C69':15,'Carabina de repetição':7,'Derringer':2,'Espingarda de cano serrado':2};
-// importadas: só são vendidas nas cidades principais (bloqueadas na criação)
-const ESPECIAIS=['Pistola automática','Magnum de cano alongado','Mauser C69','Carabina de repetição','Derringer','Espingarda de cano serrado'];
+// importadas (pág. 56 e 58): bloqueadas na criação, só vendidas nestas cidades. O preço máximo está em ARMAS
+const CIDADES=['Belo Horizonte','Sacramento'];
+const PRECO_MIN={'Pistola automática':1000,'Magnum de cano alongado':2000,'Mauser C69':2000,'Carabina de repetição':1000,'Derringer':300,'Espingarda de cano serrado':50};
+const ESPECIAIS=Object.keys(PRECO_MIN);
