@@ -7,6 +7,7 @@
 <p id="vazio">Coloque os personagens dos jogadores e os NPCs. Depois é só sortear as cartas de Iniciativa.</p>
 <button id="sortear" class="sec">Sortear as cartas de todos</button>
 <div id="ordem"></div>
+<details id="agrupar" class="cat"><summary>Agrupar NPCs</summary><p>O grupo usa uma carta de Iniciativa só e age junto. Cada um continua com a própria Vida. Para separar, abra "Ajustar ou tirar" no grupo.</p><div id="agrupar-lista"></div><input id="agrupar-nome" maxlength="30" placeholder="Nome do grupo (opcional)" aria-label="Nome do grupo" autocomplete="off"><button id="agrupar-ok" class="sec">Agrupar os marcados</button></details>
 <details id="addpj" class="cat"><summary>Adicionar personagem de jogador</summary>
 <div id="salvos"></div>
 <h3>Pelo link do jogador</h3><p>O jogador abre a ficha dele e toca em "Compartilhar por link". Cole aqui o link que ele mandar.</p>
@@ -18,6 +19,7 @@
 <div id="npcs-combate"></div>
 <input id="npcnome" maxlength="30" placeholder="Nome do NPC ou do grupo" aria-label="Nome do NPC ou do grupo">
 <div class="grade"><label>Canalhice (NdC)<select id="ndc"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label><label>Quantos<input id="qtd" type="number" inputmode="numeric" min="1" max="12" value="1"></label></div>
+<div id="varios" hidden><label class="marca"><input id="emgrupo" type="checkbox" checked> Em um grupo só (uma carta para todos)</label><details><summary>Dar nome a cada um</summary><p>Quem ficar em branco usa o nome que aparece no campo.</p><div id="npcnomes"></div></details></div>
 <label class="marca"><input id="especial" type="checkbox"> NPC Especial (vilão ou aliado importante)</label>
 <label>Arma<select id="arma"></select></label>
 <input id="npcnota" maxlength="200" placeholder="Habilidades ou anotação (opcional)" aria-label="Habilidades ou anotação">

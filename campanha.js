@@ -358,8 +358,8 @@ function vencedor(){
 }
 // o duelista pode não estar na mesa, ou ter saído dela
 function naMesa(x){const c=mesa.lista.find(y=>y.id===x.id),m=c?.membros[x.mi];return m?{c,m}:null}
-const vidaDe=x=>{const q=naMesa(x);return q?vidaMax(q.c)-q.m.dano:null};
-const duelistas=()=>mesa.lista.flatMap(c=>c.membros.map((m,mi)=>({id:c.id,mi,nome:m.nome,tipo:c.tipo,ok:!m.morto&&m.dano<vidaMax(c)}))).filter(x=>x.ok);
+const vidaDe=x=>{const q=naMesa(x);return q?vidaMax(q.c,q.m)-q.m.dano:null};
+const duelistas=()=>mesa.lista.flatMap(c=>c.membros.map((m,mi)=>({id:c.id,mi,nome:m.nome,tipo:c.tipo,ok:!m.morto&&m.dano<vidaMax(c,m)}))).filter(x=>x.ok);
 const sinaDe=x=>{const q=naMesa(x);return x.tipo==='npc'?mesa.sina:q?q.c.sina+daBase().sina:0};
 const entrePjs=()=>mesa.duelo.d.every(x=>x.tipo==='pj');
 // presenças só entre PJs; as que os dois têm se anulam
@@ -370,7 +370,7 @@ function cobrarAposta(g){
   const pv=ativas(g),pp=ativas(p),protegido=pp.includes(ENFERMEIRA);
   u.cobrada=true;
   if(P){
-    const max=vidaMax(P.c),resta=max-P.m.dano,fatal=pv.includes(ACOUGUEIRO)&&!protegido;
+    const max=vidaMax(P.c,P.m),resta=max-P.m.dano,fatal=pv.includes(ACOUGUEIRO)&&!protegido;
     let q=u.tudo||fatal?resta:Math.min(resta,u.vida);
     if(protegido)q=Math.min(q,Math.max(0,resta-1));
     if(q)frases.push(`${P.m.nome} riscou ${q} de Vida.`,ferir(P.c,P.m,q));
@@ -381,7 +381,7 @@ function cobrarAposta(g){
   }
   if(V){
     if(pv.includes(ENFERMEIRA))lembrar(V.c,'+1 na Defesa (Enfermeira)');
-    if(pp.includes(ACOUGUEIRO)){V.m.dano=Math.max(V.m.dano,vidaMax(V.c)-1);lembrar(V.c,'−1 em Testes de Violência (Açougueiro)');frases.push(`${V.m.nome} ficou com 1 de Vida.`)}
+    if(pp.includes(ACOUGUEIRO)){V.m.dano=Math.max(V.m.dano,vidaMax(V.c,V.m)-1);lembrar(V.c,'−1 em Testes de Violência (Açougueiro)');frases.push(`${V.m.nome} ficou com 1 de Vida.`)}
   }
   return frases.filter(Boolean).join(' ')||'Aposta cobrada.';
 }
@@ -389,7 +389,7 @@ function desistencia(atirar){
   const u=mesa.duelo,x=u.d[u.desistiu],o=u.d[1-u.desistiu],q=naMesa(x);
   u.cobrada=true;
   if(q){
-    if(atirar)q.m.dano=Math.max(q.m.dano,vidaMax(q.c)-1);
+    if(atirar)q.m.dano=Math.max(q.m.dano,vidaMax(q.c,q.m)-1);
     lembrar(q.c,`−1 em Testes de Violência contra ${o.nome} até recuperar a honra`,false);
   }
   return atirar?`${x.nome} levou o tiro: fica com 1 de Vida e inconsciente.`:`${x.nome} foi poupado e sai caminhando.`;

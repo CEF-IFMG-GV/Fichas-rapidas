@@ -40,9 +40,14 @@ const base=x=>({id:novoId(),tarde:mesa.rodada>0,cartas:[],carta:'',ncartas:1,des
 const valor=c=>14-CARTAS.indexOf(c.carta.replace(/[♠♥♦♣]/,''));
 const figura=c=>c.carta.replace(/[♠♥♦♣]/,'');
 const tem=(c,h)=>c.habs.includes(h);
-const vidaMax=c=>c.vida+(c.descarte==='J'?1:0);
+// num grupo com NPCs diferentes, cada membro leva a própria ficha em m.f; senão vale a do cartão
+const FICHA=['ndc','esp','vida','acoes','defesa','arma','nota'];
+const soFicha=x=>Object.fromEntries(FICHA.map(k=>[k,x[k]]));
+const fichaDe=(c,m)=>m.f||c;
+const misto=c=>c.membros.some(m=>m.f);
+const vidaMax=(c,m)=>fichaDe(c,m).vida+(c.descarte==='J'?1:0);
 const vivo=c=>c.membros.some(m=>!m.morto);
-const defesa=(c,m)=>m.sit===3?(tem(c,'Boca na botija')?c.defesa:3):c.defesa+m.sit;
+const defesa=(c,m,sit=m.sit)=>{const d=fichaDe(c,m).defesa;return sit===3?(tem(c,'Boca na botija')?d:3):d+sit};
 
 // maior carta primeiro; no empate, NPC antes de PJ; quem descartou vai para o fim
 const empatados=(x,y)=>x.carta&&y.carta&&!x.descarte&&!y.descarte&&x.tipo===y.tipo&&valor(x)===valor(y);
@@ -83,8 +88,76 @@ function descartar(c){
   return t;
 }
 
+// quem está vivo não morre só porque a Vida total baixou
+function naoMatar(c,m){if(!m.morto&&m.dano>=vidaMax(c,m))m.dano=vidaMax(c,m)-1}
+// Nomes repetidos ganham número: Capanga, Capanga 2, Capanga 3
+const nomesNaMesa=()=>new Set(mesa.lista.flatMap(c=>[c.nome,...c.membros.map(m=>m.nome)]));
+function nomeLivre(nome,usados){
+  const raiz=nome.replace(/ \d+$/,'')||nome;
+  let t=nome;for(let i=2;usados.has(t);i++)t=`${raiz} ${i}`;
+  usados.add(t);return t;
+}
+function nomeGrupo(nome,fora){
+  const usados=mesa.lista.filter(c=>!fora?.includes(c)).map(c=>c.nome),raiz=nome.replace(/ \(grupo \d+\)$/,'');
+  let t=nome;for(let i=2;usados.includes(t);i++)t=`${raiz} (grupo ${i})`;
+  return t;
+}
+// nomes de quem vai entrar: o que o Juiz escreveu ou, em branco, o nome com número
+function nomesNovos({nome,q,nomes,soltos}){
+  const usados=nomesNaMesa(),raiz=nome==='Capangas'?'Capanga':nome;
+  if(q===1)return[nomeLivre(nomes?.[0]||raiz,usados)];
+  const prontos=Array.from({length:q},(_,i)=>nomes?.[i]?nomeLivre(nomes[i],usados):null);
+  // o grupo já usa o nome puro, então os membros começam no 1
+  const puro=soltos||raiz!==nome;
+  let k=1;
+  return prontos.map(t=>{while(!t){const x=puro&&k===1?raiz:`${raiz} ${k}`;k++;if(!usados.has(x)){usados.add(x);t=x}}return t});
+}
+// o duelo guarda a posição do membro: acompanha quem mudou de grupo
+function mexerGrupos(acao){
+  const refs=(mesa.duelo?.d||[]).map(x=>[x,naMesa(x)?.m]);
+  acao();
+  refs.forEach(([x,m])=>{const c=m&&mesa.lista.find(y=>y.membros.includes(m));if(c)Object.assign(x,{id:c.id,mi:c.membros.indexOf(m)})});
+}
+// membros todos iguais voltam a usar a ficha do cartão
+function arrumarGrupo(c){
+  const f=c.membros.map(m=>JSON.stringify(soFicha(fichaDe(c,m))));
+  if(f.every(x=>x===f[0])){Object.assign(c,JSON.parse(f[0]));c.membros.forEach(m=>delete m.f)}
+  if(c.membros.length===1)c.nome=c.membros[0].nome;
+}
+function juntar(l,nome){
+  const fila=ordem().filter(c=>l.includes(c)),lider=fila.find(c=>c.id===mesa.vez)||fila[0],outros=fila.filter(c=>c!==lider);
+  const perdeu=mesa.rodada>0&&lider.agiu>=mesa.rodada&&outros.some(c=>vivo(c)&&c.agiu<mesa.rodada);
+  const raizes=new Set(fila.flatMap(c=>c.membros).map(m=>m.nome.replace(/ \d+$/,'')));
+  const jaGrupo=[lider,...outros].find(c=>c.membros.length>1);
+  const novoNome=nome||jaGrupo?.nome||(raizes.has('Capanga')&&raizes.size===1?'Capangas':'Grupo de '+lider.nome);
+  mexerGrupos(()=>{
+    fila.forEach(c=>c.membros.forEach(m=>{m.f=soFicha(fichaDe(c,m))}));
+    lider.membros=[lider,...outros].flatMap(c=>c.membros);
+    lider.lembretes=[lider,...outros].flatMap(c=>c.lembretes||[]);
+    lider.nome=nomeGrupo(novoNome,fila);
+    mesa.lista=mesa.lista.filter(c=>!outros.includes(c));
+    arrumarGrupo(lider);
+    // o bônus de descarte de quem entrou no grupo se perde
+    lider.membros.forEach(m=>naoMatar(lider,m));
+  });
+  abertos.add(lider.id);
+  return`${lider.nome}: grupo formado${lider.carta?`, com a carta ${lider.carta}`:''}.${perdeu?' Este grupo já agiu nesta rodada e volta na próxima.':''}`;
+}
+// quem sai fica com a mesma carta e a mesma vez na rodada
+function separar(c,saem){
+  mexerGrupos(()=>{
+    const novos=saem.map(m=>{
+      const x={...c,...soFicha(fichaDe(c,m)),id:novoId(),nome:m.nome,cartas:[...c.cartas],lembretes:[...(c.lembretes||[])],membros:[m]};
+      delete m.f;return x;
+    });
+    c.membros=c.membros.filter(m=>!saem.includes(m));
+    mesa.lista.splice(mesa.lista.indexOf(c)+1,0,...novos);
+    arrumarGrupo(c);
+  });
+}
+
 function ferir(c,m,q){
-  const max=vidaMax(c);
+  const max=vidaMax(c,m);
   m.dano=Math.min(max,Math.max(0,m.dano+q));
   if(m.dano<max){m.morto=false;return''}
   if(c.tipo==='npc'){if(!m.morto){m.morto=true;m.quando=mesa.rodada}return m.nome+' está fora de combate.'}
@@ -98,7 +171,7 @@ function doer(c,m,q){
   m.penas=m.penas.filter(p=>p.i!==i);m.penas.push({i,valendo:false});
   return`${m.nome} riscou os 6 de Dor: perde 1 de Vida e sofre ${PENAS[i][0]} (${PENAS[i][1]}). ${ferir(c,m,1)}`;
 }
-function levantar(c,m,vida){m.morto=m.so6=false;m.dano=Math.max(0,vidaMax(c)-vida)}
+function levantar(c,m,vida){m.morto=m.so6=false;m.dano=Math.max(0,vidaMax(c,m)-vida)}
 function testeDeMorte(c,m,r){
   m.teste=true;
   // Açougueiro no duelo: só o 6 salva
@@ -159,13 +232,14 @@ function medidor(c,m,rotulo,total,riscados,acao){
   l.append(t,b('−',menos),b('+',-menos));return l;
 }
 function desenhaMembro(c,m){
-  const d=el('div',null,'membro'),max=vidaMax(c),caido=!m.morto&&m.dano>=max;
+  const d=el('div',null,'membro'),max=vidaMax(c,m),caido=!m.morto&&m.dano>=max;
   if(c.membros.length>1)d.append(el('h3',m.nome+(m.morto?' (fora)':'')));
+  if(m.f)d.append(el('p',`NdC ${m.f.ndc}${m.f.esp?' Especial':''}. ${textoNpc(c,m.f)}${m.f.nota?' '+m.f.nota:''}`));
   d.append(medidor(c,m,'Vida',max,m.dano,ferir));
   if(!m.morto&&!caido){
     d.append(medidor(c,m,'Dor',6,m.dor,doer));
     const s=el('select');s.setAttribute('aria-label','Situação de '+m.nome);
-    SITUACAO.forEach((t,i)=>s.add(new Option(`Defesa ${defesa(c,{sit:i})}: ${t}`,i)));
+    SITUACAO.forEach((t,i)=>s.add(new Option(`Defesa ${defesa(c,m,i)}: ${t}`,i)));
     s.value=m.sit;s.onchange=()=>mudar(()=>{m.sit=+s.value});d.append(s);
   }
   m.penas.forEach(p=>{
@@ -217,8 +291,29 @@ function campoNumero(rotulo,v,min,max,aoMudar){
   i.onchange=()=>mudar(()=>aoMudar(Math.min(max,Math.max(min,Math.floor(+i.value)||min))));
   l.append(i);return l;
 }
+const textoNpc=(c,f)=>{const mais=k=>c.descarte===k?1:0;return`Testes: 1d6+${f.ndc+mais('A')}. ${f.acoes+mais('K')+mais('Q')} Ações por turno.${f.arma?` ${f.arma}.`:''}`};
+function campoTexto(rotulo,v,aoMudar){
+  const l=el('label',rotulo),i=el('input');i.maxLength=30;i.value=v;i.autocomplete='off';
+  i.onchange=()=>{const t=i.value.trim();if(t&&t!==v)mudar(()=>aoMudar(t));else i.value=v};
+  l.append(i);return l;
+}
+function ajustarNpc(c,caixa){
+  const grupo=c.membros.length>1;
+  if(grupo)caixa.append(campoTexto('Nome do grupo',c.nome,t=>{c.nome=t}));
+  c.membros.forEach((m,i)=>{
+    caixa.append(campoTexto(grupo?`Nome do ${i+1}º`:'Nome',m.nome,t=>{m.nome=t;if(!grupo)c.nome=t}));
+    if(m.f)caixa.append(camposFicha(c,m.f,[m]));
+    if(grupo)caixa.append(botao(`Tirar ${m.nome} do grupo`,()=>mudar(()=>{separar(c,[m]);return m.nome+' saiu do grupo e ficou com a mesma carta.'}),'sec'));
+  });
+  if(grupo)caixa.append(botao('Desfazer o grupo todo',()=>mudar(()=>{const nome=c.nome;separar(c,c.membros.slice(1));return`${nome}: grupo desfeito. Todos ficaram com a mesma carta.`}),'sec'));
+}
+function camposFicha(c,f,membros){
+  const g=el('div',null,'grade');
+  g.append(campoNumero('Vida total',f.vida,1,60,v=>{f.vida=v;membros.forEach(m=>naoMatar(c,m))}),campoNumero('Defesa',f.defesa,1,9,v=>{f.defesa=v}),campoNumero('Ações',f.acoes,1,20,v=>{f.acoes=v}));
+  return g;
+}
 function desenhaCombatente(c){
-  const naVez=mesa.vez===c.id,aberto=naVez||abertos.has(c.id),max=vidaMax(c);
+  const naVez=mesa.vez===c.id,aberto=naVez||abertos.has(c.id),max=vidaMax(c,c.membros[0]);
   const d=el('div',null,'comb'+(naVez?' vez':'')+(vivo(c)?'':' fora'));d.dataset.id=c.id;
   const topo=el('button',null,'topo');topo.setAttribute('aria-expanded',aberto);
   const info=el('span',null,'quem');
@@ -226,29 +321,29 @@ function desenhaCombatente(c){
   const resumo=c.membros.length>1?`${vivos.length} de ${c.membros.length} de pé`:
     um.morto?(c.tipo==='pj'?'Morto':'Fora de combate'):um.dano>=max?'Caiu!':`Vida ${max-um.dano}/${max}, Dor ${um.dor}/6, Defesa ${defesa(c,um)}`;
   info.append(el('b',c.nome),el('small',resumo));
-  topo.append(el('span',c.descarte?'fim':c.carta||'?','naipe'+(/[♥♦]/.test(c.carta)&&!c.descarte?' verm':'')),info,el('small',c.tipo==='npc'?(c.esp?'Especial ':'')+'NdC '+c.ndc:'Jogador','tipo'));
+  topo.append(el('span',c.descarte?'fim':c.carta||'?','naipe'+(/[♥♦]/.test(c.carta)&&!c.descarte?' verm':'')),info,el('small',c.tipo==='npc'?misto(c)?'Grupo':(c.esp?'Especial ':'')+'NdC '+c.ndc:'Jogador','tipo'));
   topo.onclick=()=>{abertos.has(c.id)?abertos.delete(c.id):abertos.add(c.id);desenha()};
   topo.disabled=naVez;d.append(topo);
   if(!aberto)return d;
   const corpo=el('div',null,'corpo'),mais=k=>c.descarte===k?1:0;
-  corpo.append(el('p',c.tipo==='npc'?`Testes: 1d6+${c.ndc+mais('A')}. ${c.acoes+mais('K')+mais('Q')} Ações por turno${c.membros.length>1?' cada um':''}.${c.arma?` ${c.arma}.`:''}`
-    :`${plural(c.acoes+mais('Q'),'Ação de Combate','Ações de Combate')}, ${plural(c.mov+mais('K'),'Movimento','Movimentos')}. Violência: 1d6+${c.viol+mais('A')}.`));
+  if(c.tipo==='npc'){if(!misto(c))corpo.append(el('p',textoNpc(c,c)+(c.membros.length>1?' Vale para cada um.':'')))}
+  else corpo.append(el('p',`${plural(c.acoes+mais('Q'),'Ação de Combate','Ações de Combate')}, ${plural(c.mov+mais('K'),'Movimento','Movimentos')}. Violência: 1d6+${c.viol+mais('A')}.`));
   if(c.descarte)corpo.append(el('p',`Descartou ${c.descarte}: ${BONUS[c.descarte]}, já somado.`));
   if(c.habs.length)corpo.append(el('p','Habilidades: '+c.habs.join(', ')+'.'));
-  if(c.nota)corpo.append(el('p',c.nota));
+  if(c.nota&&!misto(c))corpo.append(el('p',c.nota));
   (c.lembretes||[]).forEach(x=>{
     const l=el('div',null,'pena'),b=botao('✕',()=>mudar(()=>{c.lembretes=c.lembretes.filter(y=>y!==x)}),'sec');
     b.setAttribute('aria-label',`Tirar ${x.t} de ${c.nome}`);l.append(el('p',(x.combate?'Neste combate: ':'')+x.t),b);corpo.append(l);
   });
   desenhaCarta(c,corpo);
   c.membros.forEach(m=>corpo.append(desenhaMembro(c,m)));
-  const aj=el('details'),g=el('div',null,'grade');aj.open=ajustes.has(c.id);aj.ontoggle=()=>aj.open?ajustes.add(c.id):ajustes.delete(c.id);
+  const aj=el('details'),g=misto(c)?el('div',null,'grade'):camposFicha(c,c,c.membros);aj.open=ajustes.has(c.id);aj.ontoggle=()=>aj.open?ajustes.add(c.id):ajustes.delete(c.id);
   aj.append(el('summary','Ajustar ou tirar'));
-  g.append(campoNumero('Vida total',c.vida,1,60,v=>{c.vida=v;c.membros.forEach(m=>{if(m.dano>=vidaMax(c)&&!m.morto)m.dano=vidaMax(c)-1})}),campoNumero('Defesa',c.defesa,1,9,v=>{c.defesa=v}),campoNumero('Ações',c.acoes,1,20,v=>{c.acoes=v}));
   if(c.tipo==='pj')g.append(campoNumero('Movim.',c.mov,0,20,v=>{c.mov=v}),campoNumero('Violência',c.viol,0,9,v=>{c.viol=v}));
   g.append(campoNumero('Cartas',c.ncartas,1,4,v=>{c.ncartas=v}));
   aj.append(g);
-  if(c.tipo==='npc')aj.append(botao('Guardar '+c.nome+' para usar de novo',()=>guardarNpc({...c,q:c.membros.length}),'sec'));
+  if(c.tipo==='npc')ajustarNpc(c,aj);
+  if(c.tipo==='npc')aj.append(botao('Guardar '+c.nome+' para usar de novo',()=>guardarNpc({...c,q:c.membros.length,nomes:c.membros.map(m=>m.nome),fichas:misto(c)?c.membros.map(m=>m.f):null}),'sec'));
   aj.append(botao('Tirar '+c.nome+' da mesa',()=>mudar(()=>{
     if(naVez)passarVez();
     mesa.lista=mesa.lista.filter(x=>x!==c);
@@ -283,6 +378,32 @@ function desenhaSalvos(){
     caixa.append(botao((p.nome||'Sem nome')+(ja?' (atualizar ficha)':''),()=>porPj(lerPersonagem(p)),'sec'));
   });
 }
+const marcados=new Set();
+function desenhaAgrupar(){
+  const l=ordem().filter(c=>c.tipo==='npc');
+  [...marcados].forEach(id=>{if(!l.some(c=>c.id===id))marcados.delete(id)});
+  $('agrupar').hidden=l.length<2;
+  $('agrupar-lista').replaceChildren(...l.map(c=>{
+    const r=el('label',null,'marca'),x=el('input');x.type='checkbox';x.checked=marcados.has(c.id);x.setAttribute('aria-label','Agrupar '+c.nome);
+    x.onchange=()=>{x.checked?marcados.add(c.id):marcados.delete(c.id);$('agrupar-ok').disabled=marcados.size<2};
+    r.append(x,c.nome+(c.membros.length>1?` (${c.membros.length})`:''));return r;
+  }));
+  $('agrupar-ok').disabled=marcados.size<2;
+}
+$('agrupar-ok').onclick=()=>{
+  const l=mesa.lista.filter(c=>marcados.has(c.id)),nome=$('agrupar-nome').value.trim();
+  marcados.clear();$('agrupar-nome').value='';
+  mudar(()=>juntar(l,nome));
+};
+// um campo de nome por NPC; em branco, vale o nome que aparece apagado
+function desenhaNomes(){
+  if(!$('qtd').value)return; // apagou para digitar outro número: não perde os nomes
+  const x=lerFormulario(),caixa=$('npcnomes'),autos=nomesNovos(x);
+  $('varios').hidden=x.q<2;
+  while(caixa.children.length>x.q)caixa.lastChild.remove();
+  while(caixa.children.length<x.q){const i=el('input');i.maxLength=30;i.autocomplete='off';i.setAttribute('aria-label',`Nome do NPC ${caixa.children.length+1}`);caixa.append(i)}
+  [...caixa.children].forEach((i,k)=>i.placeholder=autos[k]);
+}
 function previa(){
   const k=+$('ndc').value,esp=$('especial').checked,f=fichaNpc(k,esp);
   $('previa').textContent=`Vida ${f.vida}, Dor 6, Defesa 5, testes 1d6+${k}, ${f.acoes} Ações por turno${esp?', '+plural(HAB_ESPECIAL[k-1],'Habilidade','Habilidades'):''}.`;
@@ -299,6 +420,7 @@ function desenha(){
   $('encerrar').hidden=$('notaenc').hidden=!l.length;
   $('ordem').replaceChildren(...l.map(desenhaCombatente));
   $('aviso').textContent='';
+  desenhaAgrupar();desenhaNomes();
   desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();
   if(foco)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
@@ -338,23 +460,30 @@ ARMAS.forEach(x=>$('arma').add(new Option(`${x.nome}: ${x.dano}`)));
 $('ndc').onchange=$('especial').onchange=previa;
 function porNpc(x){
   mudar(()=>{
-    const{q,...dados}=x;
-    mesa.lista.push(base({tipo:'npc',...dados,membros:Array.from({length:q},(_,i)=>membro(q>1?`${x.nome} ${i+1}`:x.nome))}));
-    return x.nome+' entrou no combate.';
+    const{q,nomes,fichas,soltos,...dados}=x,l=nomesNovos(x),npc=(nome,membros)=>mesa.lista.push(base({tipo:'npc',...dados,nome,membros}));
+    if(q===1||soltos){l.forEach(t=>npc(t,[membro(t)]));return q>1?`${l.join(', ')} entraram no combate.`:l[0]+' entrou no combate.'}
+    const nome=nomeGrupo(x.nome);
+    npc(nome,l.map((t,i)=>({...membro(t),...(fichas?.[i]&&{f:{...fichas[i]}})})));
+    return nome+' entrou no combate.';
   });
 }
+function lerFormulario(){
+  const ndc=+$('ndc').value,esp=$('especial').checked,q=inteiro('qtd',1,12),soltos=q>1&&!$('emgrupo').checked;
+  return{nome:$('npcnome').value.trim()||(esp?'Vilão':q>1&&!soltos?'Capangas':'Capanga'),ndc,esp,...fichaNpc(ndc,esp),arma:$('arma').value,nota:$('npcnota').value.trim(),q,soltos,
+    nomes:q>1?[...$('npcnomes').children].map(i=>i.value.trim()):[]};
+}
 function npcDoFormulario(){
-  const ndc=+$('ndc').value,esp=$('especial').checked,q=inteiro('qtd',1,12),nome=$('npcnome').value.trim()||(esp?'Vilão':q>1?'Capangas':'Capanga');
-  const x={nome,ndc,esp,...fichaNpc(ndc,esp),arma:$('arma').value,nota:$('npcnota').value.trim(),q};
-  $('npcnome').value=$('npcnota').value='';$('qtd').value=1;
+  const x=lerFormulario();
+  $('npcnome').value=$('npcnota').value='';$('qtd').value=1;$('npcnomes').replaceChildren();
   return x;
 }
+['npcnome','qtd','especial','emgrupo','npcnomes'].forEach(id=>$(id).addEventListener('input',desenhaNomes));
 $('addnpcb').onclick=()=>porNpc(npcDoFormulario());
 $('guardar').onclick=()=>guardarNpc(npcDoFormulario());
 $('encerrar').onclick=()=>mudar(()=>{
   mesa.lista=mesa.lista.filter(c=>c.tipo==='pj');
   mesa.lista.forEach(c=>{
-    const caiu=c.membros[0].dano>=vidaMax(c);
+    const caiu=c.membros[0].dano>=vidaMax(c,c.membros[0]);
     Object.assign(c,{cartas:[],carta:'',descarte:'',seqDesc:0,desempate:0,agiu:0,tarde:false});
     // a Vida extra do descarte acaba com o combate, mas não mata ninguém
     if(!caiu)c.membros.forEach(m=>Object.assign(m,{dano:Math.min(m.dano,c.vida-1),teste:false,livrou:false,so6:false}));
