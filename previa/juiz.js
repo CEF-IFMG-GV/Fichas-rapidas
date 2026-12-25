@@ -353,6 +353,7 @@ function desenhaCombatente(c){
   if(c.descarte)corpo.append(el('p',`Descartou ${c.descarte}: ${BONUS[c.descarte]}, já somado.`));
   if(c.habs.length)corpo.append(el('p','Habilidades: '+c.habs.join(', ')+'.'));
   if(c.nota&&!misto(c))corpo.append(el('p',c.nota));
+  if(c.tipo==='pj'&&acharFicha(c.ref))corpo.append(botao('Ver a ficha completa',()=>verFicha(c.ref),'sec'));
   (c.lembretes||[]).forEach(x=>{
     const l=el('div',null,'pena'),b=botao('✕',()=>mudar(()=>{c.lembretes=c.lembretes.filter(y=>y!==x)}),'sec');
     b.setAttribute('aria-label',`Tirar ${x.t} de ${c.nome}`);l.append(el('p',(x.combate?'Neste combate: ':'')+x.t),b);corpo.append(l);
@@ -397,7 +398,8 @@ function desenhaSalvos(){
   if(!l.length)caixa.append(el('p','Nenhum personagem salvo aqui.'));
   const por=(p,jogador)=>{
     const ja=mesa.lista.some(c=>c.ref&&c.ref===p.id);
-    caixa.append(botao((p.nome||'Sem nome')+(jogador?`, de ${jogador}`:'')+(ja?' (atualizar ficha)':''),()=>porPj(lerPersonagem(p)),'sec'));
+    const l=el('div',null,'dupla'),ver=botao('Ver ficha',()=>verFicha(p.id),'sec');ver.setAttribute('aria-label','Ver a ficha de '+(p.nome||'Sem nome'));
+    l.append(botao((p.nome||'Sem nome')+(jogador?`, de ${jogador}`:'')+(ja?' (atualizar ficha)':''),()=>porPj(lerPersonagem(p)),'sec'),ver);caixa.append(l);
   };
   l.forEach(p=>por(p));
   if(!nuvem.conta()?.juiz)return;
