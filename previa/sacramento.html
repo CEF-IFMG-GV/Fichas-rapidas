@@ -1,0 +1,35 @@
+<!doctype html><html lang="pt-BR"><head><meta name="robots" content="noindex"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste: Fichas de RPG</title><link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&family=Rye&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"></head><body><main>
+<a href="index.html">Voltar ao início</a>
+<div id="nuvem" role="status"></div>
+<h1>Sacramento</h1>
+<details id="meus"><summary>Meus personagens</summary><div id="lista"></div>
+<button id="novo" class="sec">Criar novo personagem</button>
+<button id="exportar" class="sec">Fazer backup</button>
+<label class="b sec" for="arquivo">Restaurar backup</label><input id="arquivo" type="file" accept=".json,application/json" class="oculto"></details>
+<section><h2>Quem é seu personagem?</h2><input id="nome" maxlength="30" placeholder="Nome" aria-label="Nome do personagem"></section>
+<section hidden><h2>Atributos</h2><p>Na criação, o máximo é 2 em cada.</p><p class="p" id="pa"></p><div id="atr"></div><p id="res"></p></section>
+<section hidden><h2>Antecedentes</h2><p>São as coisas que seu personagem sabe fazer. No nível 1, o máximo é 2 em cada.</p><p class="p" id="pn"></p><div id="ant"></div></section>
+<section hidden><h2>Habilidades</h2><p>Escolha duas. Toque no nome para escolher e no "i" para ler o que faz.</p><p class="p" id="ph"></p><div id="habs"></div></section>
+<section hidden><h2>Montaria</h2><input id="mnome" maxlength="24" placeholder="Nome da montaria" aria-label="Nome da montaria"><p class="p" id="pm"></p><div id="mont"></div></section>
+<section hidden><h2>Armas e itens</h2><div class="bolsa"><p class="p" id="grana"></p><p id="comprado" role="status"></p></div>
+<p>Primeira compra: os preços são os máximos do livro. No máximo 3 armas.</p>
+<div id="larmas"></div><div id="litens"></div>
+<div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><input id="busca" type="search" placeholder="Pesquisar em todas as categorias" aria-label="Pesquisar item" autocomplete="off"></div>
+<label class="marca"><input id="vestir" type="checkbox" checked> Vestir as roupas que eu comprar (não ocupam a mochila)</label>
+<div id="catalogo"></div><p id="nada" hidden>Nada encontrado. Use "Item que não está na lista".</p>
+<details><summary>Item que não está na lista</summary><input id="item" maxlength="30" placeholder="Nome do item" aria-label="Nome do item"><input id="preco" type="number" min="0" step="any" placeholder="Preço em $" aria-label="Preço"><select id="esp" aria-label="Espaço que ocupa"><option value="1">1 linha</option><option value="0.5">½ linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option><option value="0">Não ocupa espaço</option></select><button id="additem">Comprar este item</button></details></section>
+<section hidden><h2>Sua ficha está pronta</h2><p id="fim"></p><div id="evo"></div>
+<details id="especiais"><summary>Dinheiro e itens especiais</summary><p class="p" id="carteira"></p>
+<label>Dinheiro que ele tem agora, com o que ganhou nas sessões<input id="dinheiro" type="number" inputmode="decimal" min="0" step="any"></label>
+<p>As armas especiais só são vendidas em Belo Horizonte e Sacramento, ou achadas com um NPC Especial. Confirme com o Juiz onde o bando está.</p>
+<select id="cidade" aria-label="Onde o personagem está"><option value="">Onde o personagem está?</option></select>
+<p id="semloja" hidden>Aqui não se vende arma especial. Só em Belo Horizonte e Sacramento.</p>
+<div id="loja" hidden><select id="armaesp" aria-label="Arma especial"></select><p id="infoesp"></p><label>Preço combinado com o lojista ($)<input id="precoesp" type="number" inputmode="decimal" min="0" step="any"></label><button id="compraesp">Comprar</button></div></details>
+<details><summary>O Juiz me mandou um link</summary><p>Serve para habilidade ensinada ou arma achada com um NPC. Toque no link ou cole ele aqui.</p><input id="ensino" placeholder="Cole o link do Juiz" aria-label="Link do Juiz" autocomplete="off"><button id="aprender" class="sec">Usar o link</button></details>
+<button id="limpo">Baixar PDF limpo (para a sessão)</button><button id="pdf" class="sec">Baixar ficha oficial em PDF</button><p id="msg" role="status"></p></section>
+<p id="aviso" role="status"></p>
+<button id="prox">Continuar</button><button id="volta" class="sec" hidden>Etapa anterior</button>
+<button id="salvar" class="sec">Salvar personagem</button><button id="link" class="sec">Compartilhar por link</button>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="nuvem.js"></script><script src="trilhas-dados.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="sacramento.js"></script><script src="pdf-limpo.js"></script><script src="evolucao.js"></script><script src="salvar.js"></script></body></html>
