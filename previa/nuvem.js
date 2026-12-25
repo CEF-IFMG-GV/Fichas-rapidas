@@ -68,21 +68,28 @@ const nuvem=(()=>{
 
   // criar: primeira vez do jogador, ou mesa nova do Juiz
   async function entrar({codigo,nome,pin,juiz,criar}){
-    codigo=limparCodigo(codigo);nome=juiz?'Juiz':limparNome(nome);
+    codigo=limparCodigo(codigo);nome=limparNome(nome);
     if(codigo.length<6)throw erro('campo','O código da mesa tem pelo menos 6 letras ou números.');
-    if(!nome)throw erro('campo','Escreva o seu nome.');
+    if(!nome)throw erro('campo','Escreva o seu usuário.');
     if(!/^\d{4,12}$/.test(pin))throw erro('campo','O PIN tem de 4 a 12 números.');
     const dono=await banco(codigo+'/dono');
     if(!dono&&!juiz)throw erro('sem-mesa','Não achei essa mesa. Confira o código com o Juiz.');
     if(!dono&&!criar)throw erro('criar','Essa mesa ainda não existe. Se o código está certo, toque em "Criar a mesa".');
-    const dados={email:await email(codigo,nome,juiz),password:codigo+'-'+pin,returnSecureToken:true};
+    const dados={email:await email(codigo,nome,juiz),password:codigo+'-'+pin,returnSecureToken:true},antiga=dados.password;
+    // cada mesa tem uma conta de Juiz só: o usuário dele entra na senha
+    if(juiz)dados.password+='-'+semAcento(nome).toLowerCase();
     let d,nova=false;
     try{
       if(criar)try{d=await acesso('signUp',dados);nova=true}catch(e){if(e.tipo!=='existe')throw e}
-      d=d||await acesso('signInWithPassword',dados);
+      if(!d)try{d=await acesso('signInWithPassword',dados)}catch(e){
+        if(!juiz||e.tipo!=='nao-achou')throw e;
+        // mesa criada antes de o Juiz ter usuário: o primeiro que ele usar com o PIN certo passa a ser o dele
+        const velha=await acesso('signInWithPassword',{...dados,password:antiga});
+        d={...velha,...await acesso('update',{idToken:velha.idToken,password:dados.password,returnSecureToken:true})};
+      }
     }catch(e){
       if(e.tipo!=='nao-achou')throw e;
-      if(juiz)throw erro('pin','Essa mesa já existe, e o PIN do Juiz não é esse. Se ela não é sua, escolha outro código.');
+      if(juiz)throw erro('pin','Essa mesa já existe, e o usuário ou o PIN do Juiz não é esse. Se ela não é sua, escolha outro código.');
       if(criar)throw erro('pin',`Já existe ${nome} nesta mesa, com outro PIN. Se não é você, use outro nome.`);
       throw erro('criar',`Não achei ${nome} com esse PIN. Se é a sua primeira vez nesta mesa, toque em "Criar meu acesso".`);
     }
@@ -91,7 +98,7 @@ const nuvem=(()=>{
       else if(juiz&&dono!==d.localId)throw erro('negado','');
       // quem já entrou continua com o nome como escreveu da primeira vez
       const eu=`${codigo}/membros/${d.localId}`,ja=await banco(eu,'GET',undefined,d.idToken);
-      if(ja?.nome)nome=ja.nome;else await banco(eu,'PUT',{nome},d.idToken);
+      if(ja?.nome&&!(juiz&&ja.nome==='Juiz'))nome=ja.nome;else await banco(eu,'PUT',{nome},d.idToken);
     }catch(e){
       if(nova)await acesso('delete',{idToken:d.idToken}).catch(()=>{});
       if(e.tipo==='negado')throw erro('negado',juiz?'Esse código já é de outra mesa. Escolha outro.':'Essa mesa não deixou entrar. Confira o código com o Juiz.');
@@ -171,7 +178,7 @@ const nuvem=(()=>{
       if(f.d)try{const p=JSON.parse(f.d);if(ID.test(p?.id))l.push({jogador:String(tudo.membros?.[uid]?.nome||'').slice(0,30),p})}catch(e){}
     const t=JSON.stringify(l);
     if(t!==localStorage.getItem(GRUPO)){por(GRUPO,t);api.aoMudarGrupo?.()}
-    api.membros=Object.values(tudo.membros||{}).map(x=>x.nome).filter(x=>x!=='Juiz');
+    api.membros=Object.entries(tudo.membros||{}).filter(([uid])=>uid!==tudo.dono).map(([,x])=>x.nome);
   }
   const trancar=f=>navigator.locks?navigator.locks.request('sacramento-nuvem',f):f();
   let fila=Promise.resolve(),espera=0,negadas=0;
@@ -241,7 +248,7 @@ const nuvem=(()=>{
     const f=document.getElementById('nuvem');if(!f)return;
     const c=conta(),a=document.createElement('a');a.href='entrar.html';f.replaceChildren();
     if(!c){a.textContent='Entrar na mesa';f.append(a,' para usar em qualquer aparelho.');return}
-    a.textContent=`Mesa ${c.codigo}: ${c.nome}`;f.append(a,'. '+situacao);
+    a.textContent=`Mesa ${c.codigo}: ${c.nome}${c.juiz&&c.nome!=='Juiz'?' (Juiz)':''}`;f.append(a,'. '+situacao);
     if(!conflito)return;
     const t=document.createElement('p'),d=document.createElement('div');d.className='dupla igual';
     t.textContent='A Mesa do Juiz mudou aqui e em outro aparelho. Qual delas fica?';

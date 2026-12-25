@@ -3,15 +3,15 @@ let souJuiz=false,ocupado=false;
 function papel(j){
   souJuiz=j;
   [['jogador',!j],['juiz',j]].forEach(([id,sim])=>{$(id).className=sim?'':'sec';$(id).setAttribute('aria-pressed',sim)});
-  $('lnome').hidden=j;$('criar').hidden=true;$('aviso').textContent='';
-  $('dica').textContent=j?'O Juiz escolhe o código da mesa e passa para os jogadores. Guarde o PIN: não dá para recuperar.':'Peça o código para o Juiz. Guarde o PIN: não dá para recuperar.';
+  $('criar').hidden=true;$('aviso').textContent='';
+  $('dica').textContent=j?'O Juiz escolhe o código da mesa e passa para os jogadores. Guarde o usuário e o PIN: não dá para recuperar.':'Peça o código para o Juiz. Guarde o usuário e o PIN: não dá para recuperar.';
   $('criar').textContent=j?'Criar a mesa':'Criar meu acesso';
 }
 function tela(){
   const c=nuvem.conta(),dentro=!!c?.renova;
   $('fora').hidden=dentro;$('dentro').hidden=!dentro;
-  if(!dentro){if(c){papel(c.juiz);$('codigo').value=c.codigo;$('nome').value=c.juiz?'':c.nome}return}
-  $('quem').textContent=c.juiz?`Você é o Juiz. Passe o código ${c.codigo} para os jogadores.`:`Você entrou como ${c.nome}.`;
+  if(!dentro){if(c){papel(c.juiz);$('codigo').value=c.codigo;$('nome').value=c.nome==='Juiz'?'':c.nome}return}
+  $('quem').textContent=c.juiz?`Você entrou como ${c.nome==='Juiz'?'Juiz':c.nome+', o Juiz'}. Passe o código ${c.codigo} para os jogadores.`:`Você entrou como ${c.nome}.`;
   $('irjuiz').hidden=!c.juiz;
   $('membros').textContent=c.juiz?nuvem.membros.length?'Já entraram: '+nuvem.membros.join(', ')+'.':'Nenhum jogador entrou ainda.':'';
 }
