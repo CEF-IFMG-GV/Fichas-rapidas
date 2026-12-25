@@ -35,3 +35,21 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .detalhe{padding:0 12px 8px}.hab .detalhe p{padding:0 0 8px}.hab.sel .detalhe{color:var(--c)}
 .passo{margin:8px 0;padding:10px;background:var(--c);border:2px solid var(--t)}.passo p{margin:4px 0}
 #aviso{font-weight:700}
+
+.juiz h3{font:700 1.05rem Alegreya,Georgia,serif;margin:12px 0 4px}
+.barra{position:sticky;top:0;z-index:2;background:var(--f);border-bottom:2px solid var(--t);padding:6px 0}.barra p{margin:0;line-height:1.3}.barra .p{font-size:1.15rem}.barra #aviso{min-height:2.6em}
+.dupla{display:flex;gap:8px}.dupla button{margin:6px 0;min-height:48px}.dupla button:last-child{flex:0 0 36%}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px;align-items:end}#addnpc .grade{grid-template-columns:1fr 1fr}
+.comb{margin:8px 0;border:2px solid var(--t);background:var(--c);scroll-margin-top:165px}
+.comb.vez{border:4px solid var(--v)}.comb.fora{opacity:.6}
+.comb .topo{display:flex;align-items:center;gap:10px;margin:0;border:0;padding:8px 10px;background:none;color:var(--t);text-align:left;font:inherit;opacity:1}
+.naipe{flex:0 0 46px;padding:6px 0;border:2px solid var(--t);background:#fff;font-weight:700;text-align:center}.verm{color:var(--v)}
+.quem{flex:1;min-width:0;overflow-wrap:anywhere}.quem small{display:block;line-height:1.3}.tipo{flex:none}
+.corpo{padding:0 10px 10px}.corpo p{margin:6px 0}.corpo button,.corpo select{min-height:48px;margin:6px 0}
+.membro{border-top:2px solid var(--t);margin-top:8px;padding-top:6px}
+.medida,.pena{display:flex;align-items:center;gap:8px}.medida>div,.pena p{flex:1;min-width:0}
+.medida button,.pena button{flex:none;width:48px;margin:4px 0;padding:0;font-size:1.3rem}
+.pips{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.pips i{width:14px;height:14px;border:2px solid var(--t);border-radius:50%}
+.pips.vida .x{background:var(--v)}.pips.dor .x{background:var(--t)}
+.pena{padding-left:8px;border:2px dashed var(--v);margin:6px 0}
+.l button.usar{width:64px;font-size:.9rem}

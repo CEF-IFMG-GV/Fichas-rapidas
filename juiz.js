@@ -1,0 +1,348 @@
+// Mesa do Juiz: combate. Fica salvo só neste aparelho.
+// As contas da ficha vêm de equipamento.js e evolucao.js, que leem a, n, habs e evo.
+const $=id=>document.getElementById(id);
+const a=[0,0,0,0],n=[0,0,0,0,0,0,0,0];
+const el=(tag,texto,classe)=>{const e=document.createElement(tag);if(texto!=null)e.textContent=texto;if(classe)e.className=classe;return e};
+const d6=()=>1+Math.floor(Math.random()*6);
+const plural=(q,um,varios)=>q+' '+(q===1?um:varios);
+
+// Regras do livro (pág. 78, 86, 87, 96 e 97)
+const CARTAS=['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
+const BONUS={A:'+1 em Testes de Violência',K:'+1 Movimento',Q:'+1 Ação de Combate',J:'+1 de Vida'};
+const PENAS=[['Atordoamento','−1 Ação de Combate no próximo turno'],['Queda','gaste 1 Movimento para levantar'],['Distração','não pode atacar o mesmo alvo no próximo ataque'],['Sangramento','+1 de Dor por turno até o fim do combate'],['Intimidação','se afaste do atacante no próximo turno'],['Desorientação','−1 em Testes de Violência no próximo turno']];
+const SANGRAMENTO=3;
+const SEQUELAS=['Perdeu 1 de Vida para sempre','−1 para sempre em Intelecto','Nada acontece','Perdeu todos os equipamentos enquanto estava inconsciente','Perdeu a montaria enquanto estava inconsciente','−1 para sempre em um Atributo à escolha'];
+const SITUACAO=['Sem cobertura','Cobertura parcial','Cobertura completa (−1 para atirar)','Pego de surpresa'];
+const HAB_ESPECIAL=[1,1,2,2,4,5];
+const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
+
+// Estado. rodada 0 = preparação
+const CHAVE_JUIZ='sacramento-juiz';
+const novo=()=>({v:1,rodada:0,vez:null,seq:0,sina:0,lista:[]});
+let mesa=novo();
+try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa=d}catch(e){}
+const passado=[],abertos=new Set(),ajustes=new Set();
+let semSalvar=false;
+function salvar(){try{localStorage.setItem(CHAVE_JUIZ,JSON.stringify(mesa));semSalvar=false}catch(e){semSalvar=true}}
+// toda mudança passa por aqui, para poder ser desfeita. acao devolve a mensagem
+function mudar(acao){
+  passado.push(JSON.stringify(mesa));if(passado.length>40)passado.shift();
+  const texto=acao()||'';
+  salvar();desenha();
+  $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
+}
+
+const novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const membro=nome=>({nome,dano:0,dor:0,sit:0,morto:false,quando:0,teste:false,livrou:false,penas:[]});
+// tarde: entrou com o combate já em andamento
+const base=x=>({id:novoId(),tarde:mesa.rodada>0,cartas:[],carta:'',ncartas:1,descarte:'',seqDesc:0,desempate:0,agiu:0,defesa:5,sina:0,habs:[],nota:'',...x});
+const valor=c=>14-CARTAS.indexOf(c.carta.replace(/[♠♥♦♣]/,''));
+const figura=c=>c.carta.replace(/[♠♥♦♣]/,'');
+const tem=(c,h)=>c.habs.includes(h);
+const vidaMax=c=>c.vida+(c.descarte==='J'?1:0);
+const vivo=c=>c.membros.some(m=>!m.morto);
+const defesa=(c,m)=>m.sit===3?(tem(c,'Boca na botija')?c.defesa:3):c.defesa+m.sit;
+
+// maior carta primeiro; no empate, NPC antes de PJ; quem descartou vai para o fim
+const empatados=(x,y)=>x.carta&&y.carta&&!x.descarte&&!y.descarte&&x.tipo===y.tipo&&valor(x)===valor(y);
+const ordem=()=>[...mesa.lista].sort((x,y)=>
+  x.seqDesc-y.seqDesc||!x.carta-!y.carta||(x.carta?valor(y)-valor(x):0)||(x.tipo!==y.tipo?(x.tipo==='npc'?-1:1):0)||y.desempate-x.desempate);
+
+function sortearPara(c){
+  const usadas=mesa.lista.filter(x=>x!==c).flatMap(x=>x.cartas);
+  const baralho=CARTAS.flatMap(v=>['♠','♥','♦','♣'].map(s=>v+s)).filter(k=>!usadas.includes(k));
+  c.cartas=[];
+  for(let i=0;i<c.ncartas&&baralho.length;i++)c.cartas.push(...baralho.splice(Math.floor(Math.random()*baralho.length),1));
+  c.carta=[...c.cartas].sort((x,y)=>valor({carta:y})-valor({carta:x}))[0]||'';
+  c.desempate=0;
+}
+function abrirTurno(c){
+  mesa.vez=c.id;abertos.clear();
+  c.membros.forEach(m=>m.penas.forEach(p=>p.valendo=true));
+}
+function passarVez(){
+  const atual=mesa.lista.find(c=>c.id===mesa.vez);
+  if(atual){
+    atual.agiu=mesa.rodada;
+    // penalidades do "próximo turno" acabam aqui; o sangramento continua
+    atual.membros.forEach(m=>m.penas=m.penas.filter(p=>!p.valendo||p.i===SANGRAMENTO));
+  }
+  const vivos=ordem().filter(vivo);
+  if(!vivos.length){mesa.vez=null;return''}
+  let prox=vivos.find(c=>c.agiu<mesa.rodada),texto='';
+  if(!prox){mesa.rodada++;prox=vivos[0];texto='Começou a rodada '+mesa.rodada+'.'}
+  abrirTurno(prox);
+  return texto;
+}
+function descartar(c){
+  const f=figura(c);
+  c.descarte=f;c.seqDesc=++mesa.seq;
+  const t=`${c.nome} descartou ${c.carta} e foi para o fim: ${BONUS[f]}.`;
+  if(mesa.rodada)passarVez();
+  return t;
+}
+
+function ferir(c,m,q){
+  const max=vidaMax(c);
+  m.dano=Math.min(max,Math.max(0,m.dano+q));
+  if(m.dano<max){m.morto=false;return''}
+  if(c.tipo==='npc'){if(!m.morto){m.morto=true;m.quando=mesa.rodada}return m.nome+' está fora de combate.'}
+  return m.morto?'':m.nome+' caiu!';
+}
+function doer(c,m,q){
+  m.dor=Math.max(0,m.dor+q);
+  if(m.dor<6)return'';
+  m.dor=0;
+  const i=d6()-1;
+  m.penas=m.penas.filter(p=>p.i!==i);m.penas.push({i,valendo:false});
+  return`${m.nome} riscou os 6 de Dor: perde 1 de Vida e sofre ${PENAS[i][0]} (${PENAS[i][1]}). ${ferir(c,m,1)}`;
+}
+function levantar(c,m,vida){m.morto=false;m.dano=Math.max(0,vidaMax(c)-vida)}
+function testeDeMorte(c,m,r){
+  m.teste=true;
+  const passou=r===1||r===6;
+  if(passou)levantar(c,m,3);else{m.morto=true;m.quando=mesa.rodada}
+  return`Teste de Morte de ${m.nome}: ${r}. ${passou?'Sobreviveu! Gasta 1 Movimento e 1 Ação de Combate e volta com 3 de Vida.':'Morreu.'}`;
+}
+function usarSinaPj(c){c.sina--;mesa.sina++}
+function sinaNaMorte(c,m){
+  if(c.tipo==='npc'){mesa.sina--;levantar(c,m,3);return`O Juiz gastou uma Carta de Sina: ${m.nome} volta com 3 de Vida.`}
+  usarSinaPj(c);
+  const i=d6()-1;
+  if(i===0)c.vida=Math.max(1,c.vida-1);
+  levantar(c,m,3);
+  return`${m.nome} usou uma Carta de Sina e volta com 3 de Vida, gastando 1 Movimento e 1 Ação de Combate. Consequência permanente: ${SEQUELAS[i]}. O Juiz ganhou uma Carta de Sina.`;
+}
+
+// Personagens: dado de link vem de fora, então confere tudo
+function lerPersonagem(d){
+  const int=(v,max)=>Math.min(max,Math.max(0,Math.floor(+v)||0)),lista=v=>Array.isArray(v)?v:[];
+  let resto=4;a.forEach((_,i)=>{a[i]=int(lista(d.a)[i],resto);resto-=a[i]});
+  n.forEach((_,i)=>n[i]=int(lista(d.n)[i],2));
+  habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=HAB.some(x=>x[0]===h)?h:''});
+  evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
+  podarEvolucao();
+  const e=efetivo(),redimido=lista(d.trilha?.feito).length===6&&d.trilha.feito.every(Boolean),nota=[];
+  if(redimido)nota.push('Redenção alcançada: +2 de Vida e 1 carta a mais na Iniciativa, já somados.');
+  lista(d.itens).slice(0,60).forEach(x=>{const t=String(x?.nome||'');if(t.startsWith('Proteção'))nota.push(t.slice(0,90)+'.')});
+  return{ref:String(d.id||'').slice(0,20),nome:String(d.nome||'Sem nome').slice(0,30),
+    vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:1+e.a[1],acoes:1+e.a[3],viol:e.n[7],
+    defesa:tem(e,'Fúria dos aflitos')?4:5,ncartas:1+(tem(e,'Coldre de sabão')?1:0)+(redimido?1:0),
+    habs:[...new Set(e.habs)],nota:nota.join(' ')};
+}
+function porPj(p){
+  const ja=p.ref&&mesa.lista.find(c=>c.ref===p.ref);
+  mudar(()=>{
+    if(ja){Object.assign(ja,p);ja.membros[0].nome=p.nome;return p.nome+' já estava na mesa. A ficha foi atualizada.'}
+    mesa.lista.push(base({tipo:'pj',...p,membros:[membro(p.nome)]}));
+    return p.nome+' entrou.';
+  });
+}
+
+// Tela
+function circulos(rotulo,total,riscados,classe){
+  const d=el('div',null,'pips '+classe);d.setAttribute('role','img');d.setAttribute('aria-label',`${rotulo}: ${riscados} riscados de ${total}`);
+  for(let i=0;i<total;i++)d.append(el('i',null,i<riscados?'x':''));
+  return d;
+}
+function medidor(c,m,rotulo,total,riscados,acao){
+  const l=el('div',null,'medida'),t=el('div');
+  t.append(el('b',rotulo==='Vida'?`Vida: restam ${total-riscados} de ${total}`:`Dor: ${riscados} de ${total}`),circulos(rotulo,total,riscados,rotulo.toLowerCase()));
+  // o sinal acompanha o número mostrado: dano tira Vida e soma Dor
+  const vida=rotulo==='Vida',menos=vida?1:-1;
+  const b=(sinal,q)=>{const x=botao(sinal,()=>mudar(()=>acao(c,m,q)),q>0?'':'sec');x.setAttribute('aria-label',`${sinal==='+'?'Somar':'Tirar'} 1 de ${rotulo} ${sinal==='+'?'a':'de'} ${m.nome}`);x.disabled=q>0?riscados>=total:!riscados;return x};
+  l.append(t,b('−',menos),b('+',-menos));return l;
+}
+function desenhaMembro(c,m){
+  const d=el('div',null,'membro'),max=vidaMax(c),caido=!m.morto&&m.dano>=max;
+  if(c.membros.length>1)d.append(el('h3',m.nome+(m.morto?' (fora)':'')));
+  d.append(medidor(c,m,'Vida',max,m.dano,ferir));
+  if(!m.morto&&!caido){
+    d.append(medidor(c,m,'Dor',6,m.dor,doer));
+    const s=el('select');s.setAttribute('aria-label','Situação de '+m.nome);
+    SITUACAO.forEach((t,i)=>s.add(new Option(`Defesa ${defesa(c,{sit:i})}: ${t}`,i)));
+    s.value=m.sit;s.onchange=()=>mudar(()=>{m.sit=+s.value});d.append(s);
+  }
+  m.penas.forEach(p=>{
+    const l=el('div',null,'pena');l.append(el('p',`${PENAS[p.i][0]}: ${PENAS[p.i][1]}`));
+    const x=botao('✕',()=>mudar(()=>{m.penas=m.penas.filter(y=>y!==p)}),'sec');x.setAttribute('aria-label',`Tirar ${PENAS[p.i][0]} de ${m.nome}`);
+    l.append(x);d.append(l);
+  });
+  if(m.teste)d.append(el('p','Já fez o Teste de Morte neste combate.','p'));
+  if(caido){
+    d.append(el('p',m.teste?'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':'Caiu! Faça o Teste de Morte: 1 ou 6 no dado e ainda está vivo.','p'));
+    if(tem(c,'Livramento')&&!m.livrou)d.append(botao('Usar Livramento (recupera 2 de Vida)',()=>mudar(()=>{m.livrou=true;levantar(c,m,2);return m.nome+' usou Livramento e voltou com 2 de Vida.'})));
+    if(!m.teste){
+      d.append(botao('Rolar o Teste de Morte',()=>mudar(()=>testeDeMorte(c,m,d6()))));
+      const s=el('select');s.setAttribute('aria-label','Resultado do dado de '+m.nome);
+      s.add(new Option('Ou diga quanto deu no dado da mesa',''));for(let i=1;i<7;i++)s.add(new Option(i,i));
+      s.onchange=()=>mudar(()=>testeDeMorte(c,m,+s.value));d.append(s);
+    }else d.append(botao('Morreu',()=>mudar(()=>{m.morto=true;m.quando=mesa.rodada;return m.nome+' morreu.'}),'sec'));
+  }
+  const cartas=c.tipo==='npc'?mesa.sina:c.sina;
+  if((caido||m.morto)&&cartas){
+    if(m.morto&&mesa.rodada>m.quando+1)d.append(el('p','Já passou mais de 1 rodada da morte: a Carta de Sina não reanima mais.'));
+    else d.append(botao(c.tipo==='npc'?'Reanimar com uma Sina do Juiz':'Usar Carta de Sina para não morrer',()=>mudar(()=>sinaNaMorte(c,m)),'sec'));
+  }
+  return d;
+}
+function desenhaCarta(c,caixa){
+  const nota=el('div',null,'cartas');
+  if(!c.descarte){
+    // Coldre de sabão e afins: escolhe entre as cartas puxadas
+    if(c.cartas.length>1&&(!mesa.rodada||(c.tarde&&!c.agiu&&mesa.vez!==c.id)))c.cartas.forEach(k=>{
+      const b=botao('Ficar com '+k,()=>mudar(()=>{c.carta=k;c.desempate=0}),k===c.carta?'':'sec');b.setAttribute('aria-pressed',k===c.carta);nota.append(b);
+    });
+    if(!mesa.rodada||!c.carta){
+      nota.append(botao(c.carta?'Sortear outra':'Sortear carta',()=>mudar(()=>{sortearPara(c);return`${c.nome} tirou ${c.cartas.join(' e ')}.`}),'sec'));
+      const s=el('select');s.setAttribute('aria-label','Carta puxada por '+c.nome);
+      s.add(new Option('Ou diga a carta puxada na mesa',''));
+      CARTAS.forEach(k=>s.add(new Option({A:'Ás (A)',K:'Rei (K)',Q:'Rainha (Q)',J:'Valete (J)'}[k]||k,k)));
+      s.value=c.cartas.length?'':c.carta;
+      s.onchange=()=>mudar(()=>{c.cartas=[];c.carta=s.value;c.desempate=0});nota.append(s);
+    }
+    if(c.carta&&mesa.lista.some(x=>x!==c&&empatados(x,c)))nota.append(botao('Desempate: '+c.nome+' age antes',()=>mudar(()=>{c.desempate=++mesa.seq}),'sec'));
+    if(BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id))
+      nota.append(botao(`${mesa.rodada?'Encerrar o turno e descartar':'Descartar'} ${c.carta}: ${BONUS[figura(c)]}, vai para o fim`,()=>mudar(()=>descartar(c)),'sec'));
+  }
+  if(nota.childNodes.length)caixa.append(nota);
+}
+function campoNumero(rotulo,v,min,max,aoMudar){
+  const l=el('label',rotulo),i=el('input');i.type='number';i.inputMode='numeric';i.min=min;i.max=max;i.value=v;
+  i.onchange=()=>mudar(()=>aoMudar(Math.min(max,Math.max(min,Math.floor(+i.value)||min))));
+  l.append(i);return l;
+}
+function desenhaCombatente(c){
+  const naVez=mesa.vez===c.id,aberto=naVez||abertos.has(c.id),max=vidaMax(c);
+  const d=el('div',null,'comb'+(naVez?' vez':'')+(vivo(c)?'':' fora'));d.dataset.id=c.id;
+  const topo=el('button',null,'topo');topo.setAttribute('aria-expanded',aberto);
+  const info=el('span',null,'quem');
+  const vivos=c.membros.filter(m=>!m.morto),um=c.membros[0];
+  const resumo=c.membros.length>1?`${vivos.length} de ${c.membros.length} de pé`:
+    um.morto?(c.tipo==='pj'?'Morto':'Fora de combate'):um.dano>=max?'Caiu!':`Vida ${max-um.dano}/${max}, Dor ${um.dor}/6, Defesa ${defesa(c,um)}`;
+  info.append(el('b',c.nome),el('small',resumo));
+  topo.append(el('span',c.descarte?'fim':c.carta||'?','naipe'+(/[♥♦]/.test(c.carta)&&!c.descarte?' verm':'')),info,el('small',c.tipo==='npc'?(c.esp?'Especial ':'')+'NdC '+c.ndc:'Jogador','tipo'));
+  topo.onclick=()=>{abertos.has(c.id)?abertos.delete(c.id):abertos.add(c.id);desenha()};
+  topo.disabled=naVez;d.append(topo);
+  if(!aberto)return d;
+  const corpo=el('div',null,'corpo'),mais=k=>c.descarte===k?1:0;
+  corpo.append(el('p',c.tipo==='npc'?`Testes: 1d6+${c.ndc+mais('A')}. ${c.acoes+mais('K')+mais('Q')} Ações por turno${c.membros.length>1?' cada um':''}.${c.arma?` ${c.arma}.`:''}`
+    :`${plural(c.acoes+mais('Q'),'Ação de Combate','Ações de Combate')}, ${plural(c.mov+mais('K'),'Movimento','Movimentos')}. Violência: 1d6+${c.viol+mais('A')}.`));
+  if(c.descarte)corpo.append(el('p',`Descartou ${c.descarte}: ${BONUS[c.descarte]}, já somado.`));
+  if(c.habs.length)corpo.append(el('p','Habilidades: '+c.habs.join(', ')+'.'));
+  if(c.nota)corpo.append(el('p',c.nota));
+  desenhaCarta(c,corpo);
+  c.membros.forEach(m=>corpo.append(desenhaMembro(c,m)));
+  const aj=el('details'),g=el('div',null,'grade');aj.open=ajustes.has(c.id);aj.ontoggle=()=>aj.open?ajustes.add(c.id):ajustes.delete(c.id);
+  aj.append(el('summary','Ajustar ou tirar'));
+  g.append(campoNumero('Vida total',c.vida,1,60,v=>{c.vida=v;c.membros.forEach(m=>{if(m.dano>=vidaMax(c)&&!m.morto)m.dano=vidaMax(c)-1})}),campoNumero('Defesa',c.defesa,1,9,v=>{c.defesa=v}),campoNumero('Ações',c.acoes,1,20,v=>{c.acoes=v}));
+  if(c.tipo==='pj')g.append(campoNumero('Movim.',c.mov,0,20,v=>{c.mov=v}),campoNumero('Violência',c.viol,0,9,v=>{c.viol=v}));
+  g.append(campoNumero('Cartas',c.ncartas,1,4,v=>{c.ncartas=v}));
+  aj.append(g,botao('Tirar '+c.nome+' da mesa',()=>mudar(()=>{
+    if(naVez)passarVez();
+    mesa.lista=mesa.lista.filter(x=>x!==c);
+    if(mesa.vez===c.id)mesa.vez=null;
+    if(!mesa.lista.length)mesa.rodada=0;
+    return c.nome+' saiu da mesa.';
+  }),'sec'));
+  corpo.append(aj);d.append(corpo);return d;
+}
+function desenhaSina(){
+  const caixa=$('sina');caixa.innerHTML='';
+  const linha=(nome,info,q,menos,mais,rotMenos,rotMais,cheio)=>{
+    const l=el('div',null,'l'),t=el('div');t.append(el('b',nome),el('small',info));
+    const x=botao('Usar',menos,'sec'),y=botao('+',mais);x.setAttribute('aria-label',rotMenos);y.setAttribute('aria-label',rotMais);
+    x.classList.add('usar');x.disabled=!q;y.disabled=cheio;l.append(t,x,el('output',q),y);caixa.append(l);
+  };
+  linha('Juiz','Para usar nos NPCs',mesa.sina,()=>mudar(()=>{mesa.sina--;return'O Juiz usou uma Carta de Sina.'}),()=>mudar(()=>{mesa.sina++}),'Juiz usa uma Carta de Sina','Dar Carta de Sina ao Juiz',false);
+  mesa.lista.filter(c=>c.tipo==='pj').forEach(c=>linha(c.nome,c.sina>=2?'Está no limite':'Refazer um teste, reanimar, trocar no Duelo',c.sina,
+    ()=>mudar(()=>{usarSinaPj(c);return`${c.nome} usou uma Carta de Sina. O Juiz ganhou uma.`}),()=>mudar(()=>{c.sina++;return c.nome+' ganhou uma Carta de Sina.'}),
+    c.nome+' usa uma Carta de Sina','Dar Carta de Sina a '+c.nome,c.sina>=2));
+  if(mesa.sina||mesa.lista.some(c=>c.sina))caixa.append(botao('Zerar as Cartas de Sina (nova sessão)',()=>mudar(()=>{mesa.sina=0;mesa.lista.forEach(c=>c.sina=0);return'Cartas de Sina zeradas.'}),'sec'));
+}
+function desenhaSalvos(){
+  const caixa=$('salvos');caixa.innerHTML='';
+  let l=[];try{l=JSON.parse(localStorage.getItem('sacramento-personagens'))}catch(e){}
+  l=Array.isArray(l)?l:[];
+  caixa.append(el('h3','Salvos neste aparelho'));
+  if(!l.length)caixa.append(el('p','Nenhum personagem salvo aqui.'));
+  l.forEach(p=>{
+    const ja=mesa.lista.some(c=>c.ref&&c.ref===p.id);
+    caixa.append(botao((p.nome||'Sem nome')+(ja?' (atualizar ficha)':''),()=>porPj(lerPersonagem(p)),'sec'));
+  });
+}
+function previa(){
+  const k=+$('ndc').value,esp=$('especial').checked,f=fichaNpc(k,esp);
+  $('previa').textContent=`Vida ${f.vida}, Dor 6, Defesa 5, testes 1d6+${k}, ${f.acoes} Ações por turno${esp?', '+plural(HAB_ESPECIAL[k-1],'Habilidade','Habilidades'):''}.`;
+}
+function desenha(){
+  const foco=document.activeElement?.getAttribute?.('aria-label');
+  const l=ordem(),atual=l.find(c=>c.id===mesa.vez),faltam=l.filter(c=>!c.carta).length;
+  $('vez').textContent=mesa.rodada?`Rodada ${mesa.rodada}. ${atual?'Vez de '+atual.nome:'Ninguém de pé'}`:l.length?(faltam?`Preparação: ${faltam===1?'falta 1 carta':'faltam '+faltam+' cartas'}`:'Preparação: tudo pronto'):'Mesa vazia';
+  $('avancar').textContent=mesa.rodada?'Próximo turno':'Começar combate';
+  $('avancar').disabled=!l.some(vivo)||(!mesa.rodada&&faltam>0);
+  $('desfazer').disabled=!passado.length;
+  $('vazio').hidden=!!l.length;
+  $('sortear').hidden=!l.length||mesa.rodada>0;
+  $('encerrar').hidden=$('notaenc').hidden=!l.length;
+  $('ordem').replaceChildren(...l.map(desenhaCombatente));
+  $('aviso').textContent='';
+  desenhaSina();desenhaSalvos();
+  if(foco)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
+}
+const irParaVez=()=>document.querySelector('.comb.vez')?.scrollIntoView({block:'start'});
+
+$('avancar').onclick=()=>{
+  mudar(()=>{
+    if(mesa.rodada)return passarVez();
+    mesa.rodada=1;mesa.lista.forEach(c=>c.agiu=0);
+    abrirTurno(ordem().find(vivo));
+    return'Começou o combate.';
+  });
+  irParaVez();
+};
+$('desfazer').onclick=()=>{mesa=JSON.parse(passado.pop());salvar();desenha();$('aviso').textContent='Desfeito.'};
+$('sortear').onclick=()=>mudar(()=>{
+  mesa.lista.forEach(c=>{c.cartas=[];c.carta=c.descarte='';c.seqDesc=0});
+  mesa.lista.forEach(sortearPara);
+  return'Cartas sorteadas.';
+});
+$('addlink').onclick=()=>{
+  try{
+    const s=$('colar').value.trim().split('#p=')[1];
+    const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+    porPj(lerPersonagem(d));$('colar').value='';
+  }catch(e){$('aviso').textContent='Esse link não é de um personagem. Peça para o jogador compartilhar de novo.'}
+};
+const inteiro=(id,min,max)=>Math.min(max,Math.max(min,Math.floor(+$(id).value)||min));
+$('addmao').onclick=()=>{
+  const nome=$('pjnome').value.trim();
+  if(!nome)return $('aviso').textContent='Dê um nome ao personagem.';
+  porPj({ref:'',nome,vida:inteiro('pjvida',1,60),acoes:inteiro('pjacoes',1,20),mov:inteiro('pjmov',0,20),viol:0});
+  $('pjnome').value='';
+};
+$('arma').add(new Option('Sem arma definida',''));
+ARMAS.forEach(x=>$('arma').add(new Option(`${x.nome}: ${x.dano}`)));
+$('ndc').onchange=$('especial').onchange=previa;
+$('addnpcb').onclick=()=>{
+  const ndc=+$('ndc').value,esp=$('especial').checked,q=inteiro('qtd',1,12),nome=$('npcnome').value.trim()||(esp?'Vilão':q>1?'Capangas':'Capanga');
+  mudar(()=>{
+    mesa.lista.push(base({tipo:'npc',nome,ndc,esp,...fichaNpc(ndc,esp),arma:$('arma').value,nota:$('npcnota').value.trim(),
+      membros:Array.from({length:q},(_,i)=>membro(q>1?`${nome} ${i+1}`:nome))}));
+    return nome+' entrou.';
+  });
+  $('npcnome').value=$('npcnota').value='';$('qtd').value=1;
+};
+$('encerrar').onclick=()=>mudar(()=>{
+  mesa.lista=mesa.lista.filter(c=>c.tipo==='pj');
+  mesa.lista.forEach(c=>{
+    const caiu=c.membros[0].dano>=vidaMax(c);
+    Object.assign(c,{cartas:[],carta:'',descarte:'',seqDesc:0,desempate:0,agiu:0,tarde:false});
+    // a Vida extra do descarte acaba com o combate, mas não mata ninguém
+    if(!caiu)c.membros.forEach(m=>Object.assign(m,{dano:Math.min(m.dano,c.vida-1),teste:false,livrou:false}));
+    c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0}));
+  });
+  Object.assign(mesa,{rodada:0,vez:null,seq:0});abertos.clear();
+  return'Combate encerrado.';
+});
+previa();desenha();
