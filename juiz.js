@@ -1,4 +1,4 @@
-// Mesa do Juiz: combate. Fica salvo só neste aparelho. A aba Sessão está em sessao.js.
+// Mesa do Juiz: combate. Fica salvo só neste aparelho. A aba Sessão está em sessao.js e a Campanha em campanha.js.
 // As contas da ficha vêm de equipamento.js e evolucao.js, que leem a, n, habs e evo.
 const $=id=>document.getElementById(id);
 const a=[0,0,0,0],n=[0,0,0,0,0,0,0,0];
@@ -18,7 +18,8 @@ const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
 // Estado. rodada 0 = preparação
 const CHAVE_JUIZ='sacramento-juiz';
-const novo=()=>({v:1,rodada:0,vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[]});
+const novo=()=>({v:1,rodada:0,vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,
+  base:{nome:'',caixa:0,npcs:[],prazo:0,sina:0,saidas:0,seguidas:0,fase:null}});
 let mesa=novo();
 try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}
 const passado=[],abertos=new Set(),ajustes=new Set();
@@ -97,14 +98,16 @@ function doer(c,m,q){
   m.penas=m.penas.filter(p=>p.i!==i);m.penas.push({i,valendo:false});
   return`${m.nome} riscou os 6 de Dor: perde 1 de Vida e sofre ${PENAS[i][0]} (${PENAS[i][1]}). ${ferir(c,m,1)}`;
 }
-function levantar(c,m,vida){m.morto=false;m.dano=Math.max(0,vidaMax(c)-vida)}
+function levantar(c,m,vida){m.morto=m.so6=false;m.dano=Math.max(0,vidaMax(c)-vida)}
 function testeDeMorte(c,m,r){
   m.teste=true;
-  const passou=r===1||r===6;
+  // Açougueiro no duelo: só o 6 salva
+  const passou=r===6||(r===1&&!m.so6);m.so6=false;
   if(passou)levantar(c,m,3);else{m.morto=true;m.quando=mesa.rodada}
   return`Teste de Morte de ${m.nome}: ${r}. ${passou?'Sobreviveu! Gasta 1 Movimento e 1 Ação de Combate e volta com 3 de Vida.':'Morreu.'}`;
 }
-function usarSinaPj(c){c.sina--;mesa.sina++}
+// sem carta própria, usa uma Carta de Sina do bando (Fase de Bando)
+function usarSinaPj(c){if(c.sina)c.sina--;else mesa.base.sina--;mesa.sina++}
 function sinaNaMorte(c,m){
   if(c.tipo==='npc'){mesa.sina--;levantar(c,m,3);return`O Juiz gastou uma Carta de Sina: ${m.nome} volta com 3 de Vida.`}
   usarSinaPj(c);
@@ -170,7 +173,7 @@ function desenhaMembro(c,m){
   });
   if(m.teste)d.append(el('p','Já fez o Teste de Morte neste combate.','p'));
   if(caido){
-    d.append(el('p',m.teste?'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':'Caiu! Faça o Teste de Morte: 1 ou 6 no dado e ainda está vivo.','p'));
+    d.append(el('p',m.teste?'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':`Caiu! Faça o Teste de Morte: ${m.so6?'só o 6':'1 ou 6'} no dado e ainda está vivo.`,'p'));
     if(tem(c,'Livramento')&&!m.livrou)d.append(botao('Usar Livramento (recupera 2 de Vida)',()=>mudar(()=>{m.livrou=true;levantar(c,m,2);return m.nome+' usou Livramento e voltou com 2 de Vida.'})));
     if(!m.teste){
       d.append(botao('Rolar o Teste de Morte',()=>mudar(()=>testeDeMorte(c,m,d6()))));
@@ -179,7 +182,7 @@ function desenhaMembro(c,m){
       s.onchange=()=>mudar(()=>testeDeMorte(c,m,+s.value));d.append(s);
     }else d.append(botao('Morreu',()=>mudar(()=>{m.morto=true;m.quando=mesa.rodada;return m.nome+' morreu.'}),'sec'));
   }
-  const cartas=c.tipo==='npc'?mesa.sina:c.sina;
+  const cartas=c.tipo==='npc'?mesa.sina:c.sina+mesa.base.sina;
   if((caido||m.morto)&&cartas){
     if(m.morto&&mesa.rodada>m.quando+1)d.append(el('p','Já passou mais de 1 rodada da morte: a Carta de Sina não reanima mais.'));
     else d.append(botao(c.tipo==='npc'?'Reanimar com uma Sina do Juiz':'Usar Carta de Sina para não morrer',()=>mudar(()=>sinaNaMorte(c,m)),'sec'));
@@ -231,6 +234,10 @@ function desenhaCombatente(c){
   if(c.descarte)corpo.append(el('p',`Descartou ${c.descarte}: ${BONUS[c.descarte]}, já somado.`));
   if(c.habs.length)corpo.append(el('p','Habilidades: '+c.habs.join(', ')+'.'));
   if(c.nota)corpo.append(el('p',c.nota));
+  (c.lembretes||[]).forEach(x=>{
+    const l=el('div',null,'pena'),b=botao('✕',()=>mudar(()=>{c.lembretes=c.lembretes.filter(y=>y!==x)}),'sec');
+    b.setAttribute('aria-label',`Tirar ${x.t} de ${c.nome}`);l.append(el('p',(x.combate?'Neste combate: ':'')+x.t),b);corpo.append(l);
+  });
   desenhaCarta(c,corpo);
   c.membros.forEach(m=>corpo.append(desenhaMembro(c,m)));
   const aj=el('details'),g=el('div',null,'grade');aj.open=ajustes.has(c.id);aj.ontoggle=()=>aj.open?ajustes.add(c.id):ajustes.delete(c.id);
@@ -260,7 +267,8 @@ function desenhaSina(){
   mesa.lista.filter(c=>c.tipo==='pj').forEach(c=>linha(c.nome,c.sina>=2?'Está no limite':'Refazer um teste, reanimar, trocar no Duelo',c.sina,
     ()=>mudar(()=>{usarSinaPj(c);return`${c.nome} usou uma Carta de Sina. O Juiz ganhou uma.`}),()=>mudar(()=>{c.sina++;return c.nome+' ganhou uma Carta de Sina.'}),
     c.nome+' usa uma Carta de Sina','Dar Carta de Sina a '+c.nome,c.sina>=2));
-  if(mesa.sina||mesa.lista.some(c=>c.sina))caixa.append(botao('Zerar as Cartas de Sina',()=>mudar(()=>{mesa.sina=0;mesa.lista.forEach(c=>c.sina=0);return'Cartas de Sina zeradas.'}),'sec'));
+  if(mesa.base.sina)linha('Do bando','Qualquer personagem pode usar',mesa.base.sina,()=>mudar(()=>{mesa.base.sina--;mesa.sina++;return'O bando usou uma Carta de Sina. O Juiz ganhou uma.'}),()=>mudar(()=>{mesa.base.sina++}),'O bando usa uma Carta de Sina','Dar Carta de Sina ao bando',false);
+  if(mesa.sina||mesa.base.sina||mesa.lista.some(c=>c.sina))caixa.append(botao('Zerar as Cartas de Sina',()=>mudar(()=>{mesa.sina=mesa.base.sina=0;mesa.lista.forEach(c=>c.sina=0);return'Cartas de Sina zeradas.'}),'sec'));
 }
 function desenhaSalvos(){
   const caixa=$('salvos');caixa.innerHTML='';
@@ -280,7 +288,7 @@ function previa(){
 function desenha(){
   const foco=document.activeElement?.getAttribute?.('aria-label');
   const l=ordem(),atual=l.find(c=>c.id===mesa.vez),faltam=l.filter(c=>!c.carta).length;
-  $('vez').textContent=naSessao()?'Sessão '+mesa.sessao:mesa.rodada?`Rodada ${mesa.rodada}. ${atual?'Vez de '+atual.nome:'Ninguém de pé'}`:l.length?(faltam?`Preparação: ${faltam===1?'falta 1 carta':'faltam '+faltam+' cartas'}`:'Preparação: tudo pronto'):'Mesa vazia';
+  $('vez').textContent=naSessao()?'Sessão '+mesa.sessao:abertaCampanha()?mesa.base.nome||'Campanha':mesa.rodada?`Rodada ${mesa.rodada}. ${atual?'Vez de '+atual.nome:'Ninguém de pé'}`:l.length?(faltam?`Preparação: ${faltam===1?'falta 1 carta':'faltam '+faltam+' cartas'}`:'Preparação: tudo pronto'):'Mesa vazia';
   $('avancar').textContent=mesa.rodada?'Próximo turno':'Começar combate';
   $('avancar').disabled=!l.some(vivo)||(!mesa.rodada&&faltam>0);
   $('desfazer').disabled=!passado.length;
@@ -289,7 +297,7 @@ function desenha(){
   $('encerrar').hidden=$('notaenc').hidden=!l.length;
   $('ordem').replaceChildren(...l.map(desenhaCombatente));
   $('aviso').textContent='';
-  desenhaSina();desenhaSalvos();desenhaSessao();
+  desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();
   if(foco)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
 const irParaVez=()=>document.querySelector('.comb.vez')?.scrollIntoView({block:'start'});
@@ -347,7 +355,8 @@ $('encerrar').onclick=()=>mudar(()=>{
     const caiu=c.membros[0].dano>=vidaMax(c);
     Object.assign(c,{cartas:[],carta:'',descarte:'',seqDesc:0,desempate:0,agiu:0,tarde:false});
     // a Vida extra do descarte acaba com o combate, mas não mata ninguém
-    if(!caiu)c.membros.forEach(m=>Object.assign(m,{dano:Math.min(m.dano,c.vida-1),teste:false,livrou:false}));
+    if(!caiu)c.membros.forEach(m=>Object.assign(m,{dano:Math.min(m.dano,c.vida-1),teste:false,livrou:false,so6:false}));
+    c.lembretes=(c.lembretes||[]).filter(l=>!l.combate);
     c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0}));
   });
   Object.assign(mesa,{rodada:0,vez:null,seq:0});abertos.clear();

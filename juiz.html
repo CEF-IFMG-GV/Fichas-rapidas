@@ -1,7 +1,7 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mesa do Juiz</title><link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&family=Rye&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"></head><body><main class="juiz">
 <a href="index.html">Voltar ao início</a>
 <h1>Mesa do Juiz</h1>
-<nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#sessao">Sessão</a></nav>
+<nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#sessao">Sessão</a><a class="b sec" href="#campanha">Campanha</a></nav>
 <div class="barra"><p class="p" id="vez"></p><p id="aviso" role="status"></p><div class="dupla"><button id="avancar"></button><button id="desfazer" class="sec">Desfazer</button></div></div>
 <div id="combate-tela">
 <p id="vazio">Coloque os personagens dos jogadores e os NPCs. Depois é só sortear as cartas de Iniciativa.</p>
@@ -33,5 +33,38 @@
 <section id="sec-xp"><h2>Fim da sessão</h2><p>Cada "sim" e cada Carta de Sina que sobrou valem 1 XP.</p><div id="xp"></div>
 <button id="fim-sessao"></button><p>Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. As anotações e os crimes ficam.</p></section>
 </div>
+<div id="campanha-tela" hidden>
+<section><h2>Base do bando</h2>
+<input id="base-nome" maxlength="40" placeholder="Nome do bando ou da Base" aria-label="Nome do bando ou da Base" autocomplete="off">
+<p class="p" id="base-resumo"></p><div id="base-caixa"></div><div id="base-npcs"></div>
+<div id="base-subir"><h3>Novo NPC para a Base</h3><p>Cada nível traz um NPC. O dinheiro sai do caixa do bando.</p>
+<select id="base-funcao" aria-label="Função do NPC"></select><p id="base-bonus"></p>
+<input id="base-npc" maxlength="30" placeholder="Nome do NPC (opcional)" aria-label="Nome do NPC da Base" autocomplete="off"><p class="p" id="base-falta"></p><button id="base-criar"></button></div></section>
+<section id="sec-missoes"><h2>Missões abertas</h2><p class="p" id="missoes-prazo"></p><button id="missoes-dia" class="sec">Passou 1 dia</button><div id="missoes"></div></section>
+<section id="sec-fase"><h2>Fase de Bando</h2><div id="fase-saida"></div>
+<div id="fase-intro"><p>O bando fica uns 3 dias na Base para descansar.</p><p id="fase-seguidas"></p><button id="fase-comecar"></button><button id="fase-estrada" class="sec">O bando voltou para a estrada</button></div>
+<div id="fase-andando"><div id="fase-cartas"></div>
+<div id="fase-puxar"><button id="fase-carta"></button><select id="fase-mao" aria-label="Carta puxada na Fase de Bando"></select></div>
+<div id="fase-servicos"><h3>Serviços da Base</h3><p id="fase-aviso"></p><div id="fase-pjs"></div><h3>Dias na Base</h3><p>Cada dia cura 2 de Vida e toda a Dor. A Fase acaba sozinha no terceiro dia, já somando os bônus. Dá para fazer até 3 Fases seguidas, ou 9 dias.</p><p class="p" id="fase-dias"></p><button id="fase-dia">Passou 1 dia na Base</button><p class="p" id="fase-luta">Encerre o combate antes de continuar a Fase.</p><button id="fase-acabar" class="sec">Acabar a Fase antes do terceiro dia</button><p>Soma a Vida extra dos bônus. Os bônus de combate aparecem no cartão de cada PJ na aba Combate.</p></div></div></section>
+<section><h2>Duelo</h2>
+<div id="duelo-preparo"><p>Cada um recebe 2 cartas e a mesa tem 5. Vence a melhor jogada de pôquer.</p>
+<select id="duelista0" aria-label="Primeiro duelista"></select><input id="outro0" maxlength="30" placeholder="Nome" aria-label="Nome do primeiro duelista" hidden>
+<select id="duelista1" aria-label="Segundo duelista"></select><input id="outro1" maxlength="30" placeholder="Nome" aria-label="Nome do segundo duelista" hidden>
+<button id="duelo-comecar">Dar as cartas</button></div>
+<div id="duelo-andando"><h3>Cartas da mesa</h3><div id="duelo-mesa" class="mao"></div>
+<div id="duelo-apostas"><p>Usando um baralho de verdade? Toque em uma carta para trocar.</p><div id="duelo-maos"></div>
+<h3>Aposta</h3><p>Os dois apostam o mesmo. Quem não cobrir a aposta do outro está desistindo.</p><div id="duelo-valores" class="grade"></div>
+<label class="marca"><input id="duelo-tudo" type="checkbox"> All-in: toda a Vida dos dois</label><p class="p" id="duelo-nota"></p>
+<button id="duelo-revelar">Revelar as cartas</button><div id="duelo-desistir" class="dupla"></div></div>
+<div id="duelo-fim"></div><button id="duelo-acabar" class="sec">Encerrar o duelo</button></div></section>
+<section><h2>Consulta rápida</h2>
+<details class="cat"><summary>Testes</summary><p>1d6 + Antecedente. Sucesso com 6 ou mais (o NA padrão).</p><p><b>Forçar a rolagem:</b> uma vez por teste, com NA 5. Algo ruim acontece mesmo se der certo.</p><p><b>Resistência:</b> quando o PJ reage a algo, use 1d6 + Atributo.</p><p><b>Teste Contra:</b> os dois rolam e o maior vence.</p><p><b>Sorte:</b> par é sim, ímpar é não. Com cartas, preta é sim e vermelha é não.</p></details>
+<details class="cat"><summary>Ações de Combate</summary><p><b>Atirar ou lutar:</b> 1 Ação. 1d6 + Violência contra a Defesa do alvo. Tirar 1 no dado é sempre falha.</p><p><b>Tudo ou Nada:</b> uma rolagem só para todos os tiros. Acertou, +1 de dano em cada um. Errou, todos erram.</p><p><b>Mirar:</b> 2 Ações para +1 em Violência, com no máximo 1 Movimento no turno.</p><p><b>Laçar:</b> Montaria contra a Velocidade do alvo, até 6 m e sem cobertura. Para se soltar, Suor ou Roubo.</p><p><b>Bomba:</b> 1 Movimento e 1 Ação, Violência NA 7. Com 1 no dado, explode na mão.</p></details>
+<details class="cat"><summary>Movimento e cobertura</summary><p>1 Movimento anda 3 m, entra em cobertura ou sai dela.</p><p><b>Cobertura:</b> parcial dá +1 de Defesa e completa dá +2, mas atirar da completa tem −1.</p><p><b>Surpresa:</b> a Defesa cai para 3.</p><p><b>Fugir:</b> gasta tudo e faz um teste de Suor, ou de Montaria se estiver a cavalo.</p></details>
+<details class="cat"><summary>Críticos</summary><p>Em Testes de Violência, com 6 ou 1 no dado, role de novo. Se repetir o 6 é acerto crítico, e se repetir o 1 é falha crítica.</p><button class="sec" data-sorteio="acerto">Sortear acerto crítico</button><button class="sec" data-sorteio="falha">Sortear falha crítica</button></details>
+<details class="cat"><summary>Dor, morte e cura</summary><p><b>Dor:</b> ao riscar 6, perde 1 de Vida, sofre uma penalidade e a Dor zera.</p><p><b>Sem Vida:</b> Teste de Morte. Com 1 ou 6, volta com 3 de Vida, gastando 1 Movimento e 1 Ação. Só um teste por combate.</p><p><b>Descanso de 24 horas:</b> toda a Dor e 2 de Vida, ou 3 com cuidado médico. Unguento ou pomada dá +1.</p><p><b>Tratamento arriscado:</b> Teste de Medicina. Passou, +2 de Vida. Falhou, não recupera Vida.</p></details>
+<details class="cat"><summary>Bebedeira</summary><p>Teste de Resistência em Físico, com NA +1 por dose. Quem passa fica até o dia seguinte com +1 carta na Iniciativa, −1 em Violência e +1 Movimento. Quem falha desmaia.</p><button class="sec" data-sorteio="bebedeira">Sortear o que aconteceu</button></details></section>
+</div>
+<dialog id="fim-fase" aria-labelledby="fim-fase-titulo"><h2 id="fim-fase-titulo"></h2><p id="fim-fase-texto"></p><button id="fim-fase-outra">Começar outra Fase</button><button id="fim-fase-estrada" class="sec">Voltar para a estrada</button><button id="fim-fase-fechar" class="sec">Fechar</button></dialog>
 </main>
-<script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="juiz.js"></script><script src="sessao.js"></script></body></html>
+<script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="juiz.js"></script><script src="sessao.js"></script><script src="campanha.js"></script></body></html>

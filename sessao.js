@@ -106,12 +106,12 @@ function desenhaNpc(x){
   l.append(t,por,tirar);return l;
 }
 function desenhaSessao(){
-  const s=naSessao(),l=pjs();
+  const tela=naSessao()?'sessao':abertaCampanha()?'campanha':'combate',l=pjs();
   // lê direto da tela: o evento toggle chega atrasado e o cartão fecharia sozinho
   document.querySelectorAll('[data-chave]').forEach(d=>d.open?abertosSessao.add(d.dataset.chave):abertosSessao.delete(d.dataset.chave));
-  $('combate-tela').hidden=s;$('sessao-tela').hidden=!s;
-  document.querySelector('.barra').classList.toggle('so-aviso',s);
-  document.querySelectorAll('.abas a').forEach(x=>x.hash===(s?'#sessao':'#combate')?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
+  ['combate','sessao','campanha'].forEach(t=>$(t+'-tela').hidden=t!==tela);
+  document.querySelector('.barra').classList.toggle('so-aviso',tela!=='combate');
+  document.querySelectorAll('.abas a').forEach(x=>x.hash==='#'+tela?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=!l.length;
   $('crimes').replaceChildren(...l.map(desenhaCrimes));
   $('bando').textContent=l.length>1?`O bando todo vale ${din(l.reduce((t,c)=>t+cabeca(c),0))}.`:'';
@@ -131,4 +131,3 @@ $('fim-sessao').onclick=()=>mudar(()=>{
 });
 addEventListener('hashchange',()=>{desenha();scrollTo(0,0)});
 abertosSessao.add('nota'+mesa.sessao);
-previa();desenha();
