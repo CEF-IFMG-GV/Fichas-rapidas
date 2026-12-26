@@ -167,7 +167,7 @@ function cartoes(caixa,{vezes,bloqueio,cheio,escolher}){
 function desenhaHabs(){
   if(a[2]>1)habs.forEach((h,i)=>{if(h==='Sorte dos covardes')habs[i]=''});
   const cheias=habs.filter(Boolean).length;
-  $('ph').textContent=`Escolhidas: ${cheias} de 2`;
+  $('ph').textContent=`Escolhidas: ${cheias} de 2${cheias===2?'. Para trocar, toque em uma das escolhidas.':''}`;
   cartoes('habs',{
     vezes:nome=>habs.filter(h=>h===nome).length,
     bloqueio:nome=>nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',

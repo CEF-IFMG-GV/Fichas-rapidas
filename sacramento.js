@@ -17,9 +17,12 @@ const a=[0,0,0,0],n=ANT.map(()=>0);
 const MAX_ATR=2;
 const atrDemais=()=>ATR.filter((_,i)=>a[i]>MAX_ATR).map(x=>x[0]);
 let etapa=0;
+const ETAPAS=['Nome','Atributos','Antecedentes','Habilidades','Montaria','Armas e itens','Ficha pronta'];
 const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
-const calc=()=>{const e=efetivo();return{vida:6+e.a[0]+parrudo()+e.vida,mov:1+e.a[1],acao:1+e.a[3]}};
+// com a Trilha cumprida, +2 de Vida (a Mesa do Juiz conta igual)
+const calc=()=>{const e=efetivo();const t=trilhaAtual(),redimido=t?.feito.length===6&&t.feito.every(Boolean);
+  return{defesa:e.habs.includes('Fúria dos aflitos')?4:5,vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:1+e.a[1],acao:1+e.a[3]}};
 
 function linhas(caixa,itens,valores,sobra,max){
   $(caixa).innerHTML='';
@@ -42,7 +45,7 @@ function desenha(){
   linhas('atr',ATR,a,sa,MAX_ATR);linhas('ant',ANT,n,sn,2);
   $('pa').textContent=`Pontos para distribuir: ${sa}${atrDemais().length?`. Tire pontos de ${atrDemais().join(' e ')}: o máximo é ${MAX_ATR}.`:''}`;
   $('pn').textContent=`Pontos para distribuir: ${sn}`;
-  $('res').textContent=`Vida ${c.vida}, Dor 6, Movimentos ${c.mov}, Ações de Combate ${c.acao}, Defesa 5`;
+  $('res').textContent=`Vida ${c.vida}, Dor 6, Movimentos ${c.mov}, Ações de Combate ${c.acao}, Defesa ${c.defesa}`;
   desenhaEvolucao();
   desenhaEquip();
   desenhaEspeciais();
@@ -50,11 +53,26 @@ function desenha(){
   $('volta').hidden=!etapa;
   $('prox').hidden=etapa===6;
   $('aviso').textContent='';
-  $('prox').disabled=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3][etapa]||false;
+  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3];
+  $('prox').disabled=falta[etapa]||false;
+  desenhaPassos(falta);
+  guardarRascunho();
 }
+// barras do alto: mostram onde está e levam a qualquer etapa já liberada
+function desenhaPassos(falta){
+  const pronta=etapa===6,ate=falta.indexOf(true);
+  $('passos').hidden=pronta;$('acoes').classList.toggle('solta',pronta);$('link').hidden=!pronta;$('salvar').className=pronta?'':'sec';
+  $('passo-nome').textContent=`Etapa ${etapa+1} de 7: ${ETAPAS[etapa]}`;
+  $('passo-barras').replaceChildren(...ETAPAS.map((nome,i)=>{
+    const b=document.createElement('button');b.type='button';b.className=i<etapa?'feita':i===etapa?'aqui':'';
+    b.setAttribute('aria-label',`Ir para ${nome}`);if(i===etapa)b.setAttribute('aria-current','step');
+    b.disabled=ate>=0&&i>ate;b.onclick=()=>irPara(i);return b;
+  }));
+}
+function irPara(i){etapa=i;desenha();scrollTo(0,0)}
 $('nome').oninput=desenha;
-$('prox').onclick=()=>{etapa++;desenha();scrollTo(0,0)};
-$('volta').onclick=()=>{etapa--;desenha();scrollTo(0,0)};
+$('prox').onclick=()=>irPara(etapa+1);
+$('volta').onclick=()=>irPara(etapa-1);
 
 async function preencher(bytes){
   const doc=await PDFLib.PDFDocument.load(bytes),f=doc.getForm(),c=calc(),e=efetivo();
@@ -63,7 +81,7 @@ async function preencher(bytes){
   texto('text_2gdrn',$('nome').value.trim().replace(/[^\x20-\x7E\u00A0-\u00FF]/g,''));
   ATR.forEach((x,i)=>texto(x[2],e.a[i]));
   texto('text_7mjum',c.mov);texto('text_8ejwm',c.acao);
-  texto('text_9kngf',5);texto('text_74xwsz','0/'+c.vida);
+  texto('text_9kngf',c.defesa);texto('text_74xwsz','0/'+c.vida);
   const nomes=f.getFields().map(x=>x.getName());
   ANT.forEach((x,i)=>x[2].split(' ').slice(0,e.n[i]).forEach(num=>
     {

@@ -27,7 +27,7 @@ async function pdfLimpo(){
   txt('Sacramento RPG, nível '+e.nivel,{t:10});
   titulo('Em combate');
   bolinhas('Vida',c.vida);bolinhas('Dor',6);
-  txt(`Defesa 5     Movimentos ${c.mov}     Ações de Combate ${c.acao}`,{f:B,t:13});
+  txt(`Defesa ${c.defesa}     Movimentos ${c.mov}     Ações de Combate ${c.acao}`,{f:B,t:13});
   titulo('Armas');
   agrupar(alocar(),x=>x.nome+'|'+x.onde).forEach(x=>{txt(`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12});
     // um círculo por bala, para marcar os tiros (uma fileira por arma)

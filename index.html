@@ -1,13 +1,22 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fichas de RPG</title><link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&family=Rye&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"></head><body><main>
-<h1>Fichas de RPG</h1>
-<p>Escolha o jogo:</p>
-<button id="sac" aria-expanded="false">Sacramento</button>
-<div id="menu" hidden>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fichas de RPG</title><meta name="description" content="Crie e use suas fichas de Sacramento RPG no celular, com a Mesa do Juiz."><meta name="theme-color" content="#2b0d12"><meta property="og:title" content="Fichas de RPG"><meta property="og:description" content="Crie e use suas fichas de Sacramento RPG no celular, com a Mesa do Juiz."><meta property="og:image" content="https://cef-ifmg-gv.github.io/Fichas-rapidas/compartilhar.png"><link rel="icon" href="icone.svg"><link rel="apple-touch-icon" href="icone.png"><link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&family=Rye&display=swap" rel="stylesheet"><link rel="stylesheet" href="estilo.css"><script src="tema.js"></script></head><body>
+<header class="cena alta"><div><button id="tema"></button></div><h1>Fichas de RPG</h1></header>
+<main>
+<section class="jogo"><h2>Sacramento</h2>
 <div id="nuvem" role="status"></div>
-<a class="b sec" href="sacramento.html">Ficha</a>
-<a class="b sec" href="trilha.html">Trilha de Redenção</a>
-<a class="b sec" href="juiz.html">Juiz (Mestre)</a>
-</div>
+<div id="recentes"></div>
+<a class="porta" href="sacramento.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM15 3v4h4M8 11h8M8 14h8M8 17h5"/></svg><span><b>Ficha</b><small>Criar, evoluir e usar o personagem na sessão</small></span></a>
+<a class="porta" href="trilha.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21c0-5 9-4 9-9S7 9 7 4M17 3l4 4M21 3l-4 4"/></svg><span><b>Trilha de Redenção</b><small>Os 6 passos da história dele</small></span></a>
+<a class="porta" href="juiz.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.700 6.200.7-4.600 4.200 1.300 6.100L12 16.600l-5.500 3.100 1.300-6.100L3.200 9.400l6.200-.7z"/></svg><span><b>Mesa do Juiz</b><small>Combate, sessão e campanha para quem mestra</small></span></a>
+</section>
 </main><script src="nuvem.js"></script><script>
-sac.onclick=()=>{menu.hidden=!menu.hidden;sac.setAttribute('aria-expanded',!menu.hidden)}
+// atalho para os personagens salvos, do mais novo ao mais antigo
+function recentes(){
+  let l=[];try{l=JSON.parse(localStorage.getItem('sacramento-personagens'))}catch(e){}
+  const caixa=document.getElementById('recentes');caixa.replaceChildren();
+  (Array.isArray(l)?l:[]).slice(-3).reverse().forEach(p=>{
+    const a=document.createElement('a');a.className='b';a.href='sacramento.html#abre='+encodeURIComponent(p.id);
+    a.textContent='Continuar com '+(p.nome||'Sem nome');caixa.append(a);
+  });
+}
+recentes();nuvem.aoPuxar=recentes;
 </script></body></html>

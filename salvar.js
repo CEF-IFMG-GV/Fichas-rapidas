@@ -36,15 +36,34 @@ function carregar(d){
   trilhaLida=conferirTrilha(d.trilha);
   atual=/^[a-z0-9]{6,20}$/.test(d.id)?d.id:novoId();
   etapa=int(d.etapa,6);
+  semLista=false;document.body.classList.remove('escolhendo');
   desenha();
-  marca=semSalvar();
+  marca=semSalvar();guardarRascunho();
 }
+// o que ainda não foi salvo fica guardado, para não se perder ao sair da página
+const RASCUNHO='sacramento-rascunho';
+function guardarRascunho(){
+  if(!marca)return;
+  try{if(semSalvar()===marca)localStorage.removeItem(RASCUNHO);else localStorage.setItem(RASCUNHO,JSON.stringify(estado()))}catch(e){}
+}
+function voltarAoRascunho(){
+  let d;try{d=JSON.parse(localStorage.getItem(RASCUNHO))}catch(e){}
+  if(!d||typeof d!=='object')return false;
+  carregar(d);marca='rascunho';guardarRascunho();
+  avisar(`${d.nome||'Seu personagem'}: voltamos de onde você parou. Ainda falta salvar.`);
+  return true;
+}
+$('mnome').addEventListener('input',guardarRascunho);
 // a ficha aberta mudou em outro aparelho ou aba: troca pela nova, a não ser que haja algo sem salvar aqui
 let marca='';
 const semSalvar=()=>JSON.stringify({...estado(),etapa:0,trilha:0});
+let semLista=!ler().length;
+function mostrarEscolha(){semLista=false;document.body.classList.add('escolhendo');$('meus').open=true}
 function conferirAberta(){
   mostrarLista();
   const p=ler().find(x=>x.id===atual);
+  // aparelho novo: as fichas acabaram de chegar da mesa e nada foi digitado ainda
+  if(!p&&semLista&&ler().length&&!$('nome').value&&document.activeElement!==$('nome'))return mostrarEscolha();
   if(!p||JSON.stringify({...p,etapa:0,trilha:0})===semSalvar())return;
   if(semSalvar()!==marca)return avisar('Esta ficha mudou em outro aparelho. Se você salvar aqui, vale a daqui. Para ver a outra, abra de novo em "Meus personagens".');
   carregar({...p,etapa});avisar('Ficha atualizada com o que mudou em outro aparelho.');
@@ -60,16 +79,17 @@ function puxarDoJuiz(){
   desenha();
 }
 addEventListener('storage',e=>{puxarDoJuiz();if(e.key===CHAVE)conferirAberta()});
+const podeTrocar=()=>!marca||semSalvar()===marca||confirm('Abrir outro? O que não foi salvo neste será perdido.');
 const avisar=t=>$('aviso').textContent=t;
 function mostrarLista(){
   const l=ler();$('lista').innerHTML='';
   if(!l.length)$('lista').textContent='Nenhum personagem salvo neste aparelho.';
   l.forEach(p=>{
     const d=document.createElement('div');d.className='l';
-    d.innerHTML='<div><b></b></div><button>Abrir</button><button aria-label="Excluir">✕</button>';
+    d.innerHTML='<div><b></b></div><button>Abrir</button><button class="sec" aria-label="Excluir">✕</button>';
     d.querySelector('b').textContent=p.nome||'Sem nome';
     const [abrir,apagar]=d.querySelectorAll('button');
-    abrir.onclick=()=>{carregar(p);$('meus').open=false};
+    abrir.onclick=()=>{if(podeTrocar()){carregar(p);$('meus').open=false;scrollTo(0,0)}};
     apagar.onclick=()=>{if(confirm(`Excluir ${p.nome||'este personagem'}?${nuvem.conta()?' Some de todos os seus aparelhos.':''}`)){gravar(ler().filter(x=>x.id!==p.id));mostrarLista()}};
     $('lista').append(d);
   });
@@ -78,7 +98,7 @@ $('salvar').onclick=()=>{
   if(!$('nome').value.trim())return avisar('Dê um nome ao personagem antes de salvar.');
   puxarDoJuiz();
   const l=ler().filter(x=>x.id!==atual);l.push(estado());
-  if(gravar(l)){marca=semSalvar();mostrarLista();avisar(nuvem.conta()?'Personagem salvo.':'Personagem salvo neste aparelho.')}
+  if(gravar(l)){marca=semSalvar();guardarRascunho();mostrarLista();avisar(nuvem.conta()?'Personagem salvo.':'Personagem salvo neste aparelho.')}
 };
 $('novo').onclick=()=>{
   if(!confirm('Começar outro? O que não foi salvo será perdido.'))return;
@@ -159,7 +179,20 @@ function abrirLink(inicio){
     return true;
   }catch(e){return false}
 }
+// atalho da página inicial: abre um personagem salvo
+function abrirSalvo(){
+  if(!location.hash.startsWith('#abre='))return false;
+  const id=decodeURIComponent(location.hash.slice(6)),p=ler().find(x=>x.id===id);
+  history.replaceState(null,'',location.pathname);
+  let r;try{r=JSON.parse(localStorage.getItem(RASCUNHO))}catch(e){}
+  if(!p||r?.id===id||(r&&!confirm(`${r.nome||'Outro personagem'} tem mudanças sem salvar. Abrir ${p.nome||'este'} e perder essas mudanças?`)))return false;
+  carregar(p);return true;
+}
 mostrarLista();
-if(!abrirLink(true))desenha();
+if(!abrirLink(true)&&!abrirSalvo()&&!voltarAoRascunho()){
+  // quem já tem personagem começa pela lista, não por um novo
+  if(ler().length)mostrarEscolha();
+  desenha();
+}
 marca=marca||semSalvar();
 addEventListener('hashchange',()=>abrirLink());

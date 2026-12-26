@@ -42,14 +42,8 @@ function seletor(rotulo,nomes,valor,pode,aoMudar){
 }
 const botao=(texto,acao,classe='')=>{const b=document.createElement('button');b.textContent=texto;b.className=classe;b.onclick=acao;return b};
 function desenhaEvolucao(){
-  const e=efetivo(),c=calc(),caixa=$('evo');
-  const lista=(nomes,v)=>nomes.map((x,i)=>v[i]?`${x[0]} ${v[i]}`:'').filter(Boolean).join(', ');
-  const inativa=e.habs.includes('Sorte dos covardes')&&(e.a[2]>1||e.n[7]>2);
-  $('fim').textContent=`${$('nome').value}, nível ${e.nivel}
-Vida ${c.vida}, Movimentos ${c.mov}, Ações de Combate ${c.acao}
-Atributos: ${lista(ATR,e.a)}
-Antecedentes: ${lista(ANT,e.n)}
-Habilidades: ${e.habs.join(', ')}${inativa?'\nAtenção: Sorte dos covardes deixou de funcionar (Intelecto acima de 1 ou Violência acima de 2).':''}${atrDemais().length?`\nAtenção: na criação, cada Atributo vai até ${MAX_ATR}. Volte aos Atributos e corrija ${atrDemais().join(' e ')}.`:''}`;
+  const e=efetivo(),caixa=$('evo');
+  desenhaPronta();
   caixa.innerHTML='<h2>Evolução</h2>';
   const prox=e.nivel+1,r=NIVEIS[prox];
   if(!nova){
