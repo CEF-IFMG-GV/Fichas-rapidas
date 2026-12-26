@@ -1,6 +1,6 @@
 const CHAVE='sacramento-personagens';
 const $=id=>document.getElementById(id);
-function ler(){try{const l=JSON.parse(localStorage.getItem(CHAVE));return Array.isArray(l)?l:[]}catch(e){return[]}}
+const ler=nuvem.fichas;
 // abre no personagem que veio da ficha, senão no último aberto lá, senão no último salvo
 function primeiro(){
   const l=ler();let aberta;try{aberta=localStorage.getItem('sacramento-aberta')}catch(e){}
@@ -16,8 +16,8 @@ function gravar(){
   catch(e){$('aviso').textContent='Este navegador não deixou salvar. Saia da aba anônima.'}
 }
 function escolher(nova){
-  if(trilha&&!confirm('Trocar de trilha? Os passos marcados e as lacunas serão apagados.'))return;
-  trilha=nova;gravar();desenha();$('minha').scrollIntoView();
+  const ir=()=>{trilha=nova;gravar();desenha();$('minha').scrollIntoView()};
+  trilha?perguntar('Trocar de trilha?','Os passos marcados e as lacunas são apagados.','Trocar',ir):ir();
 }
 function caminhos(){
   $('caminhos').innerHTML='';

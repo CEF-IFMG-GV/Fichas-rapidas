@@ -50,6 +50,7 @@ function agrupar(lista,chave=x=>x.nome+'|'+x.preco+'|'+x.esp){
   lista.forEach(x=>{const k=chave(x),g=m.get(k)||{...x,qtd:0,total:0};g.qtd++;g.total+=x.esp||0;m.set(k,g)});
   return[...m.values()];
 }
+const linhasOcupadas=()=>ocupado()<.001?'0':espTxt(ocupado());
 const linhasTxt=e=>`${espTxt(e)} ${e>1.001?'linhas':'linha'}`;
 const comQtd=x=>(x.qtd>1?x.qtd+'x ':'')+x.nome;
 function linhaContador(nome,info){
@@ -115,6 +116,7 @@ function alocar(lista=armas){
     return{...x,onde:'',esp:ESP_ARMA[x.nome]??1};
   });
 }
+const contarBalas=q=>q+(q===1?' bala':' balas');
 // que munição cada arma de fogo usa. A caixa aberta diz no nome quantas balas sobraram
 const MUNICAO={'Fuzil':'fuzil','Carabina de repetição':'fuzil','Espingarda':'espingarda','Espingarda de cano serrado':'espingarda'};
 const municaoDe=arma=>MUNICAO[arma]||'revólver';
@@ -183,7 +185,7 @@ function listar(id,lista){
 // Depois da criação: dinheiro das sessões e armas especiais, só nas cidades do livro
 function desenhaEspeciais(){
   const excesso=ocupado()>10.001||qtdArmas()>3;
-  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${+ocupado().toFixed(2)} de 10 linhas.${excesso?' Passou do limite: use, venda ou tire algo em "Usar ou vender um item".':''}`;
+  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${linhasOcupadas()} de 10 linhas.${excesso?' Passou do limite: use, venda ou tire algo em "Usar ou vender um item".':''}`;
   if(document.activeElement!==$('dinheiro'))$('dinheiro').value=sobraGrana();
   const cidade=$('cidade').value,x=ARMAS.find(x=>x.nome===$('armaesp').value);
   $('loja').hidden=!CIDADES.includes(cidade);
@@ -202,13 +204,13 @@ function prepararEspeciais(){
     const v=$('dinheiro').value;
     if(v!==''&&+v>=0)ganho=(centavos(Math.min(+v,1e6))-centavos(200)+centavos(gasto()))/100;
     $('dinheiro').blur();desenha();
-    avisar('Dinheiro atualizado. Toque em "Salvar personagem" para guardar.');
+    avisar('Dinheiro atualizado.');
   };
   $('compraesp').onclick=()=>{
     const x=ARMAS.find(x=>x.nome===$('armaesp').value),min=PRECO_MIN[x.nome],preco=+$('precoesp').value;
     if(!CIDADES.includes($('cidade').value))return;
-    if(!(preco>=min&&preco<=x.preco))return alert(min<x.preco?`O preço combinado vai de ${din(min)} a ${din(x.preco)}.`:`O preço é ${din(min)}.`);
-    if(comprar(armas,{...x,preco},true))avisar(`${x.nome}: comprado em ${$('cidade').value} por ${din(preco)}. Toque em "Salvar personagem" para guardar.`);
+    if(!(preco>=min&&preco<=x.preco))return informar('Preço fora da tabela',min<x.preco?`O preço combinado vai de ${din(min)} a ${din(x.preco)}.`:`O preço é ${din(min)}.`);
+    if(comprar(armas,{...x,preco},true))avisar(`${x.nome}: comprado em ${$('cidade').value} por ${din(preco)}.`);
   };
 }
 const abertas=new Set(); // explicações abertas
@@ -250,18 +252,18 @@ function desenhaEquip(){
   linhas('mont',[['Potência','Força e velocidade do animal'],['Resistência','Cada ponto: +1 de Vida da montaria']],mont,3-soma(mont),3);
   $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
   listar('larmas',armas);listar('litens',itens);contadores.forEach(f=>f());
-  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${+ocupado().toFixed(2)} de 10 linhas. Armas: ${qtdArmas()} de 3.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}${qtdArmas()>3?' Remova armas até ficar com 3.':''}`;
+  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${linhasOcupadas()} de 10 linhas. Armas: ${qtdArmas()} de 3.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}${qtdArmas()>3?' Remova armas até ficar com 3.':''}`;
   if(sobraGrana()<0)$('grana').textContent+=' O dinheiro não dá: remova algo.';
   $('desconto').hidden=!todasHabs().includes(SORRISAO);
   $('comprado').textContent='';
 }
 function comprar(lista,x,naCidade){
-  if(centavos(x.preco)>centavos(sobraGrana()))return alert('Dinheiro insuficiente.');
-  if(!naCidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return alert(`Item especial: só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha pronta, em "Itens e dinheiro".`);
-  if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return alert('Você já tem 3 armas, que é o máximo.');
+  if(centavos(x.preco)>centavos(sobraGrana()))return void informar('Dinheiro insuficiente',`${x.nome} custa ${din(x.preco)}, e restam ${din(sobraGrana())}.`);
+  if(!naCidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return void informar('Item especial',`Só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha pronta, em "Itens e dinheiro".`);
+  if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return void informar('Você já tem 3 armas','É o máximo que ele carrega.');
   const antes=ocupado();
   lista.push(x);
-  if(ocupado()>10.001&&ocupado()>antes){lista.pop();return alert('Não há espaço na mochila.')}
+  if(ocupado()>10.001&&ocupado()>antes){lista.pop();return void informar('Não há espaço na mochila','Ela tem 10 linhas. Tire algo ou compre um coldre, um cinturão ou uma bandoleira.')}
   if(naLoja){lista.pop();naLoja.push(x);mudarNaSessao(()=>lista.push(x))}else desenha();
   $('comprado').textContent='Comprado: '+x.nome;
   return true;

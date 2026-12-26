@@ -63,12 +63,12 @@ function desenha(){
   $('prox').hidden=etapa===6;
   $('prox').disabled=falta[etapa]||false;
   desenhaPassos(falta);desenhaCombate();
-  guardarRascunho();
+  guardarFicha();
 }
 // barras do alto: mostram onde está e levam a qualquer etapa já liberada
 function desenhaPassos(falta){
   const pronta=etapa===6,ate=falta.indexOf(true);
-  $('passos').hidden=pronta;$('acoes').classList.toggle('solta',pronta&&!naLoja);$('link').hidden=!pronta;$('salvar').className=pronta?'':'sec';
+  $('passos').hidden=pronta;$('acoes').classList.toggle('solta',pronta&&!naLoja);$('link').hidden=!pronta;document.body.classList.toggle('pronta',pronta&&!naLoja);
   $('passo-nome').textContent=`Etapa ${etapa+1} de 7: ${ETAPAS[etapa]}`;
   $('passo-barras').replaceChildren(...ETAPAS.map((nome,i)=>{
     const b=document.createElement('button');b.type='button';b.className=i<etapa?'feita':i===etapa?'aqui':'';
@@ -77,7 +77,7 @@ function desenhaPassos(falta){
   }));
 }
 function irPara(i){
-  const ida=i>etapa;etapa=i;desenha();scrollTo(0,0);
+  const ida=i>etapa;etapa=i;desenha();if(ler().some(x=>x.id===atual))gravarFicha();scrollTo(0,0); // a etapa também fica salva
   animar(document.querySelectorAll('section')[i],ida?'vemDaDireita':'vemDaEsquerda');
   animar(document.querySelector('#passo-barras .aqui'),'cresce');
 }

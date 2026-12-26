@@ -6,10 +6,10 @@
 <div class="barra"><p class="p" id="vez"></p><p id="aviso" role="status"></p><div class="dupla"><button id="avancar"></button><button id="desfazer" class="sec">Desfazer</button></div></div>
 <div id="combate-tela">
 <div class="lado-a"><p id="vazio">Coloque os personagens dos jogadores e os NPCs. Depois é só sortear as cartas de Iniciativa.</p>
-<button id="sortear" class="sec">Sortear as cartas de todos</button>
+<button id="sortear" class="sec">Sortear as cartas de novo</button>
 <div id="ordem"></div>
 <div id="rodada" hidden><button id="rodada-fim" class="sec">Encerrar a rodada</button><small>Todos recuperam as Ações. A rodada também vira sozinha quando todos agem.</small></div></div>
-<div class="lado-b"><details id="agrupar" class="cat"><summary>Agrupar NPCs</summary><p>O grupo usa uma carta de Iniciativa só e age junto. Cada um continua com a própria Vida. Para separar, abra "Ajustar ou tirar" no grupo.</p><div id="agrupar-lista"></div><input id="agrupar-nome" maxlength="30" placeholder="Nome do grupo (opcional)" aria-label="Nome do grupo" autocomplete="off"><button id="agrupar-ok" class="sec">Agrupar os marcados</button></details>
+<div class="lado-b"><details id="mais" open><summary>Adicionar, agrupar ou fazer um duelo</summary><details id="agrupar" class="cat"><summary>Agrupar NPCs</summary><p>O grupo usa uma carta de Iniciativa só e age junto. Cada um continua com a própria Vida. Para separar, abra "Ajustar ou tirar" no grupo.</p><div id="agrupar-lista"></div><input id="agrupar-nome" maxlength="30" placeholder="Nome do grupo (opcional)" aria-label="Nome do grupo" autocomplete="off"><button id="agrupar-ok" class="sec">Agrupar os marcados</button></details>
 <details id="addpj" class="cat"><summary>Adicionar personagem de jogador</summary>
 <div id="salvos"></div>
 <h3>Pelo link do jogador</h3><p>O jogador abre a ficha dele e toca em "Compartilhar por link". Cole aqui o link que ele mandar.</p>
@@ -27,7 +27,6 @@
 <label>Proteção<select id="npcprot"></select></label>
 <input id="npcnota" maxlength="200" placeholder="Habilidades ou anotação (opcional)" aria-label="Habilidades ou anotação">
 <p class="p" id="previa"></p><button id="addnpcb">Adicionar NPC</button><button id="guardar" class="sec">Só guardar para depois</button></details>
-<section><h2>Cartas de Sina</h2><p>Servem para refazer um teste, reanimar ou trocar carta no Duelo. Cada personagem fica com no máximo 2. Em "Usar", o Juiz ganha uma para os NPCs. O − só corrige, sem usar.</p><div id="sina"></div></section>
 <details id="duelo" class="cat"><summary>Duelo</summary>
 <div id="duelo-preparo"><p>Cada um recebe 2 cartas e a mesa tem 5. Vence a melhor jogada de pôquer.</p>
 <select id="duelista0" aria-label="Primeiro duelista"></select><input id="outro0" maxlength="30" placeholder="Nome" aria-label="Nome do primeiro duelista" hidden>
@@ -38,7 +37,8 @@
 <h3>Aposta</h3><p>Os dois apostam o mesmo. Quem não cobrir a aposta do outro está desistindo.</p><div id="duelo-valores" class="grade"></div>
 <label class="marca"><input id="duelo-tudo" type="checkbox"> All-in: toda a Vida dos dois</label><p class="p" id="duelo-nota"></p>
 <button id="duelo-revelar">Revelar as cartas</button><div id="duelo-desistir" class="dupla"></div></div>
-<div id="duelo-fim"></div><button id="duelo-acabar" class="sec">Encerrar o duelo</button></div></details></div>
+<div id="duelo-fim"></div><button id="duelo-acabar" class="sec">Encerrar o duelo</button></div></details></details>
+<section><h2>Cartas de Sina</h2><p>Servem para refazer um teste, reanimar ou trocar carta no Duelo. Cada personagem fica com no máximo 2. Toque em um nome para dar ou usar. Quando um personagem usa, o Juiz ganha uma para os NPCs.</p><div id="sina"></div></section></div>
 <div class="lado-c"><button id="encerrar" class="sec">Encerrar combate</button><p id="notaenc">Tira os NPCs, as cartas de Iniciativa e as penalidades. Os personagens ficam com a Vida, a Dor e as Cartas de Sina que têm.</p></div>
 </div>
 <div id="mapa-tela" hidden>
@@ -47,7 +47,7 @@
 <details id="mapa-montar" class="cat"><summary>Montar o cenário</summary><p>Escolha e toque nos quadros do mapa, ou passe o dedo. Tocar de novo apaga.</p><div id="mapa-pinceis"></div></details>
 <details id="mapa-salvos" class="cat"><summary>Mapas salvos</summary><p id="mapa-aberto"></p><div id="mapa-guardados"></div>
 <input id="mapa-nome" maxlength="40" placeholder="Nome do mapa" aria-label="Nome do mapa" autocomplete="off"><div class="dupla igual"><button id="mapa-salvar"></button><button id="mapa-outro" class="sec">Salvar como outro</button></div></details></div>
-<div class="mapa-meio"><div id="mapa" role="group" aria-label="Mapa de combate"></div>
+<div class="mapa-meio"><button id="mapa-zoom" class="sec" hidden></button><div id="mapa-janela"><div id="mapa" role="group" aria-label="Mapa de combate"></div></div>
 <small>Cada quadro tem 1,5 m. Com 1 Movimento dá para andar 2 quadros (3 m), entrar em cobertura ou sair dela. No combate, o mapa desconta sozinho.</small>
 <div id="mapa-ajustes" class="dupla igual" hidden><select id="mapa-tamanho" aria-label="Tamanho do mapa"></select><button id="mapa-limpar" class="sec">Limpar o mapa</button></div></div>
 <div class="mapa-baixo"><div id="mapa-quem"></div><div id="mapa-lista"></div></div>

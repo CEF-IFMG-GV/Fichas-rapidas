@@ -99,7 +99,7 @@ function blocoPasso(p){
 function verMapa(){
   const luta=nuvem.mesaDe(atual).luta,m=luta?.mapa,aberta=document.getElementById('mapa-combate');
   if(!m)return aberta?.close();
-  const rola=aberta?.open?aberta.scrollTop:0,focado=document.activeElement?.id==='mapa',{d,corpo}=janela('mapa-combate','Mapa do combate'),mapa=peca('div'),eu=m.b.find(y=>y.eu),lista=peca('div',null,'quem-lista');
+  const rola=aberta?.open?aberta.scrollTop:0,antes=aberta?.open&&aberta.querySelector('.caixa-mapa'),onde=antes?[antes.scrollLeft,antes.scrollTop]:null,focado=document.activeElement?.id==='mapa',{d,corpo}=janela('mapa-combate','Mapa do combate'),mapa=peca('div'),caixa=peca('div',null,'caixa-mapa'),eu=m.b.find(y=>y.eu),lista=peca('div',null,'quem-lista');
   const passo=meuPasso(luta),indo=passoIndo(luta);if(!passo.custo||destino&&passo.custo(...destino)==null)destino=null;
   mapa.id='mapa';mapa.className='so-ver';medirMapa(mapa,m.t);mapa.setAttribute('role','group');mapa.setAttribute('aria-label','Mapa do combate');
   [...m.o].forEach((t,i)=>{if(LUGARES[t])mapa.append(desenhaLugar(i%m.t[0],Math.floor(i/m.t[0]),LUGARES[t],m.t))});
@@ -124,7 +124,9 @@ function verMapa(){
     t.append(peca('b',y.n+(y.eu?' (você)':'')),peca('small',[y.fora?'Fora de combate':y.sit?SITUACAO[y.sit].split(' (')[0]:'',eu&&!y.eu&&!y.fora?'a '+metros(quadrosEntre(eu.p,y.p)):''].filter(Boolean).join(', ')));
     l.append(peca('span',y.s,'boneco '+(y.npc?'npc':'jogador')),t);lista.append(l);
   });
-  corpo.append(mapa,blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 2 quadros, entra em cobertura ou sai dela.'),lista,tecla('Fechar',()=>d.close(),'sec'));
+  const zoom=tecla('',()=>{perto=!perto;ajustarZoom(caixa,zoom,m.t,eu?.p||m.t.map(x=>x/2),true);if(perto)caixa.scrollIntoView({block:'nearest'})},'sec');zoom.id='mapa-zoom';caixa.append(mapa);
+  corpo.append(zoom,caixa,blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 2 quadros, entra em cobertura ou sai dela.'),lista,tecla('Fechar',()=>d.close(),'sec'));
+  ajustarZoom(caixa,zoom,m.t,eu?.p,!onde);if(onde)caixa.scrollTo(...onde);
   d.scrollTop=rola;if(focado)mapa.focus({preventScroll:true});
 }
 let visto=null; // {ficha, luta, rodada, vez}: para avisar só quando muda
@@ -141,7 +143,10 @@ function desenhaCombate(){
   if(document.getElementById('mapa-combate')?.open)verMapa();
   if(!x){document.getElementById('ordem-combate')?.close();return}
   faixa.classList.toggle('minha-vez',agora.vez);
-  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)),...(nuvem.mesaDe(atual).luta?.mapa?[tecla(agora.vez?'Abrir o mapa e se mover':possoEscolher(nuvem.mesaDe(atual).luta.mapa)?'Ver o mapa e escolher a cobertura':'Ver o mapa',verMapa,'sec')]:[]));
+  const mapa=nuvem.mesaDe(atual).luta?.mapa,botoes=peca('div',null,'dupla igual');
+  if(agora.vez&&!eu.fora)botoes.append(tecla('Atacar',escolherArma,'sec'));
+  if(mapa)botoes.append(tecla(agora.vez?'Mover no mapa':possoEscolher(mapa)?'Ver o mapa e escolher a cobertura':'Ver o mapa',verMapa,'sec'));
+  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)),...(botoes.children.length?[botoes]:[]));
   linha.style.setProperty('--q',x.ordem.length);
   linha.setAttribute('aria-label','Ver a ordem do combate. '+textoVez(x));
   linha.replaceChildren(...x.ordem.map(y=>peca('i',y.d?'fim':letraDe(y.k)||'?',[y.vez&&'vez',y.eu&&'eu',(y.ja||y.fora)&&'ja'].filter(Boolean).join(' '))));

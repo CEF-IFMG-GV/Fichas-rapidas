@@ -1,0 +1,17 @@
+# Testa o site a cada envio. Se algo quebrar, o GitHub avisa por e-mail e marca o envio com um X.
+name: Testes
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node testes/rodar.js

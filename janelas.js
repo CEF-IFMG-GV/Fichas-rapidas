@@ -20,9 +20,15 @@ function janela(id,titulo){
   if(!d.open)d.showModal();
   return{d,corpo};
 }
-function perguntar(titulo,texto,sim,acao){
+// texto: um parágrafo ou uma lista deles. nao e aoNegar: o outro botão, quando ele também faz algo. Fechar a janela com Esc não faz nada
+function perguntar(titulo,texto,sim,acao,{nao='Cancelar',aoNegar}={}){
   const{d,corpo}=janela('pergunta',titulo);
-  corpo.append(peca('p',texto),tecla(sim,()=>{d.close();acao()}),tecla('Cancelar',()=>d.close(),'sec'));
+  corpo.append(...[].concat(texto).map(t=>peca('p',t)),tecla(sim,()=>{d.close();acao()}),tecla(nao,()=>{d.close();aoNegar?.()},'sec'));
+}
+// aviso que a pessoa precisa ver na hora
+function informar(titulo,texto){
+  const{d,corpo}=janela('pergunta',titulo);
+  if(texto)corpo.append(peca('p',texto));corpo.append(tecla('Entendi',()=>d.close()));
 }
 
 function baixar(dados,nome,tipo){
@@ -117,7 +123,7 @@ const danoTxt=r=>[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boole
 const somaDano=l=>l.reduce((t,g)=>({vida:t.vida+g.vida,dor:t.dor+g.dor}),{vida:0,dor:0});
 // Vários ataques de uma vez, no mesmo alvo. MAX_ATAQUES é o limite quando nada mais limita
 const MAX_ATAQUES=10;
-// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa}]]] ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
+// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa,longe}]]] (longe: a distância no mapa, se houver) ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
 function abrirAtaque(x){
   // q ataques: e.golpes acertaram, cada um com o seu dano, e o resto errou. e.juntos: o dano muda em todos ao mesmo tempo
   const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:'',q:1,golpes:[],juntos:true,gatilho:false,quebra:'',escolhas:[],sim:new Set()};
@@ -191,7 +197,7 @@ function abrirAtaque(x){
     corpo.replaceChildren();
     if(x.armas.flatMap(g=>g[1]).length>1)corpo.append(escolher('Com o quê',x.armas.map(([g,l])=>[g,l.map(n=>[n,n])]),e.arma,v=>{e.arma=v;e.modo=0;zerar()}));
     if(c.modos.length>1)corpo.append(escolher('Distância',[['',c.modos.map((m,i)=>[String(i),m.t])]],String(e.modo),v=>{e.modo=+v;zerar()}));
-    if(x.alvos)corpo.append(escolher('Em quem',[['',[['','Escolha o alvo']]],...x.alvos.map(([g,l])=>[g,l.map(y=>[y.v,y.nome])])],e.alvo,v=>{e.alvo=v}));
+    if(x.alvos)corpo.append(escolher('Em quem',[['',[['','Escolha o alvo']]],...x.alvos.map(([g,l])=>[g,l.map(y=>[y.v,y.nome+(y.longe?`, a ${y.longe}`:'')])])],e.alvo,v=>{e.alvo=v}));
     if(podeGatilho(e.arma,x.habs)){
       const da=maxGatilho()>1&&!x.impede?.(e.arma,SO_NPC),b=liga(e.gatilho?`✓ Usando ${SO_NPC}`:`Usar ${SO_NPC}`,e.gatilho,()=>{e.gatilho=!e.gatilho;e.escolhas=[];quantidade(1);if(e.gatilho)quantidade(2)});
       b.dataset.t='gatilho';b.disabled=!da&&!e.gatilho;corpo.append(b);

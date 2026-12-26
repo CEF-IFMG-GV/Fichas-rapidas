@@ -382,7 +382,10 @@ const nuvem=(()=>{
   // Sair tira deste aparelho só o que já está igual na mesa
   async function sair(){
     const certo=await sincronizar();
-    if(!certo&&!confirm('Há mudanças que ainda não foram para a mesa. Elas continuam só neste aparelho. Sair mesmo assim?'))return false;
+    if(!certo&&!await new Promise(ok=>{
+      perguntar('Sair mesmo assim?','Há mudanças que ainda não foram para a mesa. Elas continuam só neste aparelho.','Sair',()=>ok(true),{aoNegar:()=>ok(false)});
+      document.getElementById('pergunta').oncancel=()=>ok(false);
+    }))return false;
     await trancar(()=>{
       const c=conta();if(!c)return;
       const antes=lista(FICHAS),ficam=antes.filter(p=>c.base[p?.id]?.h!==resumo(JSON.stringify(p))),uso=lerJson(USO);
@@ -410,7 +413,7 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={conta,entrar,ordem,siglas,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
     doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?{...lerMarca(m),prot:String(m.prot||''),gp:Math.max(0,Math.floor(+m.gp)||0)}:null},
     // a Mesa pode estar na internet ou neste mesmo aparelho
     mesaDe:id=>{

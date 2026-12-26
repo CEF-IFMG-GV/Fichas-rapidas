@@ -11,9 +11,8 @@
 </main><script src="nuvem.js"></script><script>
 // atalho para os personagens salvos, do mais novo ao mais antigo
 function recentes(){
-  let l=[];try{l=JSON.parse(localStorage.getItem('sacramento-personagens'))}catch(e){}
   const caixa=document.getElementById('recentes');caixa.replaceChildren();
-  (Array.isArray(l)?l:[]).slice(-3).reverse().forEach((p,i)=>{
+  nuvem.fichas().slice(-3).reverse().forEach((p,i)=>{
     const a=document.createElement('a');a.className=i?'b sec':'b';a.href='sacramento.html#abre='+encodeURIComponent(p.id);
     a.textContent='Continuar com '+(p.nome||'Sem nome');caixa.append(a);
   });

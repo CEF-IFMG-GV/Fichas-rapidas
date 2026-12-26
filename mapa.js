@@ -161,7 +161,9 @@ $('mapa-nome').onkeydown=e=>{if(e.key==='Enter')salvarMapa(false)};
 const marcador=(o,s)=>el('span',s.get(o.k),'boneco '+(o.c.tipo==='npc'?'npc':'jogador'));
 // letras de cada um, por chave
 const siglas=l=>{const s=nuvem.siglas(l.map(o=>o.m.nome));return new Map(l.map((o,i)=>[o.k,s[i]]))};
-const estado=m=>m.morto?'Fora de combate':m.sit?SITUACAO[m.sit].split(' (')[0]:'Sem cobertura';
+const estado=m=>m.morto?'Fora de combate':m.sit?SITUACAO[m.sit].split(' (')[0]:'';
+// distância em linha reta entre os bonecos, ou '' se algum não está no mapa
+const longeDe=(m,y)=>lugar(m)&&lugar(y)?metros(quadrosEntre(lugar(m),lugar(y))):'';
 function escolher(k){escolhido=escolhido===k?'':k;desenhaMapa()}
 function desenhaBoneco(o,s){
   const{c,m,k}=o,caido=!m.morto&&m.dano>=vidaMax(c,m);
@@ -193,7 +195,7 @@ function desenhaMapa(){
   if(vezNoMapa!==mesa.vez){vezNoMapa=mesa.vez;const d=dentro.filter(o=>o.c.id===mesa.vez&&!o.m.morto);if(d.length)escolhido=d[0].k}
   const o=l.find(x=>x.k===escolhido&&(lugar(x.m)||!x.m.morto));if(!o)escolhido='';
   $('mapa-vazio').hidden=!!l.length;
-  const linha=x=>{const b=el('button',null,'sec quem-mapa'),t=el('span',null,'quem');t.append(el('b',x.m.nome),...(lugar(x.m)?[el('small',estado(x.m))]:[]));b.append(marcador(x,s),t);b.type='button';b.setAttribute('aria-pressed',x.k===escolhido);b.onclick=()=>escolher(x.k);return b};
+  const linha=x=>{const b=el('button',null,'sec quem-mapa'),t=el('span',null,'quem');t.append(el('b',x.m.nome),...(lugar(x.m)&&estado(x.m)?[el('small',estado(x.m))]:[]));b.append(marcador(x,s),t);b.type='button';b.setAttribute('aria-pressed',x.k===escolhido);b.onclick=()=>escolher(x.k);return b};
   const grupo=(titulo,l)=>{const g=el('div',null,'quem-lista');g.append(...l.map(linha));return[el('h3',titulo),g]};
   $('mapa-fora').hidden=montar;
   $('mapa-fora').replaceChildren(...(fora.length?[...grupo('Fora do mapa',fora),el('small','Toque em um e depois no quadro onde ele fica.'),botao('Colocar todos no mapa',colocarTodos,'sec')]:[]));
@@ -207,8 +209,14 @@ function desenhaMapa(){
   $('mapa-quem').hidden=$('mapa-lista').hidden=montar;
   trocar($('mapa-quem'),o?[desenhaEscolhido(o)]:dentro.length?[el('p','Arraste um boneco, ou toque nele e depois no quadro para onde ele vai.')]:[]);
   $('mapa-lista').replaceChildren(...(dentro.length?grupo('No mapa',dentro):[]));
-  desenhaGuardados();
+  desenhaGuardados();desenhaZoom();
 }
+function desenhaZoom(aproximou){
+  const o=todosMapa().find(x=>x.k===escolhido),t=tamanhoMapa();
+  ajustarZoom($('mapa-janela'),$('mapa-zoom'),t,o&&lugar(o.m)||t.map(x=>x/2),aproximou);
+}
+$('mapa-zoom').onclick=()=>{perto=!perto;desenhaZoom(true);if(perto)$('mapa-janela').scrollIntoView({block:'end'})};
+addEventListener('resize',()=>{if(noMapa())desenhaZoom()});
 
 // Toque: arrastar o boneco, tocar no boneco e no quadro, ou pintar o cenário
 function quadroDe(e){

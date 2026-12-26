@@ -7,9 +7,9 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--f);color:var(--t);font:17px/1.5 Alegreya,Georgia,serif;font-variant-numeric:lining-nums}
 main{max-width:480px;margin:auto;padding:16px 16px 48px}
-h1,h2{font-family:Rye,Georgia,serif;font-weight:400;line-height:1.15;text-wrap:balance}button,.b{font:700 1.1rem/1.25 Alegreya,Georgia,serif}
+h1,h2{line-height:1.15;text-wrap:balance}h1,.jogo h2,.cartaz h2{font-family:Rye,Georgia,serif;font-weight:400}button,.b{font:700 1.1rem/1.25 Alegreya,Georgia,serif}
 h1{font-size:2rem;margin:0}
-h2{font-size:1.3rem;margin:20px 0 4px}
+h2{font-size:1.45rem;margin:20px 0 4px}
 a{color:var(--v)}
 .b,button{display:block;width:100%;min-height:52px;margin:10px 0;padding:12px;border:2px solid var(--p);border-radius:6px;background:var(--p);color:#fdf5e3;text-align:center;text-decoration:none;cursor:pointer}
 .sec{border-color:var(--borda);background:var(--c);color:var(--t)}
@@ -57,7 +57,6 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .pips{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.pips i{width:14px;height:14px;border:2px solid var(--borda);border-radius:50%}
 .pips.vida .x{background:var(--v)}.pips.dor .x,.pips.acao i:not(.x){background:var(--t)}
 .pena{padding-left:8px;border:2px dashed var(--v);margin:6px 0}
-.l button.usar{width:64px;font-size:.9rem}
 
 .abas{display:flex;gap:8px}.abas a{margin:6px 0;padding:12px 2px;font-size:.95rem}.abas [aria-current]{border-color:var(--p);background:var(--p);color:#fdf5e3}
 .pj{margin:8px 0;padding:0 10px;border:2px solid var(--borda);background:var(--c)}.pj summary span{float:right;color:var(--v)}
@@ -91,7 +90,7 @@ dialog{width:min(420px,calc(100% - 32px));padding:16px;border:4px double var(--b
 .l,.hab,.comb,.pj,.passo,.quadro,input,select,.pj textarea{border-radius:6px}select,input{min-height:48px}input[type=checkbox]{accent-color:var(--p);min-height:0}
 .hab .nome,.comb .topo{font:700 1.1rem/1.3 Alegreya,Georgia,serif}.hab .nome:disabled{opacity:.68}
 .l button,.medida button,.pena button{font-size:1.5rem;line-height:1}.l button:first-of-type:not([aria-label]){font-size:1.1rem}
-.l button[aria-label]:not(.sec),.medida button:not(.sec){border-color:var(--t);background:var(--t);color:var(--c)}
+.l button[aria-label]:not(.sec){border-color:var(--t);background:var(--t);color:var(--c)}
 button,.b,input,select,h3,.hab .nome,.comb .topo,.barra .p{font-variant-numeric:lining-nums!important}
 .quadro{margin:12px 0;padding:4px 12px 12px;border:2px solid var(--borda);background:var(--c)}.quadro p{margin:6px 0}
 .quadro .sec{background:var(--f)}.quadro .l{background:none;border-color:var(--fio)}#meus:not([open]){padding-bottom:4px}
@@ -195,7 +194,10 @@ main{overflow-x:clip}
 /* os botões do fim ficam sempre à vista, para confirmar sem rolar a tela */
 #ataque{padding-bottom:0}#ataque .pe{position:sticky;bottom:0;margin-top:8px;padding:2px 0 8px;background:var(--f);border-top:2px solid var(--fio)}#ataque .pe button{margin:4px 0;min-height:44px}
 @media(max-width:359px){.grade.danos{grid-template-columns:1fr}}
-@media(max-width:899px){.l button.usar{width:58px}#sina .l{gap:5px;padding:8px}#sina .l button:not(.usar){width:44px}#sina .l output{width:20px}}
+.sina{border-bottom:1px solid var(--fio)}.sina .topo,#mais>summary{min-height:48px}.sina .topo{display:flex;align-items:center;gap:10px;margin:0;padding:4px 2px;border:0;background:none;color:var(--t);text-align:left;font:inherit}.sina .topo output{font-size:1.4rem;font-weight:700}
+.sina .topo::after{content:"";flex:none;width:9px;height:9px;margin-right:4px;border:solid var(--t);border-width:0 2px 2px 0;transform:rotate(45deg)}.sina .topo[aria-expanded=true]::after{transform:rotate(-135deg)}.sina .dupla button{min-height:44px;margin:2px 0 10px;padding:6px}
+/* ficha: salva sozinha, e o que atacar na vez dele */
+#guardar{margin-top:14px}#salvo{margin:0}#escolher-arma{max-height:calc(100dvh - 32px);overflow:auto}.opcao{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0;text-align:left}.opcao small{flex:none;font-weight:400}
 
 /* combate na ficha: faixa no alto e, no canto, a linha com a ordem de quem joga */
 #combate-faixa{position:sticky;top:0;z-index:3;margin:0 0 10px;padding:8px 12px;border:2px solid var(--p);border-radius:6px;background:var(--c);line-height:1.3}
@@ -230,3 +232,10 @@ main{overflow-x:clip}
 @media(min-width:900px){#mapa-tela:not([hidden]){display:grid;grid-template-columns:3fr 2fr;grid-template-rows:auto 1fr;gap:0 28px;align-items:start}.mapa-meio{grid-row:1/3}.mapa-alto{grid-column:2}.mapa-baixo{grid-column:2}}
 .minha-cobertura{margin:8px 0;padding:8px 10px;border:2px solid var(--p);border-radius:6px;background:var(--c)}#mapa.so-ver:not(.minha-vez){cursor:default}#mapa .alcance{pointer-events:none;border:1px solid #1f4f63;background:color-mix(in srgb,#2f7f9f 26%,transparent)}#mapa .coberto{border-width:3px;background:none}#mapa .indo{opacity:.65}#mapa .indo::before{border-style:dashed}.meu-passo{position:sticky;bottom:-12px;z-index:4;margin:0 -12px;padding:6px 12px;border-top:2px solid var(--fio);border-bottom:2px solid var(--fio);background:var(--f)}.meu-passo p{margin:4px 0}#mapa .boneco{color:#fdf5e3}#mapa-combate{width:min(600px,calc(100% - 16px));max-height:calc(100dvh - 16px);padding:12px;overflow:auto}#mapa-combate small{display:block;line-height:1.3}#mapa-combate .boneco{pointer-events:none}
 #combate-faixa .sec{min-height:44px;margin:8px 0 0;padding:6px 12px}#combate-faixa.minha-vez .sec{border-color:#fdf5e3;background:none}
+/* mapa aproximado: rola dentro da caixa, com quadros do tamanho do dedo */
+.perto{overflow:auto;max-height:70dvh;margin:8px 0;border:2px solid var(--borda)}.perto #mapa{width:calc(var(--colunas,12)*var(--perto));max-width:none;margin:0;border:0}.perto #mapa.montando{touch-action:auto}#mapa-zoom{min-height:44px;margin:6px 0;padding:8px}
+/* ficha pronta no computador: o que se usa em combate à esquerda, o resto à direita */
+@media(min-width:900px){
+.pronta main{max-width:1152px}.pronta main>section:not([hidden]),.pronta #fim{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;align-items:start}.pronta main>section>:is(#fim,#msg),.pronta #fim>:not(.coluna){grid-column:1/-1}.pronta .coluna,.pronta .quadro{min-width:0}
+.pronta.em-combate main{padding-left:56px}.pronta #combate-linha{left:max(8px,calc(50% - 568px))}
+}

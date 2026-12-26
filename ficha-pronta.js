@@ -66,18 +66,14 @@ nuvem.aoPuxarMarcas=()=>{
   if(nuvem.mesaDe(atual).travada!==travada)desenha();else desenhaPronta();
 };
 addEventListener('storage',e=>{if(e.key==='sacramento-juiz')nuvem.aoPuxarMarcas()});
-const contarBalas=q=>q+(q===1?' bala':' balas');
-// põe na arma o que houver guardado. Devolve quantas balas ainda faltam, ou null se nada mudou
-function recarregarArma(gastas,tipo,por){
+// põe na arma o que houver guardado. depois(faltam) recebe quantas balas ainda faltam nela
+function recarregarArma(gastas,tipo,por,depois){
   const ha=balasGuardadas(tipo);
-  if(!ha){
-    if(!confirm(`Não há munição de ${tipo} guardada na ficha. Recarregar mesmo assim, com balas que ele conseguiu na sessão?`))return null;
-    por(0);return 0;
-  }
+  if(!ha)return perguntar('Recarregar sem munição guardada?',`Não há munição de ${tipo} na ficha. Recarregue se ele conseguiu balas na sessão.`,'Recarregar',()=>{por(0);depois(0)});
   const pos=Math.max(0,gastas-ha);
   mudarNaSessao(()=>gastarBalas(tipo,gastas));por(pos);
   $('uso-aviso').textContent='';avisar(pos?`A munição de ${tipo} acabou: faltaram ${contarBalas(pos)}.`:`Recarregada. Sobraram ${contarBalas(balasGuardadas(tipo))} de ${tipo}.`);
-  return pos;
+  depois(pos);
 }
 // Usar, perder ou vender um item ou uma arma
 const paraGastar=()=>[...agrupar(armas,x=>x.nome+'|'+x.preco).map(g=>[armas,g]),...agrupar(itens,x=>x.nome+'|'+x.preco).map(g=>[itens,g])];
@@ -123,27 +119,28 @@ function usarItem(){
   if(!cura)return gastarItem(null);
   if(cura.o!=='montaria')vidaAgora();
   const {o,q}=cura,tem=machucado(o),curou=Math.min(q,tem),oque={dano:'Vida',dor:'Dor',montaria:'Vida da montaria'}[o];
-  if(!curou&&!confirm(`Não há ${oque} para curar agora. Usar mesmo assim?`))return;
-  gastarItem(null);
-  if(curou)marcar({[o]:tem-curou});
-  $('gastaraviso').textContent+=curou?` Curou ${curou} de ${oque}.`:' Não havia o que curar.';
+  const usar=()=>{
+    gastarItem(null);
+    if(curou)marcar({[o]:tem-curou});
+    $('gastaraviso').textContent+=curou?` Curou ${curou} de ${oque}.`:' Não havia o que curar.';
+  };
+  curou?usar():perguntar('Usar mesmo assim?',`Não há ${oque} para curar agora.`,'Usar',usar);
 }
 // tira uma unidade da ficha, com o que o personagem recebeu por ela
 function tirarDaFicha([lista,g],venda){
   const i=lista.findLastIndex(y=>y.nome===g.nome&&y.preco===g.preco),k=lista.slice(0,i).filter(y=>y.nome===g.nome).length;
-  const salvo=mudarNaSessao(()=>{
+  mudarNaSessao(()=>{
     lista.splice(i,1);ganho=(centavos(ganho)-centavos(g.preco)+centavos(venda||0))/100;
     // proteção nova do mesmo tipo começa inteira
     if(prot?.gastos[g.nome])delete prot.gastos[g.nome];
   });
   const tiros=lista===armas&&usoAtual().tiros[g.nome];
   if(tiros)marcar({tiros:{...usoAtual().tiros,[g.nome]:tiros.filter((_,j)=>j!==k)}});
-  return salvo;
 }
 function gastarItem(venda){
   const x=escolhidoGastar();if(!x)return;
-  const g=x[1],salvo=tirarDaFicha(x,venda);
-  $('gastaraviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.${salvo?'':' Falta salvar o personagem.'}`;
+  const g=x[1];tirarDaFicha(x,venda);
+  $('gastaraviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.`;
 }
 $('gastaritem').onchange=()=>{sugerirVenda();$('gastaraviso').textContent=''};
 $('usei').onclick=usarItem;
@@ -167,8 +164,7 @@ function desenhaPerm(){
   $('permanentes').querySelector('summary').textContent=`Mudanças permanentes${perm.length?` (${perm.length})`:''}`;
   $('permlista').replaceChildren(...perm.map(x=>{
     const t=textoPerm(x,...nomes),d=document.createElement('div'),p=document.createElement('p'),b=botao('✕',()=>{
-      if(!confirm(`Tirar esta mudança? ${t}`))return;
-      const salvo=mudarNaSessao(()=>perm.splice(perm.indexOf(x),1));$('permaviso').textContent='Mudança tirada.'+(salvo?'':' Falta salvar o personagem.');
+      perguntar('Tirar esta mudança?',t,'Tirar',()=>{mudarNaSessao(()=>perm.splice(perm.indexOf(x),1));$('permaviso').textContent='Mudança tirada.'});
     },'sec');
     d.className='pena';p.textContent=t;b.setAttribute('aria-label','Tirar a mudança '+t);d.append(p,b);return d;
   }));
@@ -178,9 +174,9 @@ function desenhaPerm(){
 }
 function mudarParaSempre(q){
   const alvo=$('permalvo').value;if(!alvo)return;
-  const x={alvo,q,motivo:$('permmotivo').value.trim(),nv:evo.length+1},salvo=mudarNaSessao(()=>perm.push(x));
+  const x={alvo,q,motivo:$('permmotivo').value.trim(),nv:evo.length+1};mudarNaSessao(()=>perm.push(x));
   $('permmotivo').value='';
-  $('permaviso').textContent=`${$('permalvo').selectedOptions[0].text} agora é ${permValor()}.${alvo==='a2'?` Intelecto dá ponto de Antecedente: ${q<0?'tire':'some'} 1 de um deles também.`:''}${salvo?'':' Falta salvar o personagem.'}`;
+  $('permaviso').textContent=`${$('permalvo').selectedOptions[0].text} agora é ${permValor()}.${alvo==='a2'?` Intelecto dá ponto de Antecedente: ${q<0?'tire':'some'} 1 de um deles também.`:''}`;
 }
 $('permalvo').onchange=()=>{$('permaviso').textContent='';desenhaPerm()};
 $('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarParaSempre(1);
@@ -208,7 +204,8 @@ const alertaAtaque=()=>entre(usoAtual().dano,99)>=calcCombate().vida?'Ele está 
 // atirou(quantos) tira as balas da arma, que tem balas
 function atacarFicha(x,atirou,balas){
   const e=efetivo(),luta=nuvem.mesaDe(atual).luta,ref=atual,nome=x.nome,fogo=!!atirou,bomba=ehBomba(nome);
-  const alvos=t=>(luta?.alvos||[]).filter(y=>!!y.npc===t).map(y=>({v:y.c+'|'+y.n,nome:y.n}));
+  const bonecos=luta?.mapa?.b||[],eu=bonecos.find(y=>y.eu),longe=y=>{const b=eu&&bonecos.find(z=>z.n===y.n&&!!z.npc===!!y.npc&&!z.eu);return b?metros(quadrosEntre(eu.p,b.p)):''};
+  const alvos=t=>(luta?.alvos||[]).filter(y=>!!y.npc===t).map(y=>({v:y.c+'|'+y.n,nome:y.n,longe:longe(y)}));
   abrirAtaque({
     titulo:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
     conta:()=>{const c=contaAtaque(nome,x.dano,{viol:e.n[7]+violDoAs(),fis:e.a[0],nivel:e.nivel,habs:e.habs});if(violDoAs())c.dicas.push('Ás descartado: +1 no teste, já somado.');return luta?descontar(c,nome,luta.sit,luta.penas.filter(p=>p[1]).map(p=>p[0])):c},
@@ -226,6 +223,15 @@ function atacarFicha(x,atirou,balas){
       if(luta&&!fogo&&!bomba)desenhaPronta();
     }
   });
+}
+// "Atacar" da faixa: escolhe a arma e abre a mesma janela dos botões de cada arma. A lista é refeita com a ficha
+let ataquesAgora=[];
+function escolherArma(){
+  const{d,corpo}=janela('escolher-arma','Atacar com o quê?');
+  ataquesAgora.forEach((x,i)=>{
+    const b=tecla(null,()=>{d.close();ataquesAgora[i]?.ir()},'sec opcao');b.append(peca('b',x.nome),peca('small',x.info));b.disabled=!x.pode;corpo.append(b);
+  });
+  corpo.append(tecla('Cancelar',()=>d.close(),'sec'));
 }
 function desenhaPronta(){
   const e=efetivo(),c=calcCombate(),u=usoAtual(),caixa=$('fim');
@@ -246,7 +252,7 @@ function desenhaPronta(){
   const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x[0]);if(!v[i])s.className='zero';s.append(el('b',v[i]));d.append(s)});return d};
   const titulo=el('div',null,'cartaz');titulo.append(el('h2',$('nome').value.trim()||'Sem nome'),el('p','Nível '+e.nivel));
 
-  const bloco=()=>$('fim').querySelector('.quadro'),circulo=(classe,i)=>bloco().querySelectorAll(`.${classe} i`)[i];
+  const bloco=()=>$('fim').querySelector('.em-luta'),circulo=(classe,i)=>bloco().querySelectorAll(`.${classe} i`)[i];
   const ferir=q=>{const{dano,junto}=vidaAgora();marcar({dano:limite(dano+q,c.vida)},(dano+q>=c.vida?'Caiu! Faça o Teste de Morte com o Juiz.':'')+junto);animar(circulo('vida',c.vida-(q>0?dano+1:dano)),'pulo');if(q>0)animar(bloco(),'tremer')};
   const doer=()=>{
     const{dano,dor,junto}=vidaAgora();
@@ -259,6 +265,7 @@ function desenhaPronta(){
   const carta=blocoCarta(),combate=quadro('Em combate',...(carta?[carta]:[]),numeros,
     medidor('Vida',`Vida: ${c.vida-dano} de ${c.vida}`,c.vida,dano,'vida',()=>ferir(1),()=>ferir(-1),dano<c.vida,dano>0),
     medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>{const{dor,junto}=vidaAgora();marcar({dor:Math.max(0,dor-1)},junto.trim())},doer,dor>0,dano<c.vida),aviso);
+  combate.classList.add('em-luta');
   // em combate na Mesa: penalidades, cobertura e se o último ataque chegou
   if(luta){
     const l=luta.penas.filter(p=>PENAS[p[0]]).map(([i,vale])=>`${PENAS[i][0]}: ${PENAS[i][1]}.${vale?' Vale agora.':''}`);
@@ -276,7 +283,7 @@ function desenhaPronta(){
     combate.append(el('p',`O Juiz marcou${soma?', e somando com o que você marcou fica':''}: Vida ${c.vida-j.dano} de ${c.vida}, Dor ${j.dor} de 6.${j.prot?` A proteção segurou, e ainda aguenta ${j.prot.resta}.`:''}`,'p'),
       botao('Atualizar com o que o Juiz marcou',()=>{const x=doJuizAgora();if(x)aceitarDoJuiz(x,x.dano>=c.vida?'Caiu! Faça o Teste de Morte com o Juiz.':'Vida e Dor atualizadas.')}));
   }
-  if(dano||dor||danoMont)combate.append(botao('Limpar Vida e Dor',()=>{if(confirm('A Vida volta ao máximo e a Dor zera. As balas ficam como estão. Limpar?')){vidaAgora();marcar({dano:0,dor:0,montaria:0})}},'sec'));
+  if(dano||dor||danoMont)combate.append(botao('Limpar Vida e Dor',()=>perguntar('Limpar Vida e Dor?','A Vida volta ao máximo e a Dor zera. As balas ficam como estão.','Limpar',()=>{vidaAgora();marcar({dano:0,dor:0,montaria:0})}),'sec'));
   const protecoes=minhasProtecoes(itens),vestida=protecao();
   // muda a proteção guardada na ficha
   const vestir=(m,texto)=>{mudarNaSessao(()=>{prot={nome:vestida?.item||'',gastos:{...prot?.gastos},...m}});$('uso-aviso').textContent=texto||''};
@@ -294,6 +301,7 @@ function desenhaPronta(){
     }
   }
 
+  ataquesAgora=[];
   const vistas={},listaArmas=alocar().map((x,n)=>{
     const k=vistas[x.nome]=(vistas[x.nome]??-1)+1,cabe=BALAS[x.nome],d=el('div',null,'arma');
     d.append(el('b',x.nome),el('small',`Dano ${x.dano||'—'}, ${ondeTxt(x)}`));
@@ -303,34 +311,39 @@ function desenhaPronta(){
       const p=el('div',null,'pips bala');p.setAttribute('role','img');p.setAttribute('aria-label',`${qual}: ${cabe-gastas} de ${cabe} balas`);
       for(let i=0;i<cabe;i++)p.append(el('i',null,i<cabe-gastas?'x':''));
       const desenho=()=>$('fim').querySelectorAll('.arma')[n];
-      const b=el('div',null,'dupla igual'),atirar=botao('Atirar',()=>atacarFicha(x,q=>{por(gastas+q);const l=desenho().querySelectorAll('.bala i');for(let i=1;i<=q;i++)disparo(l[cabe-gastas-i]);animar(desenho(),'coice')},cabe-gastas),'sec'),
-        recarregar=botao('Recarregar',()=>{const pos=recarregarArma(gastas,municaoDe(x.nome),por);if(pos==null)return;desenho().querySelectorAll('.bala i').forEach((x,i)=>{if(i>=cabe-gastas&&i<cabe-pos)animar(x,'pulo',(i-cabe+gastas)*70)})},'sec');
+      const atira=()=>atacarFicha(x,q=>{por(gastas+q);const l=desenho().querySelectorAll('.bala i');for(let i=1;i<=q;i++)disparo(l[cabe-gastas-i]);animar(desenho(),'coice')},cabe-gastas);
+      ataquesAgora.push({nome:x.nome,info:`${cabe-gastas} de ${contarBalas(cabe)}`,pode:gastas<cabe,ir:atira});
+      const b=el('div',null,'dupla igual'),atirar=botao('Atirar',atira,'sec'),
+        recarregar=botao('Recarregar',()=>recarregarArma(gastas,municaoDe(x.nome),por,pos=>desenho().querySelectorAll('.bala i').forEach((x,i)=>{if(i>=cabe-gastas&&i<cabe-pos)animar(x,'pulo',(i-cabe+gastas)*70)})),'sec');
       atirar.disabled=gastas>=cabe;recarregar.disabled=!gastas;
       atirar.setAttribute('aria-label','Atirar com '+qual);recarregar.setAttribute('aria-label','Recarregar '+qual);
       b.append(atirar,recarregar);d.append(p,b,el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(x.nome)))} de ${municaoDe(x.nome)}.`),el('small',textoRecarga(x.nome)));
     }
-    else{const b=botao(ehBomba(x.nome)?'Usar':'Atacar',()=>atacarFicha(x),'sec');b.setAttribute('aria-label',`${b.textContent} com ${x.nome}`);d.append(b)}
+    else{ataquesAgora.push({nome:x.nome,info:`Dano ${x.dano||'—'}`,pode:true,ir:()=>atacarFicha(x)});const b=botao(ehBomba(x.nome)?'Usar':'Atacar',()=>atacarFicha(x),'sec');b.setAttribute('aria-label',`${b.textContent} com ${x.nome}`);d.append(b)}
     if(PODER_ARMA[x.nome])d.append(el('small',PODER_ARMA[x.nome],'poder'));
     return d;
   });
-  const soco=el('div',null,'arma'),forte=contaAtaque(DESARMADO,'1 Dor',{fis:e.a[0],habs:e.habs}).modos[0].dor;
-  soco.append(el('b','Desarmado'),el('small',`Dano ${forte} Dor`),botao(DESARMADO,()=>atacarFicha({nome:DESARMADO,dano:'1 Dor'}),'sec'));
+  const bater=()=>atacarFicha({nome:DESARMADO,dano:'1 Dor'}),soco=el('div',null,'arma'),forte=contaAtaque(DESARMADO,'1 Dor',{fis:e.a[0],habs:e.habs}).modos[0].dor;
+  soco.append(el('b','Desarmado'),el('small',`Dano ${forte} Dor`),botao(DESARMADO,bater,'sec'));
+  ataquesAgora.push({nome:DESARMADO,info:`Dano ${forte} Dor`,pode:true,ir:bater});
   const listaHabs=[...new Set(e.habs)].map(h=>{const d=el('p'),v=e.habs.filter(x=>x===h).length;d.append(el('b',v>1?`${h} (${v} vezes)`:h),el('br'),HAB.find(x=>x[0]===h)[1]);return d});
   if(e.habs.includes('Sorte dos covardes')&&(e.a[2]>1||e.n[7]>2))listaHabs.push(el('p','Atenção: Sorte dos covardes deixou de funcionar (Intelecto acima de 1 ou Violência acima de 2).','p'));
   const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
-  const partes=[titulo,combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco),
+  const topo=[titulo],lado=[combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco)],partes=[
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
     quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
       medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0)),
-    quadro('Mochila',el('p',guardados.length?guardados.join(', ')+'.':'Vazia.'),el('p',`${espTxt(ocupado())==='—'?0:espTxt(ocupado())} de 10 linhas ocupadas.`))];
+    quadro('Mochila',el('p',guardados.length?guardados.join(', ')+'.':'Vazia.'),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.`))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
   // o Juiz liberou: um toque põe a habilidade na ficha
-  if(nuvem.mesaDe(atual).ensina&&!todasHabs().includes(SO_NPC))partes.splice(1,0,quadro(`Um NPC ensinou ${SO_NPC}`,el('p',HAB.find(x=>x[0]===SO_NPC)[1]),botao('Atualizar a ficha',()=>{
-    const salvo=mudarNaSessao(()=>{if(!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)});
-    $('uso-aviso').textContent=`Você aprendeu ${SO_NPC}!${salvo?'':' Toque em "Salvar personagem" para guardar.'}`;selo('Aprendeu!');
+  if(nuvem.mesaDe(atual).ensina&&!todasHabs().includes(SO_NPC))topo.push(quadro(`Um NPC ensinou ${SO_NPC}`,el('p',HAB.find(x=>x[0]===SO_NPC)[1]),botao('Atualizar a ficha',()=>{
+    mudarNaSessao(()=>{if(!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)});
+    $('uso-aviso').textContent=`Você aprendeu ${SO_NPC}!`;selo('Aprendeu!');
   })));
-  if(atrDemais().length)partes.splice(1,0,el('p',`Atenção: na criação, cada Atributo vai até ${MAX_ATR}. Toque em "Editar a criação", no fim da ficha, e corrija ${atrDemais().join(' e ')}.`,'p'));
-  caixa.replaceChildren(...partes);desenhaCombate();
+  if(atrDemais().length)topo.push(el('p',`Atenção: na criação, cada Atributo vai até ${MAX_ATR}. Toque em "Editar a criação", no fim da ficha, e corrija ${atrDemais().join(' e ')}.`,'p'));
+  // no computador, o que se usa em combate fica à esquerda e o resto à direita
+  const coluna=l=>{const d=el('div',null,'coluna');d.append(...l);return d};
+  caixa.replaceChildren(...topo,coluna(lado),coluna(partes));desenhaCombate();
 }

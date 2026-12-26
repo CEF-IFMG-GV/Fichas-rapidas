@@ -70,7 +70,7 @@ function desenhaPremio(){
     vezes:nome=>nome===premio?1:0,
     bloqueio:nome=>nome!=='Parrudeza'&&outras.includes(nome)?'já tem':nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
     cheio:false,
-    escolher:nome=>{premio=nome;escolhendoPremio=false;desenha();$('premio').scrollIntoView({block:'center'});avisar(`${nome}: Habilidade extra escolhida. Toque em "Salvar personagem" para guardar.`)}
+    escolher:nome=>{premio=nome;escolhendoPremio=false;desenha();$('premio').scrollIntoView({block:'center'});avisar(`${nome}: Habilidade extra escolhida.`)}
   });
   caixa.append(botao('Cancelar',()=>{escolhendoPremio=false;desenha()},'sec'));
 }
@@ -84,7 +84,7 @@ function desenhaEvolucao(){
   if(!nova){
     if(r)caixa.append(botao(`Subir para o nível ${prox} (${r.xp} XP)`,()=>{nova={hab:'',atr:null,ant:null,ant2:null};desenha()}));
     else caixa.append('Nível máximo alcançado.');
-    if(evo.length)caixa.append(botao(`Desfazer o nível ${e.nivel}`,()=>{if(confirm('Desfazer as escolhas deste nível?')){evo.pop();desenha()}},'sec'));
+    if(evo.length)caixa.append(botao(`Desfazer o nível ${e.nivel}`,()=>perguntar(`Desfazer o nível ${e.nivel}?`,'As escolhas deste nível são apagadas.','Desfazer o nível',()=>{evo.pop();desenha()}),'sec'));
     return;
   }
   const p=t=>{const el=document.createElement('p');el.textContent=t;caixa.append(el)};
@@ -111,7 +111,7 @@ function desenhaEvolucao(){
     });
   }
   const falta=(r.atr&&nova.atr==null)||(r.atr&&nova.atr===2&&nova.ant2==null)||(r.ant&&nova.ant==null)||(r.hab&&!nova.hab);
-  const ok=botao(`Confirmar nível ${prox}`,()=>{evo.push(nova);nova=null;desenha();selo('Nível '+prox);avisar('Nível atualizado. Toque em "Salvar personagem" para guardar.')});
+  const ok=botao(`Confirmar nível ${prox}`,()=>{evo.push(nova);nova=null;desenha();selo('Nível '+prox);avisar('Nível atualizado.')});
   ok.disabled=!!falta;
   caixa.append(ok,botao('Cancelar',()=>{nova=null;desenha()},'sec'));
 }

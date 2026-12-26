@@ -21,3 +21,13 @@ const metros=q=>(q*1.5).toLocaleString('pt-BR')+' m';
 const noQuadro=(e,x,y,t)=>{e.style.left=x*100/t[0]+'%';e.style.top=y*100/t[1]+'%';return e};
 const medirMapa=(e,t)=>{e.style.setProperty('--colunas',t[0]);e.style.setProperty('--linhas',t[1])};
 function desenhaLugar(x,y,t,tamanho){const e=noQuadro(peca('i',CENARIO[t][1],'lugar '+t),x,y,tamanho);e.dataset.q=x+','+y;return e}
+// Zoom: em mapa grande no celular, os quadros ficam pequenos demais para o dedo. Um botão aproxima, e aí o mapa rola dentro da caixa
+const QUADRO_PERTO=40;
+let perto=false;
+// caixa é o que fica em volta do mapa. centro: o quadro que deve aparecer quando aproxima
+function ajustarZoom(caixa,botao,t,centro,aproximou){
+  const cabe=caixa.clientWidth/t[0]>=32;
+  botao.hidden=cabe;botao.textContent=perto?'Ver o mapa todo':'Aproximar o mapa';
+  caixa.classList.toggle('perto',perto&&!cabe);caixa.style.setProperty('--perto',QUADRO_PERTO+'px');
+  if(aproximou&&perto&&centro)caixa.scrollTo((centro[0]+.5)*QUADRO_PERTO-caixa.clientWidth/2,(centro[1]+.5)*QUADRO_PERTO-caixa.clientHeight/2);
+}

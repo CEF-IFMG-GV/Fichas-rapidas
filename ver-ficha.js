@@ -6,8 +6,7 @@ let fichaAberta=null;
 function acharFicha(id){
   if(!id)return null;
   const g=nuvem.grupo().find(x=>x.p.id===id);if(g)return g;
-  let l=[];try{l=JSON.parse(localStorage.getItem('sacramento-personagens'))}catch(e){}
-  const p=Array.isArray(l)&&l.find(x=>x?.id===id);
+  const p=nuvem.fichas().find(x=>x?.id===id);
   return p?{p,jogador:''}:null;
 }
 function desenhaFicha({p,jogador}){
