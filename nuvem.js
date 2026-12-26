@@ -10,7 +10,8 @@ const nuvem=(()=>{
   const FICHAS='sacramento-personagens',MESA='sacramento-juiz',NOTAS='sacramento-juiz-notas',GRUPO='sacramento-grupo',CONTA='sacramento-nuvem',USO='sacramento-uso',AVISOS='sacramento-do-juiz',LUTA='sacramento-luta',ATAQUES='sacramento-ataques';
   // as marcas de Vida, Dor e balas vão em um registro só, ao lado das fichas da pessoa
   const MARCAS='marcas';
-  const ID=/^[a-z0-9]{6,20}$/;
+  // sem conferir o tipo, uma ficha sem id passaria: a palavra "undefined" cabe na regra
+  const ID={test:x=>typeof x==='string'&&/^[a-z0-9]{6,20}$/.test(x)};
 
   const lerJson=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
   const lista=k=>{const l=lerJson(k);return Array.isArray(l)?l:[]};
@@ -22,6 +23,38 @@ const nuvem=(()=>{
     let a=0xdeadbeef,b=0x41c6ce57;
     for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
     return(a>>>0).toString(36)+(b>>>0).toString(36)+t.length.toString(36);
+  }
+
+  // Até 2026-12-26, "Criar novo personagem" salvava a ficha sem id, e a próxima ficha nova tomava o lugar dela.
+  // Quem ficou sem id ganha um aqui. Ele sai do conteúdo, para a mesma ficha não virar duas
+  const SEM_ID='undefined';
+  function porId(p,usados){
+    const{id,...x}=p;let novo='r'+resumo(JSON.stringify(x));
+    while(usados.includes(novo))novo=(novo+'x').slice(-20);
+    return{...p,id:novo};
+  }
+  const semId=p=>!!p&&typeof p==='object'&&p.id==null;
+  function acharSemId(){
+    const l=lista(FICHAS);if(!l.some(semId))return;
+    const certas=l.map((p,i)=>semId(p)?porId(p,l.map(x=>x?.id)):p),id=certas[l.findIndex(semId)].id,uso=lerJson(USO);
+    try{
+      por(FICHAS,certas);
+      if(uso?.[SEM_ID]){uso[id]=uso[SEM_ID];delete uso[SEM_ID];por(USO,uso)}
+      if(localStorage.getItem('sacramento-aberta')===SEM_ID)por('sacramento-aberta',id);
+    }catch(e){}
+  }
+  acharSemId();
+  // a ficha sem id que foi para a mesa: volta com id, se não está mais aqui, e o registro antigo é marcado como apagado
+  async function recolherSemId(c,tk,remotas){
+    const r=remotas[SEM_ID];if(!r)return;
+    delete remotas[SEM_ID];alterarConta(x=>{delete x.base[SEM_ID]});
+    if(r.x)return;
+    let p;try{p=JSON.parse(r.d)}catch(e){}
+    if(semId(p)){
+      const nova=porId(p,[]),l=lista(FICHAS);
+      if(!l.some(x=>x?.id===nova.id)&&!remotas[nova.id]){por(FICHAS,[...l,nova]);api.aoPuxar?.([nova.id])}
+    }
+    await enviar(c,tk,`fichas/${c.uid}/${SEM_ID}`,r,{x:true});
   }
 
   // Entrar. A conta do Firebase é feita do código, do nome e do PIN: não há e-mail de verdade
@@ -317,6 +350,7 @@ const nuvem=(()=>{
     api.membros=Object.entries(tudo.membros||{}).filter(([uid])=>uid!==tudo.dono).map(([,x])=>x.nome);
   }
   async function sincronizarMinhas(c,tk,{[MARCAS]:marcas,...fichas}){
+    await recolherSemId(c,tk,fichas);
     await sincronizarFichas(c,tk,fichas);
     await sincronizarMarcas(c,tk,marcas);
   }
@@ -377,6 +411,8 @@ const nuvem=(()=>{
     if(document.hidden){vez++;calar()}else ouvir();
     sincronizar();
   });
+  // O botão "voltar" do navegador pode mostrar a página como ela estava antes, com dados velhos: abre de novo com o que está salvo
+  addEventListener('pageshow',e=>{if(e.persisted&&!api.naoSalvou?.())location.reload()});
   addEventListener('online',()=>{if(conta()){sincronizar();ouvir()}});
 
   // Sair tira deste aparelho só o que já está igual na mesa
@@ -413,7 +449,7 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,naoSalvou:null,porId:p=>semId(p)?porId(p,[]):p,idCerto:ID.test,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
     doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?{...lerMarca(m),prot:String(m.prot||''),gp:Math.max(0,Math.floor(+m.gp)||0)}:null},
     // a Mesa pode estar na internet ou neste mesmo aparelho
     mesaDe:id=>{

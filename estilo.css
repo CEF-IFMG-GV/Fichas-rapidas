@@ -106,7 +106,7 @@ button,.b,input,select,h3,.hab .nome,.comb .topo,.barra .p{font-variant-numeric:
 #acoes{position:sticky;bottom:0;z-index:2;margin:0 -16px;padding:6px 16px calc(6px + env(safe-area-inset-bottom));border-top:2px solid var(--fio);background:var(--f)}#acoes #prox{flex:1}#acoes #volta{flex:0 0 40%}#acoes.solta{position:static;border:0}#acoes.solta #volta{flex:1}
 /* ficha pronta */
 .cartaz{padding:16px 0 4px;text-align:center}.cartaz h2{margin:0;font-size:2.1rem;overflow-wrap:anywhere}.cartaz p{margin:2px 0;font-weight:700}
-.numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 10px;text-align:center}.numeros b{display:block;font-size:1.6rem;line-height:1.2}.numeros span{font-size:.88rem}
+.numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 10px;text-align:center}.numeros b{display:block;font-size:1.6rem;line-height:1.2}.numeros span{font-size:.88rem}@media(max-width:359px){.numeros b{font-size:1.2rem}.numeros span{font-size:.8rem}}
 #fim .pips i{width:20px;height:20px}.pips.bala .x{background:#c98a1b}#fim .medida{margin:8px 0}
 .arma{padding:8px 0;border-top:1px solid var(--fio)}h3+.arma{border:0}.arma small{display:block}.arma .pips{margin:6px 0}
 .zero{opacity:.7}

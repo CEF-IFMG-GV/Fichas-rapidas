@@ -189,6 +189,12 @@ function descartar(c){
 
 // quem está vivo não morre só porque a Vida total baixou
 function naoMatar(c,m){if(!m.morto&&m.dano>=vidaMax(c,m))m.dano=vidaMax(c,m)-1}
+// muda a Vida total: quem já tinha caído continua caído, e quem está de pé continua de pé
+const semVida=(c,m)=>m.dano>=vidaMax(c,m);
+function mudarVida(c,membros,mudanca){
+  const cairam=membros.filter(m=>semVida(c,m));mudanca();
+  membros.forEach(m=>{if(cairam.includes(m))m.dano=vidaMax(c,m);else naoMatar(c,m)});
+}
 // Nomes repetidos ganham número: Capanga, Capanga 2, Capanga 3
 // Nunca dois NPCs com o mesmo nome: quando o nome se repete, todos ganham número, até o que já estava
 const raizNome=t=>t.replace(/ \d+$/,'')||t,igualNome=t=>t.trim().toLowerCase();
@@ -439,7 +445,7 @@ function porPj({recebidos=[],gp=0,...p}){
     if(ja){
       // se o Juiz marcou por último, vale o que a proteção já segurou aqui
       const m=ja.membros[0];m.gp=ja.prot===p.prot&&(m.v||0)>(nuvem.uso(p.ref)?.v||0)?Math.max(m.gp||0,gp):gp;
-      Object.assign(ja,p);m.nome=p.nome;return`${p.nome} já estava na mesa. A ficha foi atualizada.${ja.semFicha?` Falta o jogador anotar ${ja.semFicha} de Vida perdida em "Mudanças permanentes"; aqui já está descontado.`:''}`}
+      mudarVida(ja,[m],()=>Object.assign(ja,p));m.nome=p.nome;return`${p.nome} já estava na mesa. A ficha foi atualizada.${ja.semFicha?` Falta o jogador anotar ${ja.semFicha} de Vida perdida em "Mudanças permanentes"; aqui já está descontado.`:''}`}
     mesa.lista.push(base({tipo:'pj',...p,membros:[{...membro(p.nome),gp,vt:Date.now(),ub:{dano:0,dor:0}}]}));
     return p.nome+' entrou.';
   });
@@ -591,7 +597,7 @@ function campoProt(f,membros){
 }
 function camposFicha(c,f,membros){
   const g=el('div',null,'grade');
-  g.append(campoNumero('Vida total',f.vida,1,60,v=>{f.vida=v;membros.forEach(m=>naoMatar(c,m))}),campoNumero('Defesa',f.defesa,1,9,v=>{f.defesa=v}),campoNumero('Ações',f.acoes,1,20,v=>{f.acoes=v}),...(c.tipo==='npc'?[campoProt(f,membros)]:[]));
+  g.append(campoNumero('Vida total',f.vida,1,60,v=>mudarVida(c,membros,()=>{f.vida=v})),campoNumero('Defesa',f.defesa,1,9,v=>{f.defesa=v}),campoNumero('Ações',f.acoes,1,20,v=>{f.acoes=v}),...(c.tipo==='npc'?[campoProt(f,membros)]:[]));
   return g;
 }
 function desenhaCombatente(c){
@@ -634,11 +640,12 @@ function desenhaCombatente(c){
     el('small',c.livre?'O jogador pode mudar atributos, antecedentes, habilidades e a compra inicial.':'Enquanto está na Mesa, o jogador não muda a criação. Libere para corrigir um erro.'));
   if(c.tipo==='npc')aj.append(botao('Guardar '+c.nome+' para usar de novo',()=>guardarNpc({...c,q:c.membros.length,nomes:c.membros.map(m=>m.nome),fichas:misto(c)?c.membros.map(m=>m.f):null}),'sec'));
   aj.append(botao('Tirar '+c.nome+' da mesa',()=>{const tirar=()=>mudar(()=>{
-    if(mesa.vez===c.id)passarVez();
+    // o que acontece com o próximo (rodada nova, sangramento) também vai no aviso
+    const passou=mesa.vez===c.id?passarVez():'';
     mesa.lista=mesa.lista.filter(x=>x.id!==c.id);
     if(mesa.vez===c.id)mesa.vez=null;
     if(!mesa.lista.length)mesa.rodada=0;
-    return c.nome+' saiu da mesa.'+(c.tipo==='pj'&&(c.crimes||c.xp)?' Os crimes e o XP saíram junto: "Desfazer" traz de volta.':'');
+    return c.nome+' saiu da mesa.'+(c.tipo==='pj'&&(c.crimes||c.xp)?' Os crimes e o XP saíram junto: "Desfazer" traz de volta.':'')+(passou&&mesa.vez?' '+passou:'');
   });
   if(c.tipo!=='pj')return tirar();
   perguntar(`Tirar ${c.nome} da mesa?`,'O XP, os crimes, as Cartas de Sina e a Vida e a Dor marcadas aqui saem junto. A ficha do jogador não muda.','Tirar da mesa',tirar);
@@ -762,7 +769,7 @@ $('rodada-fim').onclick=()=>{
 };
 $('desfazer').onclick=()=>{const antes=mesa;mesa=JSON.parse(passado.pop());mesa.vistos=antes.vistos;carimbar(antes);salvar();desenha();$('aviso').textContent='Desfeito.'};
 $('sortear').onclick=()=>mudar(()=>{
-  mesa.lista.forEach(c=>{c.cartas=[];c.carta=c.descarte='';c.seqDesc=0});
+  mesa.lista.forEach(c=>mudarVida(c,c.membros,()=>{c.cartas=[];c.carta=c.descarte='';c.seqDesc=0}));
   mesa.lista.forEach(sortearPara);
   return'Cartas sorteadas.';
 });
@@ -816,10 +823,10 @@ $('guardar').onclick=()=>guardarNpc(npcDoFormulario());
 $('encerrar').onclick=()=>perguntar('Encerrar o combate?','Os NPCs saem da mesa, e as cartas de Iniciativa e as penalidades somem. Os personagens ficam com a Vida, a Dor e as Cartas de Sina que têm.','Encerrar o combate',()=>mudar(()=>{
   mesa.lista=mesa.lista.filter(c=>c.tipo==='pj');
   mesa.lista.forEach(c=>{
-    const caiu=c.membros[0].dano>=vidaMax(c,c.membros[0]);
-    Object.assign(c,{cartas:[],carta:'',descarte:'',seqDesc:0,desempate:0,agiu:0,tarde:false});
+    const caiu=semVida(c,c.membros[0]);
     // a Vida extra do descarte acaba com o combate, mas não mata ninguém
-    if(!caiu)c.membros.forEach(m=>Object.assign(m,{dano:Math.min(m.dano,c.vida-1),teste:false,livrou:false,so6:false}));
+    mudarVida(c,c.membros,()=>Object.assign(c,{cartas:[],carta:'',descarte:'',seqDesc:0,desempate:0,agiu:0,tarde:false}));
+    if(!caiu)c.membros.forEach(m=>Object.assign(m,{teste:false,livrou:false,so6:false}));
     c.lembretes=(c.lembretes||[]).filter(l=>!l.combate);
     c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0,em:null}));
   });

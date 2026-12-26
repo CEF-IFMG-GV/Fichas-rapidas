@@ -6,7 +6,7 @@ const ler=nuvem.fichas;
 function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou();return true}catch(e){informar('Não deu para salvar','Este navegador não deixou. Saia da aba anônima e tente de novo.');return false}}
 // armas especiais achadas com NPCs: {id, nome}. O id não deixa o mesmo link entregar duas vezes
 const achados=[];
-const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&/^[a-z0-9]{6,20}$/.test(x.id)).map(({id,nome})=>({id,nome}));
+const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&nuvem.idCerto(x.id)).map(({id,nome})=>({id,nome}));
 const armaAchada=nome=>({...ARMAS.find(x=>x.nome===nome),preco:0});
 const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined});
 // a trilha é editada em trilha.html: vale a que está salva
@@ -37,7 +37,7 @@ function carregar(d){
   const sobe=evo.length<5&&d.subindo&&typeof d.subindo==='object'?d.subindo:null,qual=(v,max)=>v==null?null:int(v,max);
   nova=sobe&&{hab:HAB.some(h=>h[0]===sobe.hab)?sobe.hab:'',atr:qual(sobe.atr,3),ant:qual(sobe.ant,7),ant2:qual(sobe.ant2,7)};
   trilhaLida=conferirTrilha(d.trilha);
-  atual=/^[a-z0-9]{6,20}$/.test(d.id)?d.id:novoId();
+  atual=nuvem.idCerto(d.id)?d.id:novoId();
   etapa=int(d.etapa,6);
   semLista=false;document.body.classList.remove('escolhendo');naLoja=null;
   desenha();
@@ -93,6 +93,7 @@ function conferirAberta(){
   carregar({...p,etapa});avisar('Ficha atualizada com o que mudou em outro aparelho.');
 }
 nuvem.aoPuxar=conferirAberta;
+nuvem.naoSalvou=()=>falhou;
 // o link do Juiz pode ter sido aberto em outra aba: não deixa esta apagar o que ele deu
 function puxarDoJuiz(){
   const p=ler().find(x=>x.id===atual),novos=lerAchados(p).filter(x=>!achados.some(y=>y.id===x.id));
@@ -149,17 +150,27 @@ $('exportar').onclick=()=>{
 };
 $('arquivo').onchange=async()=>{
   try{
-    const vindos=JSON.parse(await $('arquivo').files[0].text());
+    const vindos=JSON.parse(await $('arquivo').files[0].text()).map(nuvem.porId);
     const validos=vindos.filter(p=>p&&typeof p.id==='string');
     if(!validos.length)throw 0;
-    const l=ler().filter(x=>!validos.some(p=>p.id===x.id)),u=lerUso(),agora=Date.now();
-    validos.forEach(p=>{if(p.uso&&typeof p.uso==='object')u[p.id]={...nuvem.lerMarca(p.uso),q:agora,v:agora};delete p.uso});
-    if(gravar([...l,...validos])){
-      try{localStorage.setItem(USO,JSON.stringify(u))}catch(e){}
-      nuvem.mudou();desenhaPronta();conferirAberta();informar('Backup restaurado',validos.length>1?`${validos.length} personagens voltaram.`:'1 personagem voltou.')}
+    // a ficha daqui pode ser mais nova que a do arquivo: não troca sem perguntar
+    const igual=(x,y)=>{const f=({uso,etapa,...z})=>JSON.stringify(z);return f(x)===f(y)};
+    const trocam=validos.filter(p=>ler().some(x=>x.id===p.id&&!igual(x,p)));
+    if(!trocam.length)restaurar(validos);
+    else perguntar(trocam.length>1?`${trocam.length} fichas já estão salvas aqui`:`${trocam[0].nome||'Sem nome'} já está salvo aqui`,
+      ['A ficha do backup é diferente da que está salva.',...trocam.slice(0,4).flatMap(p=>[`${p.nome||'Sem nome'}, salva aqui: ${resumoFicha(ler().find(x=>x.id===p.id))}.`,`No backup: ${resumoFicha(p)}.`])],
+      'Ficar com o que está aqui',()=>restaurar(validos.filter(p=>!trocam.includes(p))),{nao:'Trocar pelo backup',aoNegar:()=>restaurar(validos)});
   }catch(e){informar('Arquivo errado','Esse arquivo não é um backup das fichas.')}
   $('arquivo').value='';
 };
+function restaurar(validos){
+  if(!validos.length)return informar('Nada mudou','As fichas daqui ficaram como estavam.');
+  const l=ler().filter(x=>!validos.some(p=>p.id===x.id)),u=lerUso(),agora=Date.now();
+  validos.forEach(p=>{if(p.uso&&typeof p.uso==='object')u[p.id]={...nuvem.lerMarca(p.uso),q:agora,v:agora};delete p.uso});
+  if(gravar([...l,...validos])){
+    try{localStorage.setItem(USO,JSON.stringify(u))}catch(e){}
+    nuvem.mudou();desenhaPronta();conferirAberta();informar('Backup restaurado',validos.length>1?`${validos.length} personagens voltaram.`:'1 personagem voltou.')}
+}
 // Link que o Juiz manda quando um NPC ensina a habilidade. Só vale para o personagem daquele link
 function aprender(texto,abrir){
   let d;

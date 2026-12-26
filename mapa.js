@@ -104,7 +104,7 @@ function cenarioAgora(){const[colunas,linhas]=tamanhoMapa();return{colunas,linha
 const mesmoCenario=(x,y)=>x.colunas===y.colunas&&x.linhas===y.linhas&&x.o===y.o;
 const temCenario=x=>/[1-4]/.test(x.o);
 const tirarTodos=()=>todosMapa().forEach(o=>{o.m.em=null;cobrir(o.m)});
-function nomeLivre(nome,menos){
+function nomeDeMapa(nome,menos){
   const usado=t=>mapasSalvos().some(x=>x!==menos&&x.nome.toLowerCase()===t.toLowerCase());
   if(!usado(nome))return nome;
   const raiz=nome.replace(/ \d+$/,'');let i=2;while(usado(`${raiz} ${i}`))i++;
@@ -113,7 +113,7 @@ function nomeLivre(nome,menos){
 function salvarMapa(outro){
   const x=cenarioAgora(),aberto=outro?null:mapaAberto();
   if(!temCenario(x))return void($('aviso').textContent='O mapa está vazio. Monte o cenário antes de salvar.');
-  const nome=nomeLivre($('mapa-nome').value.trim()||aberto?.nome||'Mapa',aberto);
+  const nome=nomeDeMapa($('mapa-nome').value.trim()||aberto?.nome||'Mapa',aberto);
   mudar(()=>{
     const novo={id:aberto?.id||novoId(),nome,...x};
     mesa.mapas=aberto?mapasSalvos().map(y=>y.id===novo.id?novo:y):[...mapasSalvos(),novo];

@@ -101,7 +101,7 @@ function desenhaXp(c){
   d.append(campoNumero('Cartas de Sina que sobraram (1 XP cada)',sobraram(c),0,2,v=>{if(v===c.sina)delete c.sobraram;else c.sobraram=v}));
   const nivel=nivelPorXp(total),prox=NIVEIS[nivel+1];
   d.append(el('p',`Tem ${total} XP${c.ultimo!=null?` (ganhou ${c.ultimo} na última sessão)`:''}. ${prox?`Nível ${nivel+1} com ${prox.xp} XP.`:'É o nível máximo.'}`));
-  if(nivel>(c.nivel||nivel))d.append(el('p',`Já pode subir para o nível ${nivel}. O jogador sobe na ficha dele e manda o link de novo.`,'p'));
+  if(nivel>(c.nivel||nivel))d.append(el('p',`Já pode subir para o nível ${nivel}. O jogador sobe na ficha dele, e depois você atualiza a ficha no cartão, na aba Combate.`,'p'));
   d.append(campoNumero('Corrigir o XP total',total,0,999,v=>{c.xp=v}));
   return d;
 }

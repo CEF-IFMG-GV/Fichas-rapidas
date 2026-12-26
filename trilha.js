@@ -68,7 +68,7 @@ function minha(){
         });s.append(g);
       });
       s.value=ref;
-      s.onchange=()=>{trilha.passos[i]=s.value;trilha.feito[i]=0;gravar();desenha()};
+      s.onchange=()=>{trilha.passos[i]=s.value;trilha.feito[i]=trilha.feito[5]=0;gravar();desenha()};
       d.append(s);
     }
     if(ref){
@@ -76,7 +76,7 @@ function minha(){
       const rot=el('label','','marca'),cx=el('input');cx.type='checkbox';cx.checked=!!trilha.feito[i];
       // o final só pode ser marcado depois dos outros cinco
       cx.disabled=i===5&&!trilha.feito.slice(0,5).every(Boolean);
-      cx.onchange=()=>{trilha.feito[i]=cx.checked?1:0;if(!cx.checked)trilha.feito[5]=i===5?0:trilha.feito[5]&&0;gravar();desenha();
+      cx.onchange=()=>{trilha.feito[i]=cx.checked?1:0;if(!cx.checked)trilha.feito[5]=0;gravar();desenha();
         if(cx.checked){animar($('minha').querySelectorAll('.passo')[i+1],'pulinho');if(i===5)selo('Redenção!')}};
       rot.append(cx,' Cumprido');d.append(rot);
     }

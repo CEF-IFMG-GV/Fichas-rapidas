@@ -202,9 +202,10 @@ function prepararEspeciais(){
   $('armaesp').onchange=()=>{precoCheio();desenhaEspeciais()};
   $('dinheiro').onchange=()=>{
     const v=$('dinheiro').value;
-    if(v!==''&&+v>=0)ganho=(centavos(Math.min(+v,1e6))-centavos(200)+centavos(gasto()))/100;
+    const certo=v!==''&&+v>=0;
+    if(certo)ganho=(centavos(Math.min(+v,1e6))-centavos(200)+centavos(gasto()))/100;
     $('dinheiro').blur();desenha();
-    avisar('Dinheiro atualizado.');
+    avisar(certo?'Dinheiro atualizado.':'O dinheiro não mudou: escreva um número a partir de 0.');
   };
   $('compraesp').onclick=()=>{
     const x=ARMAS.find(x=>x.nome===$('armaesp').value),min=PRECO_MIN[x.nome],preco=+$('precoesp').value;
