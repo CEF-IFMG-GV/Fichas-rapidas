@@ -8,7 +8,7 @@ function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou
 const achados=[];
 const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&/^[a-z0-9]{6,20}$/.test(x.id)).map(({id,nome})=>({id,nome}));
 const armaAchada=nome=>({...ARMAS.find(x=>x.nome===nome),preco:0});
-const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined});
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined});
 // a trilha é editada em trilha.html: vale a que está salva
 function trilhaAtual(){const p=ler().find(x=>x.id===atual);return p?conferirTrilha(p.trilha):trilhaLida}
 
@@ -28,7 +28,7 @@ function carregar(d){
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({
     hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',
     atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
-  premio='';lerEnsinadas(d);premio=lerPremio(d.premio);prot=conferirProt(d.prot);escolhendoPremio=false;
+  premio='';lerEnsinadas(d);premio=lerPremio(d.premio);prot=conferirProt(d.prot);lerPerm(d.perm);escolhendoPremio=false;
   ganho=Math.min(1e6,Math.max(-1e6,+d.ganho||0));
   achados.splice(0,achados.length,...lerAchados(d));
   $('cidade').value='';

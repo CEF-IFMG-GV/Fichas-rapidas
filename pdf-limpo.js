@@ -40,6 +40,7 @@ async function pdfLimpo(){
   titulo('Antecedentes');txt(ANT.map((x,i)=>`${x[0]} ${e.n[i]}`).join('     '));
   titulo('Habilidades');
   [...new Set(e.habs)].forEach(h=>{const v=e.habs.filter(x=>x===h).length;txt(v>1?`${h} (${v} vezes)`:h,{f:B});txt(HAB.find(x=>x[0]===h)[1].replace(/[♣♥♠♦] /g,''))});
+  if(perm.length){titulo('Mudanças permanentes');perm.forEach(x=>txt(textoPerm(x,ATR.map(y=>y[0]),ANT.map(y=>y[0])).replace('−','-')))}
   const tr=trilhaAtual();
   if(tr){titulo(tr.livre?'Trilha de Redenção (modificada)':'Trilha de '+TRILHAS[tr.base].nome);
     txt(preenchido(tr.base+'-p',tr.lac),{f:B});

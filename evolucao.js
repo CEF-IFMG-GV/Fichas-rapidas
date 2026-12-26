@@ -13,15 +13,26 @@ const temSoNpc=d=>[d?.habs,d?.ensinadas,Array.isArray(d?.evo)?d.evo.map(x=>x?.ha
 function lerEnsinadas(d){ensinadas.length=0;if(Array.isArray(d.ensinadas)&&d.ensinadas.includes(SO_NPC)&&!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)}
 const codificar=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decodificar=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+// Mudanças permanentes (sequelas, duelos): {alvo:'v' Vida, 'a0' Atributo, 'n0' Antecedente; q: +1 ou -1; motivo; nv: nível em que foi}
+const perm=[];
+function lerPerm(l){
+  perm.splice(0,perm.length,...(Array.isArray(l)?l:[]).slice(0,60).filter(x=>/^(v|a[0-3]|n[0-7])$/.test(x?.alvo)&&(x.q===1||x.q===-1))
+    .map(x=>({alvo:x.alvo,q:x.q,motivo:String(x.motivo||'').slice(0,60),nv:Math.min(6,Math.max(1,Math.floor(+x.nv)||1))})));
+}
+const textoPerm=(x,atr,ant)=>`${x.q>0?'+1':'−1'} ${x.alvo==='v'?'de Vida':'em '+(x.alvo[0]==='a'?atr:ant)[x.alvo[1]]}${x.motivo?`: ${x.motivo}`:''}`;
 function efetivo(){
   const at=[...a],an=[...n];let vida=0;
+  // cada mudança conta a partir do nível em que aconteceu: o Físico perdido depois não tira Vida dos níveis de antes
+  const mudar1=x=>{if(x.alvo==='v')return vida+=x.q;const l=x.alvo[0]==='a'?at:an,i=x.alvo[1];l[i]=Math.max(0,l[i]+x.q)};
   evo.forEach((x,i)=>{
+    perm.filter(y=>y.nv===i+1).forEach(mudar1);
     const r=NIVEIS[i+2];
     if(r.atr&&x.atr!=null)at[x.atr]++;
     if(r.ant&&x.ant!=null)an[x.ant]++;
     if(r.atr&&x.atr===2&&x.ant2!=null)an[x.ant2]++; // Intelecto dá +1 antecedente
     vida+=r.vida==='f'?Math.max(1,at[0]):r.vida||0;
   });
+  perm.filter(y=>y.nv>evo.length).forEach(mudar1);
   return{nivel:evo.length+1,a:at,n:an,habs:todasHabs(),vida};
 }
 // se a criação mudar ou o dado vier incompleto, descarta do nível inválido em diante
@@ -65,7 +76,7 @@ function desenhaPremio(){
 }
 function desenhaEvolucao(){
   const e=efetivo(),caixa=$('evo');
-  desenhaPronta();desenhaPremio();desenhaGastar();
+  desenhaPronta();desenhaPremio();desenhaGastar();desenhaPerm();
   caixa.innerHTML='<h2>Evolução</h2>';
   const prox=e.nivel+1,r=NIVEIS[prox];
   if(!nova){

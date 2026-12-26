@@ -210,9 +210,11 @@ function sinaNaMorte(c,m){
   if(c.tipo==='npc'){mesa.sina--;levantar(c,m,3);return`O Juiz gastou uma Carta de Sina: ${m.nome} volta com 3 de Vida.`}
   usarSinaPj(c);
   const i=d6()-1;
-  if(i===0)c.vida=Math.max(1,c.vida-1);
+  // semFicha: Vida perdida aqui que o jogador ainda não anotou na ficha dele
+  if(i===0){c.vida=Math.max(1,c.vida-1);c.semFicha=(c.semFicha||0)+1}
+  const anotar1=[0,1,5].includes(i)&&c.ref?' O jogador anota isso na ficha, em "Mudanças permanentes".':'';
   levantar(c,m,3);
-  return`${m.nome} usou uma Carta de Sina e volta com 3 de Vida, gastando 1 Movimento e 1 Ação de Combate. Consequência permanente: ${SEQUELAS[i]}. O Juiz ganhou uma Carta de Sina.`;
+  return`${m.nome} usou uma Carta de Sina e volta com 3 de Vida, gastando 1 Movimento e 1 Ação de Combate. Consequência permanente: ${SEQUELAS[i]}.${anotar1} O Juiz ganhou uma Carta de Sina.`;
 }
 
 // Personagens: dado de link vem de fora, então confere tudo
@@ -223,12 +225,12 @@ function lerPersonagem(d){
   habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=HAB.some(x=>x[0]===h)?h:''});
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
   const redimido=lista(d.trilha?.feito).length===6&&d.trilha.feito.every(Boolean),nota=[],p=protecao(lista(d.itens).slice(0,60),conferirProt(d.prot));
-  premio='';lerEnsinadas(d);premio=redimido?lerPremio(d.premio):'';podarEvolucao();
+  premio='';lerEnsinadas(d);premio=redimido?lerPremio(d.premio):'';lerPerm(d.perm);podarEvolucao();
   const e=efetivo();
   if(redimido)nota.push('Redenção alcançada: +2 de Vida e 1 carta a mais na Iniciativa, já somados.');
   if(p)nota.push(`Vestindo ${p.nome}: ${p.gasto<p.limite?`reduz ${p.reduz} de cada tiro ou golpe e aguenta mais ${p.limite-p.gasto}`:'quebrada, não segura mais dano'}. ${p.pena}, já descontado.`);
   return{recebidos:lista(d.achados).map(x=>x?.id),ref:String(d.id||'').slice(0,20),nome:String(d.nome||'Sem nome').slice(0,30),nivel:e.nivel,
-    vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:penalizar(1+e.a[1],p?.mov),acoes:penalizar(1+e.a[3],p?.acao),viol:e.n[7],
+    vida:Math.max(1,6+e.a[0]+parrudo()+e.vida+(redimido?2:0)),perdidas:perm.filter(x=>x.alvo==='v'&&x.q<0).length,mov:penalizar(1+e.a[1],p?.mov),acoes:penalizar(1+e.a[3],p?.acao),viol:e.n[7],
     defesa:tem(e,'Fúria dos aflitos')?4:5,ncartas:1+(tem(e,'Coldre de sabão')?1:0)+(redimido?1:0),
     habs:[...new Set(e.habs)],nota:nota.join(' ')};
 }
@@ -239,7 +241,11 @@ function porPj({recebidos=[],...p}){
     if(ja?.ensinou){if(p.habs?.includes(SO_NPC))delete ja.ensinou;else p.habs=[...p.habs||[],SO_NPC]}
     // o que já chegou na ficha sai da lista de links
     if(ja?.achados)ja.achados=ja.achados.filter(x=>!recebidos.includes(x.id));
-    if(ja){Object.assign(ja,p);ja.membros[0].nome=p.nome;return p.nome+' já estava na mesa. A ficha foi atualizada.'}
+    if(ja?.semFicha){
+      ja.semFicha=Math.max(0,ja.semFicha-Math.max(0,(p.perdidas||0)-(ja.perdidas||0)));
+      p.vida=Math.max(1,p.vida-ja.semFicha);
+    }
+    if(ja){Object.assign(ja,p);ja.membros[0].nome=p.nome;return`${p.nome} já estava na mesa. A ficha foi atualizada.${ja.semFicha?` Falta o jogador anotar ${ja.semFicha} de Vida perdida em "Mudanças permanentes"; aqui já está descontado.`:''}`}
     mesa.lista.push(base({tipo:'pj',...p,membros:[membro(p.nome)]}));
     return p.nome+' entrou.';
   });

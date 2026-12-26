@@ -437,7 +437,7 @@ function desenhaFimDuelo(){
       const e=PRESENCAS.find(x=>x.naipe===s),d=el('div',null,'passo');
       d.append(el('b',`${s} ${e.nome}: ${u.d[i].nome}`),paragrafo(i===g?e.v:e.p));l.push(d);
     }));
-    if(u.atr)l.push(paragrafo(`Atributos: ${p.nome} entrega ${ativas(1-g).includes(ENFERMEIRA)?Math.max(1,u.atr-1):u.atr} e ${v.nome} distribui na ficha dele. Cada um muda na própria ficha.`));
+    if(u.atr)l.push(paragrafo(`Atributos: ${p.nome} entrega ${ativas(1-g).includes(ENFERMEIRA)?Math.max(1,u.atr-1):u.atr} e ${v.nome} distribui na ficha dele. Cada um muda na própria ficha, em "Mudanças permanentes".`));
     if(!u.cobrada)l.push(botao(`Cobrar a aposta de ${p.nome}`,()=>mudar(()=>cobrarAposta(g))));
   }
   $('duelo-fim').replaceChildren(...l);

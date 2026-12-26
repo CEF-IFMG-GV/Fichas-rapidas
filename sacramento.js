@@ -22,7 +22,7 @@ const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
 // com a Trilha cumprida, +2 de Vida (a Mesa do Juiz conta igual)
 const calc=()=>{const e=efetivo(),redimido=cumprida(trilhaAtual()),p=protecao();
-  return{defesa:e.habs.includes('Fúria dos aflitos')?4:5,vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:penalizar(1+e.a[1],p?.mov),acao:penalizar(1+e.a[3],p?.acao)}};
+  return{defesa:e.habs.includes('Fúria dos aflitos')?4:5,vida:Math.max(1,6+e.a[0]+parrudo()+e.vida+(redimido?2:0)),mov:penalizar(1+e.a[1],p?.mov),acao:penalizar(1+e.a[3],p?.acao)}};
 
 function linhas(caixa,itens,valores,sobra,max){
   $(caixa).innerHTML='';
@@ -79,8 +79,26 @@ $('nome').oninput=desenha;
 $('prox').onclick=()=>irPara(etapa+1);
 $('volta').onclick=()=>irPara(etapa-1);
 
+// A ficha oficial só tem 6 círculos de Vida impressos: copia o desenho deles para cada Vida a mais
+async function circulosDeVida(doc,vida){
+  const pg=doc.getPage(0),X=270.1,Y=238.4,R=8,PASSO=17.65,LARGURA=168; // centro do primeiro círculo, em pontos da página
+  const mais=vida-6;
+  for(let i=vida;i<6;i++){
+    const x=X+i*PASSO,l={thickness:1.6,color:PDFLib.rgb(.62,.11,.07)};
+    pg.drawLine({start:{x:x-6,y:Y-6},end:{x:x+6,y:Y+6},...l});pg.drawLine({start:{x:x-6,y:Y+6},end:{x:x+6,y:Y-6},...l});
+  }
+  if(mais<=0)return;
+  const desenho=await doc.embedPage(pg,{left:X-R,right:X+R,bottom:Y-R,top:Y+R});
+  // até 10 cabem do mesmo tamanho; mais que isso vai menor, em duas fileiras
+  const fila=mais<=10?10:Math.max(16,Math.ceil(mais/2)),passo=mais<=10?PASSO:LARGURA/(fila-.5),r=mais<=10?R:passo*R/PASSO;
+  for(let i=0;i<mais;i++){
+    const x=X-R+r+i%fila*passo,y=mais<=10?218.6:223.4-Math.floor(i/fila)*passo;
+    pg.drawPage(desenho,{x:x-r,y:y-r,width:2*r,height:2*r});
+  }
+}
 async function preencher(bytes){
   const doc=await PDFLib.PDFDocument.load(bytes),f=doc.getForm(),c=calc(),e=efetivo();
+  await circulosDeVida(doc,c.vida);
   const texto=(id,v)=>f.getTextField(id).setText(String(v));
   // remove caracteres que a fonte do PDF não aceita (ex.: emojis)
   texto('text_2gdrn',$('nome').value.trim().replace(/[^\x20-\x7E\u00A0-\u00FF]/g,''));

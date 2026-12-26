@@ -26,6 +26,9 @@
 <label>Preço da venda ($)<input id="venda" type="number" inputmode="decimal" min="0" step="any"></label><p id="vendadica"></p>
 <div class="dupla igual"><button id="usei" class="sec">Usei ou perdi</button><button id="vendi">Vendi</button></div>
 <p>A munição sai sozinha quando você toca em "Recarregar".</p><p id="gastaraviso" class="p" role="status"></p></details>
+<details id="permanentes"><summary>Mudanças permanentes</summary><p>Para sequelas e pontos perdidos ou ganhos em duelo. Valem para sempre e já entram nas contas da ficha.</p>
+<div id="permlista"></div><select id="permalvo" aria-label="O que mudou"></select><input id="permmotivo" maxlength="60" placeholder="Motivo (opcional)" aria-label="Motivo da mudança" autocomplete="off">
+<div class="dupla igual"><button id="permmenos" class="sec">− Perdeu 1</button><button id="permmais" class="sec">+ Ganhou 1</button></div><p id="permaviso" class="p" role="status"></p></details>
 <div id="premio"></div>
 <div id="evo"></div>
 <details id="especiais"><summary>Dinheiro e itens especiais</summary><p class="p" id="carteira"></p>

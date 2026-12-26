@@ -23,6 +23,7 @@ function desenhaFicha({p,jogador}){
   por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(c.nota?[c.nota]:[]));
   por('Atributos',pontos(NOMES_ATR,e.a));
   por('Antecedentes',pontos(NOMES_ANT,e.n));
+  if(perm.length)por('Mudanças permanentes',...perm.map(x=>textoPerm(x,NOMES_ATR,NOMES_ANT)));
   por('Habilidades',...(c.habs.length?c.habs.map(h=>{
     const d=el('details'),v=e.habs.filter(x=>x===h).length;
     d.append(el('summary',v>1?`${h} (${v} vezes)`:h),el('p',HAB.find(x=>x[0]===h)[1]));return d;

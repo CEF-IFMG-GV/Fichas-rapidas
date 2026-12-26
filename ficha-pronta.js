@@ -67,6 +67,34 @@ $('vendi').onclick=()=>{
   if(v===''||!(+v>=0))return $('gastaraviso').textContent='Diga por quanto vendeu.';
   gastarItem(Math.min(1e6,centavos(+v)/100));
 };
+// Mudanças permanentes
+function permValor(){const e=efetivo(),v=$('permalvo').value;return v==='v'?calc().vida:v?e[v[0]][v[1]]:null}
+function desenhaPerm(){
+  const s=$('permalvo'),nomes=[ATR.map(x=>x[0]),ANT.map(x=>x[0])];
+  if(!s.length){
+    s.add(new Option('O que mudou?',''));s.add(new Option('Vida','v'));
+    [['Atributos','a'],['Antecedentes','n']].forEach(([t,k],i)=>{const g=document.createElement('optgroup');g.label=t;nomes[i].forEach((x,j)=>g.append(new Option(x,k+j)));s.append(g)});
+  }
+  $('permanentes').querySelector('summary').textContent=`Mudanças permanentes${perm.length?` (${perm.length})`:''}`;
+  $('permlista').replaceChildren(...perm.map(x=>{
+    const t=textoPerm(x,...nomes),d=document.createElement('div'),p=document.createElement('p'),b=botao('✕',()=>{
+      if(!confirm(`Tirar esta mudança? ${t}`))return;
+      const salvo=mudarNaSessao(()=>perm.splice(perm.indexOf(x),1));$('permaviso').textContent='Mudança tirada.'+(salvo?'':' Falta salvar o personagem.');
+    },'sec');
+    d.className='pena';p.textContent=t;b.setAttribute('aria-label','Tirar a mudança '+t);d.append(p,b);return d;
+  }));
+  const v=permValor(),a=s.value;
+  $('permmenos').disabled=v==null||perm.length>=60||v<=(a==='v'?1:0);
+  $('permmais').disabled=v==null||perm.length>=60||(a[0]==='n'&&v>=5);
+}
+function mudarParaSempre(q){
+  const alvo=$('permalvo').value;if(!alvo)return;
+  const x={alvo,q,motivo:$('permmotivo').value.trim(),nv:evo.length+1},salvo=mudarNaSessao(()=>perm.push(x));
+  $('permmotivo').value='';
+  $('permaviso').textContent=`${$('permalvo').selectedOptions[0].text} agora é ${permValor()}.${alvo==='a2'?` Intelecto dá ponto de Antecedente: ${q<0?'tire':'some'} 1 de um deles também.`:''}${salvo?'':' Falta salvar o personagem.'}`;
+}
+$('permalvo').onchange=()=>{$('permaviso').textContent='';desenhaPerm()};
+$('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarParaSempre(1);
 function desenhaPronta(){
   const e=efetivo(),c=calc(),u=usoAtual(),caixa=$('fim');
   const el=(tag,texto,classe)=>{const x=document.createElement(tag);if(texto!=null)x.textContent=texto;if(classe)x.className=classe;return x};
