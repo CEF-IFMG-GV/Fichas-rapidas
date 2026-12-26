@@ -62,7 +62,7 @@ function desenha(){
   $('trava').hidden=!travada||!!naLoja;
   $('prox').hidden=etapa===6;
   $('prox').disabled=falta[etapa]||false;
-  desenhaPassos(falta);
+  desenhaPassos(falta);desenhaCombate();
   guardarRascunho();
 }
 // barras do alto: mostram onde está e levam a qualquer etapa já liberada
@@ -108,6 +108,7 @@ async function circulosDeVida(doc,vida){
   }
 }
 async function preencher(bytes){
+  await carregarPdf();
   const doc=await PDFLib.PDFDocument.load(bytes),f=doc.getForm(),c=calc(),e=efetivo();
   await circulosDeVida(doc,c.vida);
   const texto=(id,v)=>f.getTextField(id).setText(String(v));

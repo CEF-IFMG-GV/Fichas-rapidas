@@ -26,7 +26,7 @@ let notas={};
 function lerNotas(){notas={};try{const d=JSON.parse(localStorage.getItem(CHAVE_NOTAS));if(d&&typeof d==='object'&&!Array.isArray(d))notas=d}catch(e){}}
 lerNotas();
 // a mesa mudou em outro aparelho ou aba. O "Desfazer" recomeça, para não voltar por cima do que veio
-nuvem.aoPuxarMesa=()=>{lerMesa();garantirLuta();lerNotas();passado.length=0;abertosSessao.add('nota'+mesa.sessao);desenha()};
+nuvem.aoPuxarMesa=()=>deFora(()=>{const antes=mesa;lerMesa();mesa=absorver(antes,mesa);garantirLuta();lerNotas();passado.length=0;abertosSessao.add('nota'+mesa.sessao);desenha()});
 nuvem.aoMudarGrupo=()=>{desenhaSalvos();desenhaMarcas();atualizarFicha()};
 // combate começado antes de existir o ataque pela ficha
 function garantirLuta(){if(mesa.rodada&&!mesa.luta){mesa.luta=novoId();salvar()}}
@@ -147,18 +147,18 @@ function desenhaSessao(){
   document.querySelector('.barra').classList.toggle('so-aviso',tela!=='combate');
   document.querySelectorAll('.abas a').forEach(x=>x.hash==='#'+tela?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=$('sec-links').hidden=!l.length;
-  $('crimes').replaceChildren(...l.map(desenhaCrimes));
-  $('ensinar').replaceChildren(...l.map(desenhaEnsino));
+  trocar($('crimes'),l.map(desenhaCrimes));
+  trocar($('ensinar'),l.map(desenhaEnsino));
   const achados=l.flatMap(c=>(c.achados||[]).map(x=>desenhaAchado(c,x)));
   const mandar=achados.length+l.filter(c=>c.ensinou).length;$('links-q').textContent=mandar?`${mandar} para mandar`:'';
   $('sem-achado').hidden=!!achados.length;
   $('achados').replaceChildren(...achados);
   $('bando').textContent=l.length>1?`O bando todo vale ${din(l.reduce((t,c)=>t+cabeca(c),0))}.`:'';
-  $('notas').replaceChildren(...[...new Set([mesa.sessao,...Object.keys(notas).map(Number)])].sort((x,y)=>y-x).map(desenhaNota));
+  trocar($('notas'),[...new Set([mesa.sessao,...Object.keys(notas).map(Number)])].sort((x,y)=>y-x).map(desenhaNota));
   $('sem-npc').hidden=!!mesa.npcs.length;
-  $('npcs').replaceChildren(...mesa.npcs.map(desenhaNpc));
+  trocar($('npcs'),mesa.npcs.map(desenhaNpc));
   $('npcs-combate').replaceChildren(...(mesa.npcs.length?[el('h3','Guardados'),...mesa.npcs.map(x=>botao(x.nome+(x.q>1?` (${x.q})`:''),()=>porNpc(x),'sec')),el('h3','Novo')]:[]));
-  $('xp').replaceChildren(...l.map(desenhaXp));
+  trocar($('xp'),l.map(desenhaXp));
   $('fim-sessao').textContent=`Encerrar a sessão ${mesa.sessao}`;
 }
 $('fim-sessao').onclick=()=>perguntar(`Encerrar a sessão ${mesa.sessao}?`,'Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. Confira antes as respostas de cada personagem.','Encerrar a sessão',()=>mudar(()=>{

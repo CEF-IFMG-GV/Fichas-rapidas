@@ -1,3 +1,7 @@
+/* letras guardadas no próprio site (licença em letras-licenca.txt) */
+@font-face{font-family:Alegreya;font-weight:400;font-display:swap;src:url(alegreya-400.woff2) format('woff2')}
+@font-face{font-family:Alegreya;font-weight:700;font-display:swap;src:url(alegreya-700.woff2) format('woff2')}
+@font-face{font-family:Rye;font-weight:400;font-display:swap;src:url(rye.woff2) format('woff2')}
 :root{--alto:#2b0d12;--f:#e9dcc0;--c:#f7efdc;--t:#1d1712;--v:#9e1b12;--p:#9e1b12;--campo:#fff;--borda:#1d1712;--fio:#1d171255;color-scheme:light}
 :root[data-tema=noite]{--alto:#0d1020;--f:#17110d;--c:#251b15;--t:#f1e4ca;--v:#f08a70;--p:#a8261b;--campo:#0f0b08;--borda:#8a765c;--fio:#8a765c88;color-scheme:dark}
 *{box-sizing:border-box}
@@ -188,3 +192,16 @@ main{overflow-x:clip}
 .so-loja,.na-loja .so-criacao{display:none}.na-loja .so-loja{display:block}.na-loja #acoes #volta{flex:1}.na-loja #guardar,.na-loja #meus{display:none}
 #ataque .dupla button:last-child{flex:1}
 @media(max-width:899px){.l button.usar{width:58px}#sina .l{gap:5px;padding:8px}#sina .l button:not(.usar){width:44px}#sina .l output{width:20px}}
+
+/* combate na ficha: faixa no alto e, no canto, a linha com a ordem de quem joga */
+#combate-faixa{position:sticky;top:0;z-index:3;margin:0 0 10px;padding:8px 12px;border:2px solid var(--p);border-radius:6px;background:var(--c);line-height:1.3}
+#combate-faixa b,#combate-faixa span{display:block}#combate-faixa b{color:var(--v)}#combate-faixa span{overflow-wrap:anywhere}
+#combate-faixa.minha-vez{background:var(--p)}#combate-faixa.minha-vez *{color:#fdf5e3}#combate-faixa.minha-vez span{font-weight:700;font-size:1.2rem}
+#combate-linha{--h:min(28px,calc((100dvh - 230px)/var(--q)));position:fixed;left:max(4px,calc(50% - 424px));top:50%;z-index:3;display:flex;flex-direction:column;justify-content:space-around;align-items:center;width:36px;min-height:0;margin:0;padding:6px 0;border:0;background:linear-gradient(var(--borda),var(--borda)) center/2px 100% no-repeat;transform:translateY(-50%)}
+#combate-linha i{display:grid;place-items:center;width:28px;height:var(--h);margin:2px 0;border:2px solid var(--borda);border-radius:6px;background:var(--c);color:var(--t);font:700 min(.85rem,calc(var(--h)*.6))/1 Alegreya,Georgia,serif}
+#combate-linha .ja{opacity:1;color:color-mix(in srgb,var(--t) 55%,var(--c));border-style:dotted}#combate-linha .eu{border-color:var(--v);border-width:3px}#combate-linha .vez{width:36px;border-color:var(--p);background:var(--p);color:#fdf5e3}
+#combate-linha:active{transform:translateY(-50%) scale(.97)}
+.minha-carta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--fio)}.minha-carta>div{flex:1;min-width:0}.minha-carta p{margin:0;line-height:1.35}.minha-carta button{margin:4px 0}.minha-carta .naipe{font-size:1.2rem}
+.ordem-lista{list-style:none;margin:8px 0;padding:0}.ordem-lista li{display:flex;align-items:center;gap:10px;padding:6px;border-bottom:1px solid var(--fio)}.ordem-lista .vez{outline:3px solid var(--v)}.ordem-lista .fora{opacity:.6}
+#ordem-combate{max-height:calc(100dvh - 32px);overflow:auto}
+@media(max-width:899px){.em-combate main{padding-left:46px}.em-combate #acoes{margin-left:-46px}}

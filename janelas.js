@@ -2,6 +2,17 @@
 // Precisa de catalogo.js e equipamento.js (listas de armas), que carregam antes.
 const peca=(tag,texto,classe)=>{const e=document.createElement(tag);if(texto!=null)e.textContent=texto;if(classe)e.className=classe;return e};
 const tecla=(texto,acao,classe='')=>{const b=peca('button',texto,classe);b.type='button';b.onclick=acao;return b};
+// a tela do celular não apaga durante o combate. O aparelho solta sozinho quando a página sai da frente, então pede de novo na volta
+let querAcesa=false,acesa=null,pedindo=false;
+async function manterAcesa(sim=querAcesa){
+  querAcesa=sim;
+  if(!sim){acesa?.release().catch(()=>{});acesa=null;return}
+  if(pedindo||acesa&&!acesa.released||document.hidden||!navigator.wakeLock)return;
+  pedindo=true;
+  try{acesa=await navigator.wakeLock.request('screen')}catch(e){}
+  pedindo=false;if(!querAcesa)manterAcesa(false);
+}
+document.addEventListener('visibilitychange',()=>manterAcesa());
 function janela(id,titulo){
   let d=document.getElementById(id);
   if(!d){d=peca('dialog');d.id=id;d.setAttribute('aria-labelledby',id+'-titulo');document.body.append(d)}

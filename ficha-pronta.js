@@ -69,7 +69,7 @@ const CURAS=[
   [/^Tônico milagroso/,{o:'dano',q:3,nao:'Carta vermelha: não curou',texto:'Faça um Teste de Sorte com uma carta. Se for preta, cura 3 de Vida na hora. Se for vermelha, não cura e o personagem fica envenenado.'}]];
 const curaDe=nome=>CURAS.find(([r])=>r.test(nome))?.[1];
 // quanto dá para curar agora
-function machucado(o){const u=usoAtual(),max={dano:calc().vida,dor:5,montaria:6+mont[1]}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
+function machucado(o){const u=usoAtual(),max={dano:calcCombate().vida,dor:5,montaria:6+mont[1]}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
 function usarItem(){
   const x=escolhidoGastar(),cura=x&&x[0]===itens&&curaDe(x[1].nome);
   if(!cura)return gastarItem(null);
@@ -141,7 +141,7 @@ function atacarFicha(x,atirou){
   const alvos=t=>(luta?.alvos||[]).filter(y=>!!y.npc===t).map(y=>({v:y.c+'|'+y.n,nome:y.n}));
   abrirAtaque({
     titulo:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
-    conta:()=>contaAtaque(nome,x.dano,{viol:e.n[7],fis:e.a[0],nivel:e.nivel,habs:e.habs}),
+    conta:()=>{const c=contaAtaque(nome,x.dano,{viol:e.n[7]+violDoAs(),fis:e.a[0],nivel:e.nivel,habs:e.habs});if(violDoAs())c.dicas.push('Ás descartado: +1 no teste, já somado.');return c},
     nota:luta?`Gasta 1 Ação. Pela Mesa do Juiz, ${luta.acoes[0]===1?'resta 1':'restam '+luta.acoes[0]} de ${luta.acoes[1]}. O dano vai direto para lá.`:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
     solto:()=>fogo?'Atirei':bomba?'Usei':'',
     feito:r=>{
@@ -155,7 +155,8 @@ function atacarFicha(x,atirou){
   });
 }
 function desenhaPronta(){
-  const e=efetivo(),c=calc(),u=usoAtual(),caixa=$('fim');
+  const e=efetivo(),c=calcCombate(),u=usoAtual(),caixa=$('fim');
+  manterAcesa(etapa===6&&!!nuvem.mesaDe(atual).luta);
   const el=(tag,texto,classe)=>{const x=document.createElement(tag);if(texto!=null)x.textContent=texto;if(classe)x.className=classe;return x};
   const limite=(v,max)=>Math.min(max,Math.max(0,Math.floor(+v)||0));
   const dano=limite(u.dano,c.vida),dor=limite(u.dor,5),vidaMont=6+mont[1],danoMont=limite(u.montaria,vidaMont);
@@ -178,7 +179,7 @@ function desenhaPronta(){
   const aviso=el('p',null,'p');aviso.id='uso-aviso';aviso.setAttribute('role','status');
   const numeros=el('div',null,'numeros');
   [['Defesa',c.defesa],['Movimentos',c.mov],['Ações',c.acao],['Dinheiro',din(sobraGrana())]].forEach(([t,v])=>{const d=el('div');d.append(el('b',v),el('span',t));numeros.append(d)});
-  const combate=quadro('Em combate',numeros,
+  const carta=blocoCarta(),combate=quadro('Em combate',...(carta?[carta]:[]),numeros,
     medidor('Vida',`Vida: ${c.vida-dano} de ${c.vida}`,c.vida,dano,'vida',()=>ferir(1),()=>ferir(-1),dano<c.vida,dano>0),
     medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>marcar({dor:dor-1}),doer,dor>0,dano<c.vida),aviso);
   // o Juiz marcou por último: o jogador atualiza com um toque
@@ -240,5 +241,5 @@ function desenhaPronta(){
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html';partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
   if(atrDemais().length)partes.splice(1,0,el('p',`Atenção: na criação, cada Atributo vai até ${MAX_ATR}. Toque em "Editar a criação", no fim da ficha, e corrija ${atrDemais().join(' e ')}.`,'p'));
-  caixa.replaceChildren(...partes);
+  caixa.replaceChildren(...partes);desenhaCombate();
 }

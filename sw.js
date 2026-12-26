@@ -2,12 +2,13 @@
 // Não há número de versão para mudar: com internet, compara os arquivos com os do site e troca todos juntos se algum mudou.
 // Arquivo novo no site entra nesta lista.
 const ARQUIVOS=`index.html sacramento.html trilha.html juiz.html entrar.html estilo.css manifest.webmanifest
-animacoes.js campanha.js catalogo.js entrar.js equipamento.js evolucao.js ficha-pronta.js janelas.js juiz.js nuvem.js offline.js pdf-limpo.js
+animacoes.js campanha.js catalogo.js combate-ficha.js entrar.js equipamento.js evolucao.js ficha-pronta.js janelas.js juiz.js nuvem.js offline.js pdf-limpo.js
 sacramento.js salvar.js sessao.js tema.js trilha.js trilhas-dados.js ver-ficha.js
-cena.svg cidade.svg cidade-inicio.svg luzes.svg luzes-inicio.svg icone.svg icone.png icone-192.png icone-512.png`.split(/\s+/);
-// grandes e quase nunca mudam: baixados uma vez só. Se um deles mudar, troque o nome do cache
-const GRANDES=['pdf-lib.min.js','sacramento.pdf'],CACHE_GRANDES='grandes-1',LETRAS='letras-1',ESTADO='estado';
-const ESPERA=2000,INTERVALO=60000; // internet lenta não segura a página mais que ESPERA
+cena.svg cidade.svg cidade-inicio.svg luzes.svg luzes-inicio.svg icone.svg icone.png icone-192.png icone-512.png
+alegreya-400.woff2 alegreya-700.woff2 rye.woff2`.split(/\s+/);
+// só para os PDFs da ficha: guardados quando alguém abre a Ficha, uma vez só. Se um deles mudar, troque o nome do cache
+const GRANDES=['pdf-lib.min.js','sacramento.pdf'],CACHE_GRANDES='grandes-1',ESTADO='estado';
+const INTERVALO=60000;
 const url=f=>new URL(f,self.registration.scope).href;
 
 const lerEstado=async()=>{const r=await (await caches.open(ESTADO)).match(url('estado'));return r?r.json():{}};
@@ -39,20 +40,20 @@ async function guardarGrandes(){
 }
 
 addEventListener('install',e=>{skipWaiting();e.waitUntil(conferir())});
-addEventListener('activate',e=>e.waitUntil(clients.claim()));
+addEventListener('activate',e=>e.waitUntil(Promise.all([clients.claim(),caches.delete('letras-1')])));
 addEventListener('message',e=>{
   if(e.data!=='conferir')return;
   e.waitUntil((async()=>{
     await conferirSePreciso().catch(()=>{});
     const minha=paginas.get(e.source.id),{atual}=await lerEstado();
     if(minha&&minha!==atual)e.source.postMessage('versao-nova');
-    await guardarGrandes();
+    if(new URL(e.source.url).pathname.endsWith('/sacramento.html'))await guardarGrandes();
   })());
 });
 
 async function abrirPagina(e,f){
-  const olhando=conferirSePreciso().catch(()=>{});e.waitUntil(olhando);
-  await Promise.race([olhando,new Promise(r=>setTimeout(r,ESPERA))]);
+  // abre na hora com a cópia e confere depois: se houver versão nova, a página avisa (offline.js)
+  e.waitUntil(conferirSePreciso().catch(()=>{}));
   const {atual}=await lerEstado(),r=atual&&await (await caches.open(atual)).match(url(f));
   if(!r)return fetch(e.request);
   paginas.set(e.resultingClientId,atual);
@@ -62,14 +63,9 @@ async function pegar(e,f){
   const nome=GRANDES.includes(f)?CACHE_GRANDES:paginas.get(e.clientId)||(await lerEstado()).atual;
   return nome&&await (await caches.open(nome)).match(url(f))||fetch(e.request);
 }
-async function letras(req){
-  const c=await caches.open(LETRAS),tem=await c.match(req);if(tem)return tem;
-  const r=await fetch(req);if(r.ok||r.type==='opaque')await c.put(req,r.clone());return r;
-}
 addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET')return;
-  if(/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname))return e.respondWith(letras(e.request));
   if(!u.href.startsWith(self.registration.scope))return;
   const f=u.pathname.slice(new URL(self.registration.scope).pathname.length)||'index.html';
   if(e.request.mode==='navigate'&&ARQUIVOS.includes(f))e.respondWith(abrirPagina(e,f));

@@ -3,7 +3,14 @@ function baixar(dados,nome,tipo){
   const l=document.createElement('a');l.href=url;l.download=nome;l.click();
   setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
+// o programa que faz os PDFs é grande: só carrega quando alguém pede um
+let pdfPronto=null;
+const carregarPdf=()=>pdfPronto||=new Promise((certo,errado)=>{
+  const s=document.createElement('script');s.src='pdf-lib.min.js';s.onload=certo;
+  s.onerror=()=>{pdfPronto=null;s.remove();errado(Error('pdf-lib'))};document.head.append(s);
+});
 async function pdfLimpo(){
+  await carregarPdf();
   const {PDFDocument,StandardFonts,rgb}=PDFLib,doc=await PDFDocument.create();
   const N=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
   const vermelho=rgb(.62,.11,.07),preto=rgb(.1,.08,.06),M=40,W=595-2*M;

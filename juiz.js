@@ -39,6 +39,36 @@ const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],s
 let mesa=novo();
 function lerMesa(){mesa=novo();try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}}
 lerMesa();
+// O que chega de fora (ataque de jogador, outro aparelho) redesenha a tela sem tirar o campo em que o Juiz está escrevendo.
+// emUso é esse campo, só durante o redesenho; o cartão dele fica como estava e é refeito quando o Juiz sai do campo
+let emUso=null,falta=false,apertado=false;
+const campoAtivo=()=>{const e=document.activeElement;return e?.matches?.('textarea,select,input:not([type=checkbox],[readonly])')&&e.closest('main')?e:null};
+function deFora(acao){emUso=campoAtivo();try{acao()}finally{emUso=null}}
+function trocar(caixa,novos){
+  if(!emUso||!caixa.contains(emUso))return caixa.replaceChildren(...novos);
+  const fica=[...caixa.children].find(x=>x.contains(emUso)),chave=x=>x.dataset?.id||x.dataset?.chave,k=chave(fica);
+  const i=k?novos.findIndex(x=>chave(x)===k):[...caixa.children].indexOf(fica);
+  if(i<0||!novos[i])return caixa.replaceChildren(...novos);
+  [...caixa.childNodes].forEach(x=>{if(x!==fica)x.remove()});
+  fica.before(...novos.slice(0,i));fica.after(...novos.slice(i+1));falta=true;
+}
+// espera o toque acabar, para o botão tocado não sumir debaixo do dedo
+function terminar(){if(!falta||campoAtivo())return;if(apertado)return setTimeout(terminar,100);const t=$('aviso').textContent;desenha();$('aviso').textContent=t}
+addEventListener('pointerdown',()=>{apertado=true},true);
+['pointerup','pointercancel'].forEach(t=>addEventListener(t,()=>{apertado=false},true));
+addEventListener('focusout',()=>{if(falta)setTimeout(terminar,50)});
+// traz o que veio de outro aparelho para dentro dos mesmos objetos, porque os campos da tela apontam para eles
+function absorver(velho,novo){
+  if(!velho||!novo||typeof velho!=='object'||typeof novo!=='object'||Array.isArray(velho)!==Array.isArray(novo))return novo;
+  if(Array.isArray(novo)){
+    const chave=x=>x?.id??x?.nome,antes=[...velho];
+    velho.splice(0,velho.length,...novo.map((x,i)=>{const k=chave(x);return absorver(k==null?antes[i]:antes.find(y=>chave(y)===k),x)}));
+    return velho;
+  }
+  Object.keys(velho).forEach(k=>{if(!(k in novo))delete velho[k]});
+  Object.keys(novo).forEach(k=>{velho[k]=absorver(velho[k],novo[k])});
+  return velho;
+}
 const passado=[],abertos=new Set(),membrosAbertos=new Set(),ajustes=new Set();
 let semSalvar=false;
 function salvar(){try{localStorage.setItem(CHAVE_JUIZ,JSON.stringify(mesa));semSalvar=false;nuvem.mudou()}catch(e){semSalvar=true}}
@@ -100,10 +130,8 @@ const vidaMax=(c,m)=>fichaDe(c,m).vida+(c.descarte==='J'?1:0);
 const vivo=c=>c.membros.some(m=>!m.morto);
 const defesa=(c,m,sit=m.sit)=>{const d=fichaDe(c,m).defesa;return sit===3?(tem(c,'Boca na botija')?d:3):d+sit};
 
-// maior carta primeiro; no empate, NPC antes de PJ; quem descartou vai para o fim
 const empatados=(x,y)=>x.carta&&y.carta&&!x.descarte&&!y.descarte&&x.tipo===y.tipo&&valor(x)===valor(y);
-const ordem=()=>[...mesa.lista].sort((x,y)=>
-  x.seqDesc-y.seqDesc||!x.carta-!y.carta||(x.carta?valor(y)-valor(x):0)||(x.tipo!==y.tipo?(x.tipo==='npc'?-1:1):0)||y.desempate-x.desempate);
+const ordem=()=>nuvem.ordem(mesa.lista);
 
 function sortearPara(c){
   const usadas=mesa.lista.filter(x=>x!==c).flatMap(x=>x.cartas);
@@ -257,18 +285,21 @@ const textoAtaque=(quem,arma,alvo,{vida,dor,acertou,semProt})=>{
 // o que chega da ficha dos jogadores. vistos não volta no "Desfazer", para o mesmo ataque não valer duas vezes
 function receberAtaques(l){
   const n=v=>Math.min(20,Math.max(0,Math.floor(+v)||0));
-  const novos=mesa.rodada&&mesa.luta?l.filter(x=>x?.luta===mesa.luta&&!mesa.vistos.includes(x.id)):[];
+  const vale=x=>x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&x.luta===mesa.luta;
+  const novos=l.filter(x=>x&&vale(x)&&!mesa.vistos.includes(x.id));
   if(!novos.length)return false;
-  mudar(()=>{
+  deFora(()=>mudar(()=>{
     mesa.vistos=[...mesa.vistos,...novos.map(x=>x.id)].slice(-200);
     return novos.map(x=>{
       const c=mesa.lista.find(y=>y.tipo==='pj'&&y.ref===x.ref),alvo=acharMembro(x.c,x.n);
       if(!c)return'';
+      // o jogador descartou a carta de letra pela ficha dele
+      if(x.descarte)return c.carta===x.descarte&&!c.descarte&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
       const semAcao=!acoesDe(c,c.membros[0]),arma=String(x.arma||'').slice(0,40);gastarAcoes(c,c.membros[0],1);
       if(x.acertou&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
       return textoAtaque(c.nome,arma,alvo,{vida:n(x.vida),dor:n(x.dor),acertou:!!x.acertou,semProt:ehBomba(arma)})+(semAcao?` ${c.nome} já não tinha Ações.`:'');
     }).filter(Boolean).join(' ');
-  });
+  }));
   return true;
 }
 nuvem.aoAtacar=receberAtaques;
@@ -612,6 +643,7 @@ function previa(){
   $('previa').textContent=`Vida ${f.vida}, Dor 6, Defesa 5, testes 1d6+${k}, ${plural(acoesNpc({...f,prot:$('npcprot').value}),'Ação','Ações')} por turno${esp?', '+plural(HAB_ESPECIAL[k-1],'Habilidade','Habilidades'):''}.`;
 }
 function desenha(){
+  falta=false;
   const foco=document.activeElement?.getAttribute?.('aria-label');
   const l=ordem(),atual=l.find(c=>c.id===mesa.vez),faltam=l.filter(c=>!c.carta).length;
   $('vez').textContent=naSessao()?'Sessão '+mesa.sessao:abertaCampanha()?mesa.base.nome||'Campanha':mesa.rodada?`Rodada ${mesa.rodada}. ${atual?'Vez de '+atual.nome:'Ninguém de pé'}`:l.length?(faltam?`Preparação: ${faltam===1?'falta 1 carta':'faltam '+faltam+' cartas'}`:'Preparação: tudo pronto'):'Mesa vazia';
@@ -622,11 +654,12 @@ function desenha(){
   $('sortear').hidden=!l.length||mesa.rodada>0;
   $('rodada').hidden=!mesa.rodada;
   $('encerrar').hidden=$('notaenc').hidden=!l.length;
-  $('ordem').replaceChildren(...l.map(desenhaCombatente));
+  trocar($('ordem'),l.map(desenhaCombatente));
   $('aviso').textContent='';
   desenhaAgrupar();desenhaNomes();
   desenhaMarcas();desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();
-  if(foco)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
+  manterAcesa(mesa.rodada>0);
+  if(foco&&!emUso)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
 const irParaVez=()=>document.querySelector('.comb.vez')?.scrollIntoView({block:'start'});
 

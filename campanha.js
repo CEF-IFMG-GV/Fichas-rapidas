@@ -211,10 +211,10 @@ function desenhaPedido(x){
 }
 function desenhaBase(){
   const b=daBase(),n=nivelBase(),abertas=missoesAbertas();
-  $('base-nome').value=b.nome;
+  if(emUso!==$('base-nome'))$('base-nome').value=b.nome;
   $('base-resumo').textContent=n?`Nível ${n} de 12. Notoriedade ${notoriedade(n)}.`:'O bando ainda não tem uma Base.';
-  $('base-caixa').replaceChildren(campoNumero('Dinheiro guardado para o bando ($)',b.caixa,0,99999,v=>{b.caixa=v}));
-  $('base-npcs').replaceChildren(...b.npcs.map(desenhaMorador));
+  trocar($('base-caixa'),[campoNumero('Dinheiro guardado para o bando ($)',b.caixa,0,99999,v=>{b.caixa=v})]);
+  trocar($('base-npcs'),b.npcs.map(desenhaMorador));
   const livres=FUNCOES.map((f,i)=>[i,f]).filter(([i])=>!noBando(i)),s=$('base-funcao'),antes=s.value;
   $('base-subir').hidden=!livres.length;
   s.replaceChildren(...Object.keys(ACOMODACOES).map(onde=>{
@@ -231,7 +231,7 @@ function desenhaBase(){
   $('sec-missoes').hidden=!abertas.length;
   $('missoes-prazo').textContent=b.prazo?`O bando tem ${plural(b.prazo,'dia','dias')} para resolver ${abertas.length>1?'tudo':'a missão'}.`:'O prazo acabou! Quem ficou sem ajuda vai embora do bando.';
   $('missoes-dia').disabled=!b.prazo;$('missoes-dia').hidden=!!b.fase;
-  $('missoes').replaceChildren(...abertas.map(desenhaPedido));
+  trocar($('missoes'),abertas.map(desenhaPedido));
 }
 function mostraFuncao(){
   const f=FUNCOES[$('base-funcao').value];
@@ -305,7 +305,7 @@ function desenhaFase(){
   $('fase-estrada').hidden=!b.seguidas;
   $('fase-saida').replaceChildren(...(b.saidas?[paragrafo('A Base perdeu 1 nível. Quem abandona o bando?','p'),...b.npcs.map(x=>botao(nomeNpc(x),()=>mudar(()=>{b.saidas--;sairDoBando(x);return`${nomeNpc(x)} foi embora. A Base caiu para o nível ${nivelBase()}.`}),'sec'))]:[]));
   if(!f)return;
-  $('fase-cartas').replaceChildren(...f.cartas.map(desenhaVirada));
+  trocar($('fase-cartas'),f.cartas.map(desenhaVirada));
   $('fase-puxar').hidden=!f.faltam;
   $('fase-carta').disabled=$('fase-mao').disabled=b.saidas>0;
   $('fase-carta').textContent=`Puxar carta (${f.faltam===1?'falta 1':'faltam '+f.faltam})`;
@@ -314,7 +314,7 @@ function desenhaFase(){
   $('fase-servicos').hidden=!!f.faltam;
   const o=noBando(ORDENANTE);
   $('fase-aviso').textContent=temEvento('tempestade')?'Por causa da tempestade, ninguém da Base dá bônus nesta Fase.':`Cada PJ escolhe um serviço.${o&&ativo(o)?' O Ordenante já ajuda todo mundo, sem gastar a escolha.':''}`;
-  $('fase-pjs').replaceChildren(...pjs().filter(p=>!p.membros[0].morto).map(desenhaServico));
+  trocar($('fase-pjs'),pjs().filter(p=>!p.membros[0].morto).map(desenhaServico));
   $('fase-dias').textContent=`Dia ${diaNaBase()} de ${DIAS_FASE*FASES_SEGUIDAS}. Esta Fase acaba no dia ${(b.seguidas+1)*DIAS_FASE}.`;
   $('fase-dia').disabled=luta||b.saidas>0;
   $('fase-acabar').disabled=luta||b.saidas>0;
@@ -454,14 +454,14 @@ function desenhaDuelo(){
   });
   if(!u)return;
   const fim=u.fim||u.desistiu!=null;
-  $('duelo-mesa').replaceChildren(...u.mesa.map((k,i)=>fim?cartinha(k):escolheCarta(`Carta ${i+1} da mesa`,k,v=>{u.mesa[i]=v})));
+  trocar($('duelo-mesa'),u.mesa.map((k,i)=>fim?cartinha(k):escolheCarta(`Carta ${i+1} da mesa`,k,v=>{u.mesa[i]=v})));
   $('duelo-apostas').hidden=fim;$('duelo-fim').hidden=!fim;
   if(fim)return desenhaFimDuelo();
-  $('duelo-maos').replaceChildren(...u.d.map(desenhaMao));
+  trocar($('duelo-maos'),u.d.map(desenhaMao));
   const a=[campoNumero('Vida apostada',u.vida,entrePjs()?0:1,60,v=>{u.vida=v})];
   a[0].firstElementChild.disabled=u.tudo;
   if(entrePjs())a.push(campoNumero('Pontos de Atributo',u.atr,0,9,v=>{u.atr=v}));
-  $('duelo-valores').replaceChildren(...a);
+  trocar($('duelo-valores'),a);
   $('duelo-tudo').checked=u.tudo;
   const curtos=u.tudo?[]:u.d.filter(x=>vidaDe(x)!=null&&vidaDe(x)<u.vida);
   $('duelo-nota').textContent=curtos.length?`${curtos.map(x=>`${x.nome} só tem ${vidaDe(x)} de Vida`).join(' e ')}. Baixe a aposta ou use o all-in.`:'';
