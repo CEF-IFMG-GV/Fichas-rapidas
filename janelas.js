@@ -31,8 +31,11 @@ function baixar(dados,nome,tipo){
   setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 // Penalidades de quem risca os 6 de Dor (pág. 84) e situação no combate, para a Mesa e para a ficha
-const PENAS=[['Atordoamento','−1 Ação de Combate no próximo turno'],['Queda','gaste 1 Movimento para levantar'],['Distração','não pode atacar o mesmo alvo no próximo ataque'],['Sangramento','+1 de Dor por turno até o fim do combate'],['Intimidação','se afaste do atacante no próximo turno'],['Desorientação','−1 em Testes de Violência no próximo turno']];
-const ATORDOAMENTO=0,SANGRAMENTO=3,DESORIENTACAO=5;
+const PENAS=[['Atordoamento','−1 Ação de Combate no próximo turno'],['Queda','gaste 1 Movimento para levantar'],['Distração','não pode atacar o mesmo alvo no próximo ataque'],['Sangramento','+1 de Dor por turno até o fim do combate'],['Intimidação','se afaste do atacante no próximo turno'],['Desorientação','−1 em Testes de Violência no próximo turno'],
+  // esta não sai no sorteio dos 6 de Dor: vem do Quebra-ossos e vale até a pessoa se soltar
+  ['Imobilizado','não pode usar Ações nem Movimentos, só tentar se soltar com um Teste de Suor ou Roubo']];
+const ATORDOAMENTO=0,SANGRAMENTO=3,DESORIENTACAO=5,IMOBILIZADO=6;
+const PRESO='Está imobilizado: só pode tentar se soltar, com um Teste de Suor ou Roubo.';
 const SITUACAO=['Sem cobertura','Cobertura parcial','Cobertura completa (−1 para atirar)','Pego de surpresa'];
 // tira do teste o que a situação de quem ataca desconta. penas: as que estão valendo agora
 function descontar(x,arma,sit,penas){
@@ -52,65 +55,87 @@ function lerDano(t){
   const q=Math.min(20,parseInt(t)||0),dor=/^\d+ Dor/.test(t);
   return[{t:'',vida:dor?0:q,dor:dor?q:0}];
 }
-// só soma sozinho o que vale sempre. O que depende da cena vira lembrete, e quem joga ajusta o dano
+// só soma sozinho o que vale sempre. O que depende da cena vira uma pergunta (confirmar), e o bônus entra quando a pessoa toca nela
 function contaAtaque(nome,dano,{viol=0,fis=0,nivel=1,habs=[]}){
-  const tem=h=>habs.includes(h),mais=nivel>=6?3:nivel>=3?2:1,modos=lerDano(dano),dicas=[];
+  const tem=h=>habs.includes(h),mais=nivel>=6?3:nivel>=3?2:1,modos=lerDano(dano),dicas=[],confirmar=[];
   const somar=q=>modos.forEach(x=>{x.dor+=q});
-  if(nome==='Revólver'&&tem('Dedo quente')){viol++;dicas.push(`Dedo quente: +1 no teste, já somado. Se o alvo estiver sem cobertura, some +${mais} de Vida.`)}
-  if((nome==='Fuzil'||nome==='Arco e flecha')&&tem('Zói de gavião')){viol++;dicas.push(`Zói de gavião: +1 no teste, já somado. Em posição vantajosa, some +${mais} de Vida.`)}
-  if(['Faca','Faca de caça','Navalha','Derringer'].includes(nome)&&tem('Ataque sacana'))dicas.push(`Ataque sacana: de surpresa e com a arma escondida, some +${mais} de Vida.`);
-  if(['Faca','Lança','Machadinha'].includes(nome)&&tem('Armas da natureza')&&fis)dicas.push(`Armas da natureza: se a arma for rústica, some +${fis} de Vida.`);
+  if(nome==='Revólver'&&tem('Dedo quente')){viol++;dicas.push('Dedo quente: +1 no teste, já somado.');confirmar.push({hab:'Dedo quente',pergunta:'O alvo está sem cobertura?',vida:mais})}
+  if((nome==='Fuzil'||nome==='Arco e flecha')&&tem('Zói de gavião')){viol++;dicas.push('Zói de gavião: +1 no teste, já somado.');confirmar.push({hab:'Zói de gavião',pergunta:'Está distante o suficiente ou em posição vantajosa?',vida:mais})}
+  if(['Faca','Faca de caça','Navalha','Derringer'].includes(nome)&&tem('Ataque sacana'))confirmar.push({hab:'Ataque sacana',pergunta:'Pegou o alvo de surpresa, com a arma escondida?',vida:mais});
+  if(['Faca','Lança','Machadinha'].includes(nome)&&tem('Armas da natureza')&&fis)confirmar.push({hab:'Armas da natureza',pergunta:'A arma é rústica?',vida:fis});
   if(nome===DESARMADO&&tem('Marretada')&&fis){somar(fis);dicas.push(`Marretada: +${fis} de Dor, já somado.`)}
   if(naMao(nome)&&tem('Fúria dos aflitos')){somar(3);dicas.push('Fúria dos aflitos: +3 de Dor, já somado.')}
   if(nome==='Zarabatana')dicas.push('O veneno do dardo age à parte: veja com o Juiz.');
   const bomba=ehBomba(nome);
   if(bomba)dicas.push('Com 1 no dado, explode na mão. Proteção não segura explosão. Se pegar mais gente, o Juiz marca nos outros.');
-  return{modos,viol,na:bomba?7:0,semProt:bomba,dicas};
+  return{modos,viol,na:bomba?7:0,semProt:bomba,dicas,confirmar};
 }
-// Com o que dá para pagar o ataque, começando pelo mais provável. par: tiros de revólver pagos com Ação que ainda não tiveram o segundo tiro
+// Com o que dá para pagar o ataque, começando pelo mais provável. O Gatilho furioso tem conta própria (planoGatilho)
 const PUNHOS='Punhos do Oriente';
-function pagarCom(arma,{acoes,mov,par,habs}){
+function pagarCom(arma,{acoes,mov,habs}){
   const l=acoes>0?['acao']:[];
   if(mov>0&&arma===DESARMADO&&habs.includes(PUNHOS))l.push('mov');
-  if(mov>0&&arma==='Revólver'&&par>0&&habs.includes(SO_NPC))l.unshift('mov');
   return l;
 }
 const usouMov=gasto=>gasto==='mov';
-// tira de r (acoes, mov, par) um ataque pago
-function gastarUm(r,arma,gasto){
-  usouMov(gasto)?r.mov--:r.acoes--;
-  if(arma==='Revólver')r.par=Math.max(0,(r.par||0)+(usouMov(gasto)?-1:1));
-}
+// tira de r (acoes, mov) um ataque pago
+const gastarUm=(r,gasto)=>{usouMov(gasto)?r.mov--:r.acoes--};
 // Com o que pagar cada um de q ataques seguidos. prefere: 'acao' ou 'mov', gasto antes sempre que der. Vem menor que q se não der para tudo
 function planejar(arma,q,r,prefere){
   const s={...r},l=[];
-  while(l.length<q){const f=pagarCom(arma,s);if(!f.length)break;const g=f.includes(prefere)?prefere:f[0];l.push(g);gastarUm(s,arma,g)}
+  while(l.length<q){const f=pagarCom(arma,s);if(!f.length)break;const g=f.includes(prefere)?prefere:f[0];l.push(g);gastarUm(s,g)}
   return l;
 }
+// Gatilho furioso: tiros de 2 em 2, e quem atira escolhe se cada um gasta Ação ou Movimento. Sem escolha, 1 de cada, como no livro
+const podeGatilho=(arma,habs)=>arma==='Revólver'&&!!habs?.includes(SO_NPC);
+function planoGatilho(q,r,escolhas=[]){
+  const s={acao:r.acoes,mov:r.mov};
+  return Array.from({length:q},(_,i)=>{let g=escolhas[i]||(i%2?'mov':'acao');if(s[g]<1)g=g==='mov'?'acao':'mov';s[g]--;return g});
+}
+// Quebra-ossos: 1 Ação e 1 Movimento, e quem ataca escolhe o efeito
+const QUEBRA='Quebra-ossos',GASTO_QUEBRA=['acao','mov'];
+const podeQuebra=(arma,habs)=>arma===DESARMADO&&!!habs?.includes(QUEBRA);
+const danoQuebra=nivel=>nivel>=6?{vida:2,dor:3}:nivel>=3?{vida:1,dor:2}:{vida:1,dor:1};
+// por que não dá para usar a habilidade com o que resta na rodada, ou ''
+const faltaHab=(hab,r)=>hab===SO_NPC?(r.acoes+r.mov<2?`${SO_NPC} precisa de 2 Ações ou Movimentos, e não restam nesta rodada.`:''):r.acoes<1||r.mov<1?`${QUEBRA} gasta 1 Ação e 1 Movimento, e não restam nesta rodada.`:'';
+// dá para pagar esses gastos com o que resta?
+const cabeNoResto=(l,r)=>{const mov=l.filter(usouMov).length;return mov<=r.mov&&l.length-mov<=r.acoes};
 const quantos=(q,um,varios)=>`${q} ${q===1?um:varios}`;
 // "2 Ações e 1 Movimento"
 function somaGastos(l){
   const mov=l.filter(usouMov).length,acao=l.length-mov;
   return[acao&&quantos(acao,'Ação','Ações'),mov&&quantos(mov,'Movimento','Movimentos')].filter(Boolean).join(' e ');
 }
-function textoGasto(l,arma,acoes,mov){
+// por: a habilidade que deixa gastar Movimento
+function textoGasto(l,por,acoes,mov){
   const agora=([tem,max])=>`${tem===1?'resta 1':'restam '+tem} de ${max}`;
-  if(l.length===1)return usouMov(l[0])?`Gasta 1 Movimento, por ${arma===DESARMADO?PUNHOS:'ser o segundo tiro do '+SO_NPC}. Agora ${agora(mov)}.`:`Gasta 1 Ação. Agora ${agora(acoes)}.`;
+  if(l.length===1)return usouMov(l[0])?`Gasta 1 Movimento, por ${por}. Agora ${agora(mov)}.`:`Gasta 1 Ação. Agora ${agora(acoes)}.`;
   const comMov=l.some(usouMov);
-  return`Gasta ${somaGastos(l)}${comMov?`, por ${arma===DESARMADO?PUNHOS:SO_NPC}`:''}. Agora ${agora(acoes)} Ações${comMov?` e ${agora(mov)} Movimentos`:''}.`;
+  return`Gasta ${somaGastos(l)}${comMov?`, por ${por}`:''}. Agora ${agora(acoes)} Ações${comMov?` e ${agora(mov)} Movimentos`:''}.`;
 }
 const danoTxt=r=>[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boolean).join(' e ')||'nenhum dano';
 const somaDano=l=>l.reduce((t,g)=>({vida:t.vida+g.vida,dor:t.dor+g.dor}),{vida:0,dor:0});
 // Vários ataques de uma vez, no mesmo alvo. MAX_ATAQUES é o limite quando nada mais limita
 const MAX_ATAQUES=10;
-// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa}]]] ou null, nota (texto, ou função que recebe a arma e a lista de gastos), recursos(arma) ({acoes, mov, par, habs}, para pagarCom), balas(arma) (null se não conta), alerta (avisa sem impedir), solto(arma, quantos), impede(arma), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt})}
+// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa}]]] ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
 function abrirAtaque(x){
   // q ataques: e.golpes acertaram, cada um com o seu dano, e o resto errou. e.juntos: o dano muda em todos ao mesmo tempo
-  const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:'',q:1,golpes:[],juntos:true};
-  const base=()=>{const m=x.conta(e.arma).modos;e.modo=Math.min(e.modo,m.length-1);return{vida:m[e.modo].vida,dor:m[e.modo].dor}};
-  const zerar=()=>{const b=base();e.golpes=e.golpes.map(()=>({...b}));e.dano=b;e.juntos=true;e.prefere=undefined};
+  const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:'',q:1,golpes:[],juntos:true,gatilho:false,quebra:'',escolhas:[],sim:new Set()};
+  const LIVRE={acoes:99,mov:99};
+  // e.quebra: '', 'imobilizar' ou 'machucar'
+  const conta=()=>{
+    const c=x.conta(e.arma);if(!e.quebra)return c;
+    return{...c,modos:[{t:'',...(e.quebra==='machucar'?danoQuebra(x.nivel):{vida:0,dor:0})}],confirmar:[],dicas:c.dicas.filter(t=>!/^(Marretada|Fúria)/.test(t))};
+  };
+  const usando=()=>e.gatilho?SO_NPC:e.quebra?QUEBRA:'';
+  const base=()=>{const m=conta().modos;e.modo=Math.min(e.modo,m.length-1);return{vida:m[e.modo].vida,dor:m[e.modo].dor}};
+  const zerar=()=>{const b=base();e.golpes=e.golpes.map(()=>({...b}));e.dano=b;e.juntos=true;e.prefere=undefined;e.sim.clear()};
   const acertos=q=>{while(e.golpes.length>q)e.golpes.pop();while(e.golpes.length<q)e.golpes.push({...e.dano})};
+  // quantos tiros o Gatilho furioso alcança agora, sempre em pares
+  const maxGatilho=()=>{const r=x.recursos?.(e.arma);return Math.floor(Math.min(r?r.acoes+r.mov:MAX_ATAQUES,x.balas?.(e.arma)??MAX_ATAQUES)/2)*2};
   const maximo=()=>{
+    if(e.quebra)return 1;
+    if(e.gatilho)return Math.min(20,maxGatilho());
     const r=x.recursos?.(e.arma),b=x.balas?.(e.arma);
     return x.conta(e.arma).semProt?1:Math.max(1,Math.min(r?planejar(e.arma,20,r).length:MAX_ATAQUES,b??20));
   };
@@ -123,10 +148,10 @@ function abrirAtaque(x){
     l.append(s);return l;
   };
   // rótulo, número e os botões − e +
-  function contador(texto,v,min,max,menos,mais,mudar){
+  function contador(texto,v,min,max,menos,mais,mudar,passo=1){
     const m=peca('div',null,'medida'),r=peca('div');r.append(peca('b',`${texto} ${v}`));
     const b=(sinal,q,nome)=>{const y=tecla(sinal,()=>{mudar(q);desenhar();corpo.querySelector(`[aria-label="${nome}"]`)?.focus({preventScroll:true})},'sec');y.disabled=v+q<min||v+q>max;y.setAttribute('aria-label',nome);return y};
-    m.append(r,b('−',-1,menos),b('+',1,mais));return m;
+    m.append(r,b('−',-passo,menos),b('+',passo,mais));return m;
   }
   // onde: '' muda o dano de todos; senão, "do 2º acerto"
   function linhaDano(golpe,onde,somar){
@@ -134,23 +159,64 @@ function abrirAtaque(x){
     [['vida','Vida'],['dor','Dor']].forEach(([k,t])=>linha.append(contador(t+':',golpe[k],0,20,`Tirar 1 do dano de ${t}${onde}`,`Somar 1 ao dano de ${t}${onde}`,q=>somar(k,q))));
     return linha;
   }
+  // Gatilho furioso: em cada tiro, o que gastar
+  function gastoPorTiro(l,r){
+    const g=peca('div',null,'grade danos');
+    l.forEach((v,i)=>{
+      const s=peca('select'),rot=peca('label',`${i+1}º tiro gasta`),conta=k=>l.filter((y,j)=>j!==i&&y===k).length;
+      [['acao','1 Ação',r.acoes],['mov','1 Movimento',r.mov]].forEach(([k,t,tem])=>{const o=new Option(t,k);o.disabled=k!==v&&conta(k)>=tem;s.append(o)});
+      s.value=v;s.setAttribute('aria-label',`${i+1}º tiro gasta`);
+      s.onchange=()=>{e.escolhas=[...l];e.escolhas[i]=s.value;desenhar();corpo.querySelector(`[aria-label="${i+1}º tiro gasta"]`)?.focus()};
+      rot.append(s);g.append(rot);
+    });
+    corpo.append(g);
+  }
   function acabar(plano){
     d.close();
-    x.feito({arma:e.arma,alvo:e.alvo,gastos:plano,golpes:e.golpes.map(g=>({...g})),erros:e.q-e.golpes.length,semProt:x.conta(e.arma).semProt});
+    x.feito({arma:e.arma,alvo:e.alvo,gastos:plano,golpes:e.golpes.map(g=>({...g})),erros:e.q-e.golpes.length,semProt:x.conta(e.arma).semProt,hab:usando(),quebra:e.quebra});
   }
+  // o bônus confirmado entra em cada acerto, por cima do que já foi ajustado
+  function confirmar(y){
+    const q=e.sim.has(y.hab)?-y.vida:y.vida;
+    q>0?e.sim.add(y.hab):e.sim.delete(y.hab);
+    [e.dano,...e.golpes].forEach(g=>{g.vida=Math.min(20,Math.max(0,g.vida+q))});
+  }
+  const liga=(texto,ligado,acao)=>{const b=tecla(texto,()=>{acao();desenhar();[...corpo.querySelectorAll('.liga')].find(y=>y.dataset.t===b.dataset.t)?.focus({preventScroll:true})},ligado?'liga':'liga sec');b.setAttribute('aria-pressed',ligado);return b};
   function desenhar(){
-    const c=x.conta(e.arma),lista=(x.alvos||[]).flatMap(g=>g[1]),alvo=lista.find(y=>y.v===e.alvo),na=c.na||alvo?.defesa,impede=x.impede?.(e.arma),max=maximo();
+    if(e.gatilho&&(!podeGatilho(e.arma,x.habs)||maxGatilho()<2)){e.gatilho=false;quantidade(1)}
+    if(e.quebra&&!podeQuebra(e.arma,x.habs)){e.quebra='';zerar()}
+    const c=conta(),lista=(x.alvos||[]).flatMap(g=>g[1]),alvo=lista.find(y=>y.v===e.alvo),na=c.na||alvo?.defesa,impede=x.impede?.(e.arma,usando()),max=maximo();
     if(e.q>max)quantidade(max);
     const varios=e.q>1,k=e.golpes.length,erros=e.q-k,recursos=x.recursos?.(e.arma);
     corpo.replaceChildren();
     if(x.armas.flatMap(g=>g[1]).length>1)corpo.append(escolher('Com o quê',x.armas.map(([g,l])=>[g,l.map(n=>[n,n])]),e.arma,v=>{e.arma=v;e.modo=0;zerar()}));
     if(c.modos.length>1)corpo.append(escolher('Distância',[['',c.modos.map((m,i)=>[String(i),m.t])]],String(e.modo),v=>{e.modo=+v;zerar()}));
     if(x.alvos)corpo.append(escolher('Em quem',[['',[['','Escolha o alvo']]],...x.alvos.map(([g,l])=>[g,l.map(y=>[y.v,y.nome])])],e.alvo,v=>{e.alvo=v}));
-    if(max>1&&!impede){
+    if(podeGatilho(e.arma,x.habs)){
+      const da=maxGatilho()>1&&!x.impede?.(e.arma,SO_NPC),b=liga(e.gatilho?`✓ Usando ${SO_NPC}`:`Usar ${SO_NPC}`,e.gatilho,()=>{e.gatilho=!e.gatilho;e.escolhas=[];quantidade(1);if(e.gatilho)quantidade(2)});
+      b.dataset.t='gatilho';b.disabled=!da&&!e.gatilho;corpo.append(b);
+      if(!da)corpo.append(peca('small',x.impede?.(e.arma,SO_NPC)||`${SO_NPC} precisa de 2 balas na arma.`));
+      if(e.gatilho&&!impede)gastoPorTiro(planoGatilho(e.q,recursos||LIVRE,e.escolhas),recursos||LIVRE);
+    }
+    if(podeQuebra(e.arma,x.habs)){
+      const nao=x.impede?.(e.arma,QUEBRA),por=v=>{e.quebra=v;quantidade(1);zerar()};
+      const b=liga(e.quebra?`✓ Usando ${QUEBRA}`:`Usar ${QUEBRA}`,!!e.quebra,()=>por(e.quebra?'':'imobilizar'));
+      b.dataset.t='quebra';b.disabled=!!nao&&!e.quebra;corpo.append(b);
+      if(nao)corpo.append(peca('small',nao));
+      if(e.quebra){
+        const g=peca('div',null,'efeitos');
+        [['imobilizar','Imobilizar',PENAS[IMOBILIZADO][1][0].toUpperCase()+PENAS[IMOBILIZADO][1].slice(1)+'.'],['machucar','Machucar',`Tira ${danoTxt(danoQuebra(x.nivel))}.`]].forEach(([v,t,faz])=>{
+          const o=liga((e.quebra===v?'✓ ':'')+t,e.quebra===v,()=>{if(e.quebra!==v)por(v)});o.dataset.t=v;g.append(o,peca('small',faz));
+        });
+        corpo.append(peca('h3','Qual efeito?'),g);
+      }
+    }
+    const passo=e.gatilho?2:1;
+    if(max>passo&&!impede||e.gatilho){
       const g=peca('div',null,'quantos');
-      const l=contador('Quantos ataques?',e.q,1,max,'Um ataque a menos','Um ataque a mais',q=>quantidade(e.q+q));
-      const todos=tecla(`Todos: ${max}`,()=>{quantidade(max);desenhar();corpo.querySelector('[aria-label="Um ataque a menos"]').focus({preventScroll:true})},'sec todos');
-      todos.disabled=e.q===max;todos.setAttribute('aria-label',`Fazer todos os ${max} ataques`);l.append(todos);g.append(l);
+      const l=contador(e.gatilho?'Quantos tiros?':'Quantos ataques?',e.q,passo,max,e.gatilho?'Dois tiros a menos':'Um ataque a menos',e.gatilho?'Dois tiros a mais':'Um ataque a mais',q=>quantidade(e.q+q),passo);
+      const todos=tecla(`Todos: ${max}`,()=>{quantidade(max);desenhar();corpo.querySelector('.quantos button').focus({preventScroll:true})},'sec todos');
+      todos.disabled=e.q===max;todos.setAttribute('aria-label',`Fazer todos os ${max} ${e.gatilho?'tiros':'ataques'}`);l.append(todos);g.append(l);
       if(varios)g.append(contador('Quantos acertos?',k,0,e.q,'Um acerto a menos','Um acerto a mais',q=>acertos(k+q)),contador('Quantos erros?',erros,0,e.q,'Um erro a menos','Um erro a mais',q=>acertos(k-q)));
       corpo.append(g);
     }
@@ -163,13 +229,20 @@ function abrirAtaque(x){
       if(k>1)corpo.append(tecla(e.juntos?'Mudar o dano de um acerto só':'Usar o mesmo dano em todos',()=>{e.juntos=!e.juntos;if(e.juntos)e.golpes.forEach(g=>Object.assign(g,e.dano));desenhar()},'sec'),
         peca('p',`Total dos ${k} acertos: ${danoTxt(somaDano(e.golpes))}${x.alvos&&!c.semProt?', antes da proteção do alvo':''}.`));
     }
+    c.confirmar.forEach(y=>{
+      const b=liga(`${e.sim.has(y.hab)?'✓ ':''}${y.pergunta}`,e.sim.has(y.hab),()=>confirmar(y));
+      b.dataset.t=y.hab;corpo.append(b,peca('small',`${y.hab}: +${y.vida} de Vida${e.sim.has(y.hab)?` ${k>1?'em cada acerto':'no acerto'}, já somado.`:' se sim. Toque para somar.'}`));
+    });
     corpo.append(...c.dicas.map(t=>peca('small',t)));
     // formas diferentes de pagar o mesmo tanto de ataques
     const planos=[];
-    if(recursos&&!impede)[undefined,'acao','mov'].forEach(p=>{const l=planejar(e.arma,e.q,recursos,p),t=somaGastos(l);if(l.length&&!planos.some(y=>y.t===t))planos.push({v:p||(l.length===1?l[0]:'auto'),l,t})});
+    if(e.quebra){if(!impede)planos.push({v:'quebra',l:GASTO_QUEBRA,t:somaGastos(GASTO_QUEBRA)})}
+    else if(e.gatilho){if(!impede){const l=planoGatilho(e.q,recursos||LIVRE,e.escolhas);planos.push({v:'gatilho',l,t:somaGastos(l)})}}
+    else if(recursos&&!impede)[undefined,'acao','mov'].forEach(p=>{const l=planejar(e.arma,e.q,recursos,p),t=somaGastos(l);if(l.length&&!planos.some(y=>y.t===t))planos.push({v:p||(l.length===1?l[0]:'auto'),l,t})});
     const plano=planos.find(y=>y.v===e.prefere)||planos[0];
     if(planos.length>1)corpo.append(escolher('O que gastar',[['',planos.map(y=>[y.v,y.t])]],plano.v,v=>{e.prefere=v}));
-    const nota=typeof x.nota==='function'?plano&&x.nota(e.arma,plano.l):x.nota;
+    const nota=typeof x.nota==='function'?plano&&x.nota(e.arma,plano.l,usando()||PUNHOS):x.nota;
+    if(usando()&&!recursos&&plano)corpo.append(peca('p',`Gasta ${plano.t}.`));
     if(nota)corpo.append(peca('p',nota));
     if(x.alerta)corpo.append(peca('p',x.alerta,'p'));
     if(impede)corpo.append(peca('p',impede,'p'));
@@ -191,13 +264,15 @@ function abrirAtaque(x){
   e.dano=base();acertos(1);desenhar();d.scrollTop=0;
 }
 // O ataque que vai da ficha para a Mesa. Um só vai como sempre foi; vários levam golpes ([[vida, dor]] dos acertos), erros e gastos
-function empacotar({golpes,erros,gastos}){
+function empacotar({golpes,erros,gastos,quebra}){
   const g=golpes[0]||{vida:0,dor:0},um={vida:g.vida,dor:g.dor,acertou:golpes.length>0};
+  if(quebra)return{...um,quebra};
   return golpes.length+erros===1?{...um,...(usouMov(gastos[0])&&{gasto:'mov'})}:{...um,golpes:golpes.map(y=>[y.vida,y.dor]),erros,gastos};
 }
 // vem de outro aparelho: confere tudo
 function desempacotar(x){
   const n=v=>Math.min(20,Math.max(0,Math.floor(+v)||0)),golpe=(v,d)=>({vida:n(v),dor:n(d)});
+  if(['imobilizar','machucar'].includes(x.quebra))return{golpes:x.acertou?[golpe(x.vida,x.dor)]:[],erros:x.acertou?0:1,gastos:GASTO_QUEBRA,quebra:x.quebra};
   if(!Array.isArray(x.golpes))return{golpes:x.acertou?[golpe(x.vida,x.dor)]:[],erros:x.acertou?0:1,gastos:[usouMov(x.gasto)?'mov':'acao']};
   const golpes=x.golpes.slice(0,20).map(g=>golpe(g?.[0],g?.[1])),erros=Math.min(20-golpes.length,n(x.erros));
   return{golpes,erros,gastos:Array.from({length:golpes.length+erros},(_,i)=>usouMov(x.gastos?.[i])?'mov':'acao')};

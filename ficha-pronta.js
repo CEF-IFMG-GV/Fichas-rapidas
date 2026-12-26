@@ -53,7 +53,9 @@ function meusAtaques(luta){
 }
 // "Revólver, 3 ataques: 2 acertos em Zé (2 de Vida) e 1 erro"
 function textoMeuAtaque(x){
-  const{golpes,erros}=desempacotar(x),q=golpes.length+erros,arma=x.arma===DESARMADO?(q>1?'desarmado':'ataque desarmado'):x.arma;
+  const{golpes,erros,quebra}=desempacotar(x);
+  if(quebra)return`${QUEBRA}, ${!golpes.length?'errou':quebra==='imobilizar'?'imobilizou '+x.n:`acertou ${x.n}, ${danoTxt(golpes[0])}`}`;
+  const q=golpes.length+erros,arma=x.arma===DESARMADO?(q>1?'desarmado':'ataque desarmado'):x.arma;
   if(q===1)return`${arma}, ${golpes.length?`acertou ${x.n}, ${danoTxt(golpes[0])}`:'errou'}`;
   return`${arma}, ${q} ataques: ${[golpes.length&&`${quantos(golpes.length,'acerto','acertos')} em ${x.n} (${danoTxt(somaDano(golpes))})`,erros&&quantos(erros,'erro','erros')].filter(Boolean).join(' e ')}`;
 }
@@ -184,17 +186,20 @@ $('permalvo').onchange=()=>{$('permaviso').textContent='';desenhaPerm()};
 $('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarParaSempre(1);
 // Ações e Movimentos que restam, já contando os ataques que a Mesa ainda não recebeu
 function resta(luta){
-  const r={acoes:luta.acoes[0],mov:luta.mov[0],par:luta.par,habs:todasHabs()};
-  meusAtaques(luta).filter(x=>!x.ja).forEach(x=>desempacotar(x).gastos.forEach(g=>gastarUm(r,x.arma,g)));
+  const r={acoes:luta.acoes[0],mov:luta.mov[0],habs:todasHabs()};
+  meusAtaques(luta).filter(x=>!x.ja).forEach(x=>desempacotar(x).gastos.forEach(g=>gastarUm(r,g)));
   r.acoes=Math.max(0,r.acoes);r.mov=Math.max(0,r.mov);return r;
 }
 // por que não dá para atacar agora, ou '' se dá
-function porQueNao(nome){
+function porQueNao(nome,hab){
   const{luta,ini}=nuvem.mesaDe(atual);if(!luta)return'O combate acabou.';
   const vez=ini?.ordem.find(y=>y.vez);
   if(ini&&!vez?.eu)return`Você não pode atacar agora: ${vez?`é a vez de ${vez.n}`:'não é a sua vez'}.`;
-  const r=resta(luta);if(pagarCom(nome,r).length)return'';
-  const comMov=nome===DESARMADO&&r.habs.includes(PUNHOS)||nome==='Revólver'&&r.habs.includes(SO_NPC)&&r.par>0;
+  const r=resta(luta);
+  if(luta.penas.some(p=>p[0]===IMOBILIZADO))return PRESO;
+  if(hab)return faltaHab(hab,r);
+  if(pagarCom(nome,r).length)return'';
+  const comMov=nome===DESARMADO&&r.habs.includes(PUNHOS);
   return`Você não pode atacar: já gastou todas as Ações${comMov?' e os Movimentos':''} desta rodada.`;
 }
 const alertaAtaque=()=>entre(usoAtual().dano,99)>=calcCombate().vida?'Ele está caído: veja com o Juiz antes de atacar.':'';
@@ -206,14 +211,14 @@ function atacarFicha(x,atirou,balas){
   abrirAtaque({
     titulo:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
     conta:()=>{const c=contaAtaque(nome,x.dano,{viol:e.n[7]+violDoAs(),fis:e.a[0],nivel:e.nivel,habs:e.habs});if(violDoAs())c.dicas.push('Ás descartado: +1 no teste, já somado.');return luta?descontar(c,nome,luta.sit,luta.penas.filter(p=>p[1]).map(p=>p[0])):c},
-    impede:()=>luta?porQueNao(nome):'',alerta:luta&&alertaAtaque(),...(luta&&{recursos:()=>resta(luta)}),balas:()=>fogo?balas:null,
-    nota:luta?(arma,gastos)=>{const r=resta(luta);return textoGasto(gastos,arma,[r.acoes,luta.acoes[1]],[r.mov,luta.mov[1]])+' O dano vai direto para a Mesa do Juiz.'}:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
+    habs:e.habs,nivel:e.nivel,impede:(arma,hab)=>luta?porQueNao(nome,hab):'',alerta:luta&&alertaAtaque(),...(luta&&{recursos:()=>resta(luta)}),balas:()=>fogo?balas:null,
+    nota:luta?(arma,gastos,hab)=>{const r=resta(luta);return textoGasto(gastos,hab,[r.acoes,luta.acoes[1]],[r.mov,luta.mov[1]])+' O dano vai direto para a Mesa do Juiz.'}:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
     solto:(arma,q)=>fogo?q>1?`Dei ${q} tiros`:'Atirei':bomba?'Usei':'',
     feito:r=>{
       if(ref!==atual)return;
       // a vez pode ter passado com a janela aberta
-      const q=r.golpes.length+r.erros,pagos=luta&&q>1?planejar(nome,q,resta(luta)).length:q;
-      const nao=luta&&(porQueNao(nome)||(pagos<q?`Agora só dá para fazer ${quantos(pagos,'ataque','ataques')}.`:''));if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
+      const q=r.golpes.length+r.erros;
+      const nao=luta&&(porQueNao(nome,r.hab)||(r.gastos.length>1&&!cabeNoResto(r.gastos,resta(luta))?'As Ações e os Movimentos mudaram. Abra de novo.':''));if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
       if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id:novoId(),luta:luta.id,ref,c,n:n.join('|'),arma:nome,...empacotar(r)})}
       if(fogo)atirou(q);
       if(bomba)tirarDaFicha([armas,x],null);

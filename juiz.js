@@ -28,13 +28,10 @@ function gastarAcoes(c,m,q){m.gastas=Math.min(acoesMax(c,m),Math.max(0,Math.min(
 const movMax=c=>c.mov+(c.descarte==='K'?1:0);
 const movDe=(c,m)=>Math.max(0,movMax(c)-(m.movs||0));
 function gastarMov(c,m,q){m.movs=Math.min(movMax(c),Math.max(0,Math.min(movMax(c),m.movs||0)+q));return''}
-// um ataque gasta 1 Ação ou, com Punhos do Oriente e Gatilho furioso, 1 Movimento (pagarCom, em janelas.js)
-function pagarAtaque(c,m,arma,gasto){
-  gasto==='mov'?gastarMov(c,m,1):gastarAcoes(c,m,1);
-  if(arma==='Revólver')m.par=Math.max(0,(m.par||0)+(gasto==='mov'?-1:1));
-}
-const recursosDe=(c,m)=>({acoes:acoesDe(c,m),mov:c.tipo==='pj'?movDe(c,m):0,par:m.par||0,habs:c.habs});
-const devolverAcoes=()=>mesa.lista.forEach(c=>c.membros.forEach(m=>{m.gastas=m.movs=m.par=0}));
+// um ataque gasta 1 Ação ou, com Punhos do Oriente e Gatilho furioso, 1 Movimento (pagarCom e planoGatilho, em janelas.js)
+const pagarAtaque=(c,m,gasto)=>usouMov(gasto)?gastarMov(c,m,1):gastarAcoes(c,m,1);
+const recursosDe=(c,m)=>({acoes:acoesDe(c,m),mov:c.tipo==='pj'?movDe(c,m):0,habs:c.habs});
+const devolverAcoes=()=>mesa.lista.forEach(c=>c.membros.forEach(m=>{m.gastas=m.movs=0}));
 const semProibida=f=>!f.esp&&armaEspecial(f.arma)?{...f,arma:''}:f;
 const HAB_ESPECIAL=[1,1,2,2,4,5];
 const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
@@ -165,8 +162,8 @@ function fecharTurno(){
   const atual=mesa.lista.find(c=>c.id===mesa.vez);
   if(atual){
     atual.agiu=mesa.rodada;
-    // penalidades do "próximo turno" acabam aqui; o sangramento continua
-    atual.membros.forEach(m=>m.penas=m.penas.filter(p=>!p.valendo||p.i===SANGRAMENTO));
+    // penalidades do "próximo turno" acabam aqui; o sangramento e quem está imobilizado continuam
+    atual.membros.forEach(m=>m.penas=m.penas.filter(p=>!p.valendo||p.i===SANGRAMENTO||p.i===IMOBILIZADO));
   }
 }
 // acaba a rodada mesmo que alguém ainda não tenha agido
@@ -287,7 +284,7 @@ function doer(c,m,q){
   const i=d6()-1;porPena(m,i);
   return`${m.nome} riscou os 6 de Dor: perde 1 de Vida e sofre ${PENAS[i][0]} (${PENAS[i][1]}). ${ferir(c,m,1)}`;
 }
-function porPena(m,i){m.penas=m.penas.filter(p=>p.i!==i);m.penas.push({i,valendo:false})}
+function porPena(m,i,valendo=false){m.penas=m.penas.filter(p=>p.i!==i);m.penas.push({i,valendo})}
 // Ataques. A proteção segura uma parte de cada tiro ou golpe, até quebrar. Explosão passa direto
 function levarDano(c,m,vida,dor,semProt){
   const p=!semProt&&protDe(c,m),frases=[];
@@ -307,7 +304,14 @@ const acharMembro=(id,nome)=>{
   return l.find(x=>x.c.id===id)||so||l[0];
 };
 // Marca o dano dos acertos no alvo, um por um, porque a proteção segura uma parte de cada um
-function textoAtaque(quem,arma,alvo,{golpes,erros,semProt}){
+function textoAtaque(quem,arma,alvo,{golpes,erros,semProt,quebra}){
+  if(quebra){
+    if(!golpes.length)return`${quem} usou ${QUEBRA} e errou.`;
+    const[g]=golpes,dano=quebra==='machucar'||g.vida||g.dor?levarDano(alvo.c,alvo.m,g.vida,g.dor,semProt):'';
+    if(quebra==='machucar')return`${quem} acertou ${alvo.m.nome} com ${QUEBRA}: ${dano}`;
+    porPena(alvo.m,IMOBILIZADO,true);
+    return`${quem} imobilizou ${alvo.m.nome} com ${QUEBRA}: ${PENAS[IMOBILIZADO][1]}. ${dano}`.trim();
+  }
   const como=arma===DESARMADO?' desarmado':` com ${arma}`,k=golpes.length,q=k+erros;
   if(q===1)return k?`${quem} acertou ${alvo.m.nome}${como}: ${levarDano(alvo.c,alvo.m,golpes[0].vida,golpes[0].dor,semProt)}`:`${quem} atacou${como} e errou.`;
   if(!k)return`${quem} atacou ${q} vezes${como} e errou todas.`;
@@ -330,14 +334,14 @@ function receberAtaques(l){
       // o jogador descartou a carta de letra pela ficha dele
       if(x.descarte)return c.carta===x.descarte&&!c.descarte&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
       // riscou os 6 de Dor na ficha: a penalidade já foi sorteada lá
-      if(x.pena!=null){if(!PENAS[x.pena])return'';porPena(c.membros[0],+x.pena);return`${c.nome} riscou os 6 de Dor na ficha e sofre ${PENAS[x.pena][0]} (${PENAS[x.pena][1]}).`}
+      if(x.pena!=null){if(!PENAS[x.pena]||+x.pena===IMOBILIZADO)return'';porPena(c.membros[0],+x.pena);return`${c.nome} riscou os 6 de Dor na ficha e sofre ${PENAS[x.pena][0]} (${PENAS[x.pena][1]}).`}
       const foraDaVez=mesa.vez!==c.id;
-      const m=c.membros[0],arma=String(x.arma||'').slice(0,40),{golpes,erros,gastos}=desempacotar(x),comMov=gastos.some(usouMov);
+      const m=c.membros[0],arma=String(x.arma||'').slice(0,40),{golpes,erros,gastos,quebra}=desempacotar(x),comMov=gastos.some(usouMov);
       if(!gastos.length)return'';
       let faltou='';
-      gastos.forEach(g=>{const mov=usouMov(g);if(mov?!movDe(c,m):!acoesDe(c,m))faltou=mov?'Movimentos':'Ações';pagarAtaque(c,m,arma,g)});
+      gastos.forEach(g=>{const mov=usouMov(g);if(mov?!movDe(c,m):!acoesDe(c,m))faltou=mov?'Movimentos':'Ações';pagarAtaque(c,m,g)});
       if(golpes.length&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
-      return textoAtaque(c.nome,arma,alvo,{golpes,erros,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'');
+      return textoAtaque(c.nome,arma,alvo,{golpes,erros,quebra,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'');
     }).filter(Boolean).join(' ');
   }));
   return true;
@@ -354,13 +358,13 @@ function atacarCom(c,m){
       const x=contaAtaque(arma,danos[arma]||danoDaArma(arma),{viol:(npc?f.ndc:c.viol||0)+(c.descarte==='A'?1:0),fis:c.fis||0,nivel:c.nivel||1,habs:c.habs});
       return descontar(x,arma,m.sit,m.penas.filter(p=>p.valendo).map(p=>p.i));
     },
-    impede:arma=>fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&!pagarCom(arma,recursosDe(c,m)).length?'Sem Ações nesta rodada.':'',
+    habs:c.habs,nivel:c.nivel||1,impede:(arma,hab)=>m.penas.some(p=>p.i===IMOBILIZADO)?PRESO:fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!pagarCom(arma,recursosDe(c,m)).length?'Sem Ações nesta rodada.':'',
     ...(mesa.rodada&&{recursos:()=>recursosDe(c,m)}),balas:arma=>fogo&&arma===minha?balasDe(c,m):null,
-    nota:mesa.rodada?(arma,gastos)=>textoGasto(gastos,arma,[acoesDe(c,m),acoesMax(c,m)],[movDe(c,m),movMax(c)]):'As Ações só contam depois de começar o combate.',
+    nota:mesa.rodada?(arma,gastos,hab)=>textoGasto(gastos,hab,[acoesDe(c,m),acoesMax(c,m)],[movDe(c,m),movMax(c)]):'As Ações só contam depois de começar o combate.',
     feito:x=>mudar(()=>{
       const eu=acharMembro(id,nome),[aid,...resto]=x.alvo.split('|');if(!eu)return'';
       if(fogo&&x.arma===minha)eu.m.tiros=Math.min(cabemBalas(f),cabemBalas(f)-balasDe(eu.c,eu.m)+x.golpes.length+x.erros);
-      if(mesa.rodada)x.gastos.forEach(g=>pagarAtaque(eu.c,eu.m,x.arma,g));
+      if(mesa.rodada)x.gastos.forEach(g=>pagarAtaque(eu.c,eu.m,g));
       const balas=fogo&&x.arma===minha?balasDe(eu.c,eu.m):null,alvo=x.alvo&&acharMembro(aid,resto.join('|'));
       return textoAtaque(nome,x.arma,alvo,x)+(balas==null?'':balas?` ${balas>1?'Restam':'Resta'} ${contarBalas(balas)}.`:' Acabaram as balas: precisa recarregar.');
     })
@@ -801,7 +805,7 @@ $('encerrar').onclick=()=>perguntar('Encerrar o combate?','Os NPCs saem da mesa,
     // a Vida extra do descarte acaba com o combate, mas não mata ninguém
     if(!caiu)c.membros.forEach(m=>Object.assign(m,{dano:Math.min(m.dano,c.vida-1),teste:false,livrou:false,so6:false}));
     c.lembretes=(c.lembretes||[]).filter(l=>!l.combate);
-    c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0,par:0}));
+    c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0}));
   });
   Object.assign(mesa,{rodada:0,vez:null,seq:0});abertos.clear();
   return'Combate encerrado.';

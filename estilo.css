@@ -191,7 +191,7 @@ main{overflow-x:clip}
 #menu-itens>summary,#menu-evolucao>summary{font-size:1.15rem}.quadro details{border-top:1px solid var(--fio)}#sec-links h3{margin-top:14px}
 .so-loja,.na-loja .so-criacao{display:none}.na-loja .so-loja{display:block}.na-loja #acoes #volta{flex:1}.na-loja #guardar,.na-loja #meus{display:none}
 #ataque .dupla button:last-child{flex:1}
-#ataque .quantos{margin:8px 0;padding:2px 0;border:solid var(--fio);border-width:1px 0}#ataque .quantos button{min-height:44px}#ataque .medida .todos{width:auto;padding:0 8px;font-size:1rem;white-space:nowrap}
+#ataque .quantos{margin:8px 0;padding:2px 0;border:solid var(--fio);border-width:1px 0}#ataque .quantos button,#ataque .liga{min-height:44px}#ataque .liga{margin:6px 0 2px}#ataque .liga+small{margin-top:2px}#ataque .medida .todos{width:auto;padding:0 8px;font-size:1rem;white-space:nowrap}
 /* os botões do fim ficam sempre à vista, para confirmar sem rolar a tela */
 #ataque{padding-bottom:0}#ataque .pe{position:sticky;bottom:0;margin-top:8px;padding:2px 0 8px;background:var(--f);border-top:2px solid var(--fio)}#ataque .pe button{margin:4px 0;min-height:44px}
 @media(max-width:359px){.grade.danos{grid-template-columns:1fr}}
