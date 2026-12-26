@@ -1,8 +1,3 @@
-function baixar(dados,nome,tipo){
-  const url=URL.createObjectURL(new Blob([dados],{type:tipo}));
-  const l=document.createElement('a');l.href=url;l.download=nome;l.click();
-  setTimeout(()=>URL.revokeObjectURL(url),10000);
-}
 // o programa que faz os PDFs é grande: só carrega quando alguém pede um
 let pdfPronto=null;
 const carregarPdf=()=>pdfPronto||=new Promise((certo,errado)=>{

@@ -25,6 +25,22 @@ function perguntar(titulo,texto,sim,acao){
   corpo.append(peca('p',texto),tecla(sim,()=>{d.close();acao()}),tecla('Cancelar',()=>d.close(),'sec'));
 }
 
+function baixar(dados,nome,tipo){
+  const url=URL.createObjectURL(new Blob([dados],{type:tipo}));
+  const l=document.createElement('a');l.href=url;l.download=nome;l.click();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+// Penalidades de quem risca os 6 de Dor (pág. 84) e situação no combate, para a Mesa e para a ficha
+const PENAS=[['Atordoamento','−1 Ação de Combate no próximo turno'],['Queda','gaste 1 Movimento para levantar'],['Distração','não pode atacar o mesmo alvo no próximo ataque'],['Sangramento','+1 de Dor por turno até o fim do combate'],['Intimidação','se afaste do atacante no próximo turno'],['Desorientação','−1 em Testes de Violência no próximo turno']];
+const ATORDOAMENTO=0,SANGRAMENTO=3,DESORIENTACAO=5;
+const SITUACAO=['Sem cobertura','Cobertura parcial','Cobertura completa (−1 para atirar)','Pego de surpresa'];
+// tira do teste o que a situação de quem ataca desconta. penas: as que estão valendo agora
+function descontar(x,arma,sit,penas){
+  if(penas.includes(DESORIENTACAO)){x.viol--;x.dicas.push('Desorientação: −1 no teste, já descontado.')}
+  if(sit===2&&!naMao(arma)){x.viol--;x.dicas.push('Cobertura completa: −1 para atirar, já descontado.')}
+  return x;
+}
+
 // Contas do ataque (pág. 81, 86 e 87). O dano do soco, 1 de Dor, foi decidido pela mesa
 const DESARMADO='Bater desarmado';
 const danoDaArma=nome=>nome===DESARMADO?'1 Dor':ARMAS.find(x=>x.nome===nome)?.dano||'';
@@ -51,7 +67,7 @@ function contaAtaque(nome,dano,{viol=0,fis=0,nivel=1,habs=[]}){
   if(bomba)dicas.push('Com 1 no dado, explode na mão. Proteção não segura explosão. Se pegar mais gente, o Juiz marca nos outros.');
   return{modos,viol,na:bomba?7:0,semProt:bomba,dicas};
 }
-// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa}]]] ou null, nota, solto, impede(arma), feito({arma,alvo,vida,dor,acertou,semProt})}
+// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa}]]] ou null, nota, alerta (avisa sem impedir), solto, impede(arma), feito({arma,alvo,vida,dor,acertou,semProt})}
 function abrirAtaque(x){
   const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:''};
   const zerar=()=>{const m=x.conta(e.arma).modos;e.modo=Math.min(e.modo,m.length-1);e.vida=m[e.modo].vida;e.dor=m[e.modo].dor};
@@ -81,6 +97,7 @@ function abrirAtaque(x){
     });
     corpo.append(peca('h3','Dano se acertar'),linha,...c.dicas.map(t=>peca('small',t)));
     if(x.nota)corpo.append(peca('p',x.nota));
+    if(x.alerta)corpo.append(peca('p',x.alerta,'p'));
     if(impede)corpo.append(peca('p',impede,'p'));
     if(x.alvos){
       const g=peca('div',null,'dupla igual'),sim=tecla('Acertou',()=>acabar(true)),nao=tecla('Errou',()=>acabar(false),'sec');

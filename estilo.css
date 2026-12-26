@@ -205,3 +205,4 @@ main{overflow-x:clip}
 .ordem-lista{list-style:none;margin:8px 0;padding:0}.ordem-lista li{display:flex;align-items:center;gap:10px;padding:6px;border-bottom:1px solid var(--fio)}.ordem-lista .vez{outline:3px solid var(--v)}.ordem-lista .fora{opacity:.6}
 #ordem-combate{max-height:calc(100dvh - 32px);overflow:auto}
 @media(max-width:899px){.em-combate main{padding-left:46px}.em-combate #acoes{margin-left:-46px}}
+.mudou:not(:empty){padding:0 12px 10px}.mudou p{margin:0 0 6px;line-height:1.35}.minhas-penas{margin:8px 0;padding:8px 12px;border-left:4px solid var(--p)}.minhas-penas p{margin:2px 0;line-height:1.35}

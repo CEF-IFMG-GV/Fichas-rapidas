@@ -43,14 +43,25 @@ function desenhaFicha({p,jogador}){
 const textoMarcas=(u,vida)=>`Vida ${Math.max(0,vida-u.dano)} de ${vida}, Dor ${Math.min(5,u.dor)} de 6`;
 function desenhaMarcas(){
   document.querySelectorAll('.marcas').forEach(d=>{
-    const c=mesa.lista.find(x=>x.id===d.dataset.id),u=c&&nuvem.uso(c.ref);
-    d.replaceChildren();if(!u)return;
-    const m=c.membros[0];if(u.v<(m.v||0))return; // o Juiz marcou depois
-    const max=vidaMax(c,m),dano=Math.min(max,u.dano),dor=Math.min(5,u.dor);
+    const c=mesa.lista.find(x=>x.id===d.dataset.id),lido=c&&nuvem.uso(c.ref);
+    d.replaceChildren();if(!lido)return;
+    const m=c.membros[0],max=vidaMax(c,m),u={...lido,dano:Math.min(max,lido.dano),dor:Math.min(5,lido.dor)};
+    const r=nuvem.juntar(u,{dano:m.dano,dor:m.dor,v:m.v,vt:m.vt,ub:m.ub}),dano=Math.min(max,r.dano),dor=r.dor;
     if(dano===Math.min(max,m.dano)&&dor===m.dor)return;
-    const b=botao('Usar o que o jogador marcou',()=>mudar(()=>{m.dor=dor;m.dano=dano;const t=ferir(c,m,0);return`${m.nome} ficou como na ficha do jogador. ${t}`}),'sec');
+    const so=dano===u.dano&&dor===u.dor,b=botao('Usar o que o jogador marcou',()=>mudar(()=>{
+      Object.assign(m,{dor,dano,ub:{dano:u.dano,dor:u.dor},vt:Math.max(Date.now(),(m.v||0)+1,u.v+1)});
+      const t=ferir(c,m,0);let pena='';
+      if(r.riscou6){const i=d6()-1;porPena(m,i);pena=` Riscou os 6 de Dor: sofre ${PENAS[i][0]} (${PENAS[i][1]}).`}
+      return`${m.nome} ficou com ${textoMarcas({dano,dor},max)}.${pena} ${t}`;
+    }),'sec');
     b.setAttribute('aria-label','Usar o que o jogador marcou em '+c.nome);
-    d.append(el('p',`Na ficha do jogador: ${textoMarcas({dano,dor},max)}.`),b);
+    d.append(el('p',`${so?'Na ficha do jogador':'Somando o que o jogador marcou na ficha'}: ${textoMarcas({dano,dor},max)}.`),b);
+  });
+  document.querySelectorAll('.mudou').forEach(d=>{
+    const c=mesa.lista.find(x=>x.id===d.dataset.id),t=c&&oQueMudou(c);
+    d.replaceChildren();if(!t)return;
+    const b=botao('Atualizar a ficha',()=>porPj(lerPersonagem(acharFicha(c.ref).p)),'sec');b.setAttribute('aria-label','Atualizar a ficha de '+c.nome);
+    d.append(el('p',`A ficha mudou: ${t}.`),b);
   });
 }
 function verFicha(id){

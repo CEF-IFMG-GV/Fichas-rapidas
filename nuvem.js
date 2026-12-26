@@ -179,10 +179,21 @@ const nuvem=(()=>{
     if(puxadas.length)api.aoPuxar?.(puxadas);
     return puxadas.length;
   }
+  const par=x=>({dano:Math.max(0,Math.floor(+x?.dano)||0),dor:Math.max(0,Math.floor(+x?.dor)||0)});
   // marcas de uma ficha, conferidas: podem ter vindo de outro aparelho
   function lerMarca(x){
     const n=v=>Math.max(0,Math.floor(+v)||0),t=x?.tiros&&typeof x.tiros==='object'&&!Array.isArray(x.tiros)?x.tiros:{};
-    return{dano:n(x?.dano),dor:n(x?.dor),montaria:n(x?.montaria),v:n(x?.v??x?.q),tiros:Object.fromEntries(Object.entries(t).filter(([,l])=>Array.isArray(l)).map(([k,l])=>[k,l.map(n)])),q:n(x?.q)};
+    return{dano:n(x?.dano),dor:n(x?.dor),montaria:n(x?.montaria),v:n(x?.v??x?.q),tiros:Object.fromEntries(Object.entries(t).filter(([,l])=>Array.isArray(l)).map(([k,l])=>[k,l.map(n)])),q:n(x?.q),
+      ...(x?.vj!=null&&{vj:n(x.vj),b:par(x.b)}),...(x?.vt&&{vt:n(x.vt),ub:par(x.ub)})};
+  }
+  // Vida e Dor marcadas nos dois lados. u é a ficha e j é a Mesa. Cada lado soma só o que o outro ainda não tinha, para nada se perder.
+  // u.vj e u.b: a marca do Juiz que a ficha já tinha. j.vt e j.ub: a marca do jogador que a Mesa já tinha usado
+  function juntar(u,j){
+    if(u.dano===j.dano&&u.dor===j.dor)return{dano:j.dano,dor:j.dor};
+    // marca de uma versão antiga do site: vale a mais nova
+    if(u.vj==null)return u.v>=(j.v||0)?{dano:u.dano,dor:u.dor}:{dano:j.dano,dor:j.dor};
+    const base=(j.vt||0)>u.vj?j.ub:u.b,r={dano:Math.max(0,j.dano+u.dano-base.dano),dor:Math.max(0,j.dor+u.dor-base.dor)};
+    return r.dor>5?{dano:r.dano+1,dor:r.dor-6,riscou6:true}:r;
   }
   function lerMarcas(r){try{const d=JSON.parse(r.d);return d.uso&&typeof d.uso==='object'?d.uso:{}}catch(e){return{}}}
   // ataques que o jogador mandou para a Mesa: {id, luta, ref, alvo, vida, dor...}. Ficam os últimos 30, e a Mesa sabe quais já usou
@@ -194,14 +205,17 @@ const nuvem=(()=>{
     let puxou=false;
     for(const id of Object.keys(la))if(ID.test(id)){const m=lerMarca(la[id]);if(!aqui[id]||m.q>lerMarca(aqui[id]).q){junto[id]=m;puxou=true}}
     if(puxou){por(USO,junto);api.aoPuxarMarcas?.()}
-    lista(FICHAS).map(p=>p?.id).filter(id=>ID.test(id)&&junto[id]).sort().forEach(id=>{vao[id]=lerMarca(junto[id])});
+    lista(FICHAS).map(p=>p?.id).filter(id=>ID.test(id)&&junto[id]).sort().forEach(id=>{
+      // mesma marca: fica como está lá, para dois aparelhos em versões diferentes não ficarem se corrigindo sem parar
+      const m=lerMarca(junto[id]);vao[id]=la[id]&&lerMarca(la[id]).q===m.q?la[id]:m;
+    });
     const ataques=juntarAtaques(r?lerAtaques(r):[],lista(ATAQUES)),d=JSON.stringify({uso:vao,...(ataques.length&&{ataques})});
     if(d!==r?.d&&(r||ataques.length||Object.keys(vao).length))await enviar(c,tk,`fichas/${c.uid}/${MARCAS}`,r,{d});
   }
   // Vida e Dor que o Juiz marcou no combate vão para um registro de cada jogador: {uso:{ficha:{dano, dor, v}}}
   // regra do banco ainda sem esta parte: segue sem ela, e o resto continua funcionando
   const seDeixar=p=>p.catch(e=>{if(e.tipo!=='negado')throw e;return null});
-  const marcaDoJuiz=(l,id)=>{const m=(Array.isArray(l)?l:[]).find(x=>x?.tipo==='pj'&&x.ref===id)?.membros?.[0];return m?.v?{dano:m.dano,dor:m.dor,v:m.v,...protDoJuiz(l,id)}:null};
+  const marcaDoJuiz=(l,id)=>{const m=(Array.isArray(l)?l:[]).find(x=>x?.tipo==='pj'&&x.ref===id)?.membros?.[0];return m?.v?{dano:m.dano,dor:m.dor,v:m.v,...(m.vt&&{vt:m.vt,ub:m.ub}),...protDoJuiz(l,id)}:null};
   // a proteção que o personagem veste e quanto ela já segurou na Mesa
   const protDoJuiz=(l,id)=>{const c=l.find(x=>x?.tipo==='pj'&&x.ref===id);return c?.prot?{prot:c.prot,gp:c.membros[0].gp||0}:{}};
   // maior carta primeiro; no empate, NPC antes de PJ; quem descartou vai para o fim
@@ -209,12 +223,14 @@ const nuvem=(()=>{
   const ordem=l=>[...l].sort((x,y)=>
     x.seqDesc-y.seqDesc||!x.carta-!y.carta||(x.carta?valor(y)-valor(x):0)||(x.tipo!==y.tipo?(x.tipo==='npc'?-1:1):0)||y.desempate-x.desempate);
   // o que as fichas de uma pessoa precisam saber da Mesa: quais estão nela, com a criação bloqueada, e em quem dá para bater. Só nomes
-  function daMesa(m,ids){
+  // ataques: os ids que essa pessoa mandou, para a ficha dela saber quais já chegaram
+  function daMesa(m,ids,ataques=[]){
     const l=Array.isArray(m?.lista)?m.lista:[],meus=l.filter(c=>c.tipo==='pj'&&ids.includes(c.ref)),r={};
     const trava=meus.filter(c=>!c.livre).map(c=>c.ref).sort();
     if(trava.length)r.trava=trava;
     if(m?.rodada&&m.luta&&meus.length){
-      r.luta=m.luta;
+      r.luta=m.luta;r.vistos=(m.vistos||[]).filter(x=>ataques.includes(x));
+      r.pj=Object.fromEntries(meus.map(c=>{const x=c.membros[0];return[c.ref,{sit:x.sit||0,penas:(x.penas||[]).map(p=>[p.i,p.valendo?1:0])}]}));
       r.alvos=l.flatMap(c=>c.membros.filter(x=>!x.morto).map(x=>({c:c.id,n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(ids.includes(c.ref)&&{ref:c.ref})})));
       r.acoes=Object.fromEntries(meus.map(c=>{const max=c.acoes+(c.descarte==='Q'?1:0);return[c.ref,[Math.max(0,max-(c.membros[0].gastas||0)),max]]}));
     }
@@ -224,14 +240,17 @@ const nuvem=(()=>{
       eu:Object.fromEntries(meus.map(c=>[c.ref,{k:c.carta||'',desc:c.descarte||'',pode:!m.rodada||m.vez===c.id}]))};
     return r;
   }
+  const avisei=new Map();
   async function avisarJogadores(c,tk,tudo){
     const mesa=lerJson(MESA),l=mesa?.lista;
     for(const[uid,fichas]of Object.entries(tudo.fichas||{})){
       if(uid===c.uid)continue;
       const r=tudo.avisos?.[uid],uso={};
       Object.keys(fichas).filter(id=>fichas[id].d).sort().forEach(id=>{const m=marcaDoJuiz(l,id);if(m)uso[id]=m});
-      const extra=daMesa(mesa,Object.keys(fichas).filter(id=>fichas[id].d)),d=JSON.stringify({uso,...extra});
-      if(d!==r?.d&&(r||Object.keys(uso).length||Object.keys(extra).length))await seDeixar(enviar(c,tk,'avisos/'+uid,r,{d}));
+      const extra=daMesa(mesa,Object.keys(fichas).filter(id=>fichas[id].d),fichas[MARCAS]?lerAtaques(fichas[MARCAS]).map(x=>x.id):[]),d=JSON.stringify({uso,...extra}),ja=avisei.get(uid);
+      // outro aparelho do Juiz em versão antiga do site trocaria o aviso de volta: espera um pouco antes de insistir
+      if(d!==r?.d&&ja?.d===d&&Date.now()-ja.t<10000)continue;
+      if(d!==r?.d&&(r||Object.keys(uso).length||Object.keys(extra).length)){await seDeixar(enviar(c,tk,'avisos/'+uid,r,{d}));avisei.set(uid,{d,t:Date.now()})}
     }
   }
   function lerAvisos(r){
@@ -371,13 +390,13 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={conta,entrar,ordem,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,lerMarca,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+  const api={conta,entrar,ordem,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
     doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?{...lerMarca(m),prot:String(m.prot||''),gp:Math.max(0,Math.floor(+m.gp)||0)}:null},
     // a Mesa pode estar na internet ou neste mesmo aparelho
     mesaDe:id=>{
-      const la=lerJson(LUTA)||{},aqui=daMesa(lerJson(MESA),[id]),x=la.luta&&la.acoes?.[id]?la:aqui.luta?aqui:null;
+      const la=lerJson(LUTA)||{},aqui=daMesa(lerJson(MESA),[id],lista(ATAQUES).map(x=>x.id)),x=la.luta&&la.acoes?.[id]?la:aqui.luta?aqui:null;
       const i=la.ini?.eu?.[id]?la.ini:aqui.ini;
-      return{ini:i&&{luta:i.luta,rodada:i.rodada,ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),luta:x&&{id:x.luta,acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id)}};
+      return{ini:i&&{luta:i.luta,rodada:i.rodada,ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id)}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};

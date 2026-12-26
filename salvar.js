@@ -113,7 +113,7 @@ $('salvar').onclick=()=>{
   if(gravar(l)){marca=semSalvar();guardarRascunho();lembrarAberta();mostrarLista();avisar(nuvem.conta()?'Personagem salvo.':'Personagem salvo neste aparelho.')}
 };
 $('novo').onclick=()=>{
-  if(!confirm('Começar outro? O que não foi salvo será perdido.'))return;
+  if(marca&&semSalvar()!==marca&&!confirm('Começar outro? O que não foi salvo será perdido.'))return;
   carregar({});$('meus').open=false;
 };
 $('link').onclick=async()=>{
@@ -127,15 +127,20 @@ $('link').onclick=async()=>{
 $('exportar').onclick=()=>{
   const l=ler();
   if(!l.length)return alert('Salve um personagem antes de fazer o backup.');
-  baixar(JSON.stringify(l),'backup-sacramento.json','application/json');
+  // vai junto o que está marcado de Vida, Dor e balas
+  const u=lerUso();
+  baixar(JSON.stringify(l.map(p=>u[p.id]?{...p,uso:u[p.id]}:p)),'backup-sacramento.json','application/json');
 };
 $('arquivo').onchange=async()=>{
   try{
     const vindos=JSON.parse(await $('arquivo').files[0].text());
     const validos=vindos.filter(p=>p&&typeof p.id==='string');
     if(!validos.length)throw 0;
-    const l=ler().filter(x=>!validos.some(p=>p.id===x.id));
-    if(gravar([...l,...validos])){mostrarLista();alert(`${validos.length} personagem(ns) restaurado(s).`)}
+    const l=ler().filter(x=>!validos.some(p=>p.id===x.id)),u=lerUso(),agora=Date.now();
+    validos.forEach(p=>{if(p.uso&&typeof p.uso==='object')u[p.id]={...nuvem.lerMarca(p.uso),q:agora,v:agora};delete p.uso});
+    if(gravar([...l,...validos])){
+      try{localStorage.setItem(USO,JSON.stringify(u))}catch(e){}
+      nuvem.mudou();desenhaPronta();mostrarLista();alert(`${validos.length} personagem(ns) restaurado(s).`)}
   }catch(e){alert('Esse arquivo não é um backup válido.')}
   $('arquivo').value='';
 };

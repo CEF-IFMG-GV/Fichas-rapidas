@@ -9,10 +9,7 @@ const plural=(q,um,varios)=>q+' '+(q===1?um:varios);
 // Regras do livro (pág. 78, 86, 87, 96 e 97)
 const CARTAS=['A','K','Q','J','10','9','8','7','6','5','4','3','2'];
 const BONUS={A:'+1 em Testes de Violência',K:'+1 Movimento',Q:'+1 Ação de Combate',J:'+1 de Vida'};
-const PENAS=[['Atordoamento','−1 Ação de Combate no próximo turno'],['Queda','gaste 1 Movimento para levantar'],['Distração','não pode atacar o mesmo alvo no próximo ataque'],['Sangramento','+1 de Dor por turno até o fim do combate'],['Intimidação','se afaste do atacante no próximo turno'],['Desorientação','−1 em Testes de Violência no próximo turno']];
-const SANGRAMENTO=3,DESORIENTACAO=5;
 const SEQUELAS=['Perdeu 1 de Vida para sempre','−1 para sempre em Intelecto','Nada acontece','Perdeu todos os equipamentos enquanto estava inconsciente','Perdeu a montaria enquanto estava inconsciente','−1 para sempre em um Atributo à escolha'];
-const SITUACAO=['Sem cobertura','Cobertura parcial','Cobertura completa (−1 para atirar)','Pego de surpresa'];
 // arma especial (pág. 58) só com NPC Especial. O texto da arma é "nome: dano"
 const armaEspecial=t=>ESPECIAIS.find(e=>String(t||'').startsWith(e+':'));
 // balas que cabem na arma do NPC; 0 se não é de fogo. m.tiros conta as que cada um já gastou
@@ -83,6 +80,7 @@ function carimbar(antes){
 function mudar(acao){
   passado.push(JSON.stringify(mesa));if(passado.length>40)passado.shift();
   const antes=retrato(),texto=acao()||'';
+  numerarNpcs();
   carimbar(JSON.parse(passado.at(-1)));
   salvar();desenha();animarMesa(antes);
   $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
@@ -143,7 +141,14 @@ function sortearPara(c){
 }
 function abrirTurno(c){
   mesa.vez=c.id;abertos.clear();membrosAbertos.clear();
+  // as penalidades passam a valer agora. As que nascerem do sangramento ficam para o próximo turno
   c.membros.forEach(m=>m.penas.forEach(p=>p.valendo=true));
+  return c.membros.filter(m=>!m.morto&&m.dano<vidaMax(c,m)).flatMap(m=>{
+    const tem=i=>m.penas.some(p=>p.i===i&&p.valendo),frases=[];
+    if(tem(ATORDOAMENTO)){gastarAcoes(c,m,1);frases.push(`${m.nome} está com Atordoamento: 1 Ação a menos neste turno.`)}
+    if(tem(SANGRAMENTO))frases.push(`${m.nome} sangrou: +1 de Dor.`,doer(c,m,1));
+    return frases;
+  }).filter(Boolean).join(' ');
 }
 function novaRodada(){mesa.rodada++;devolverAcoes();return`Começou a rodada ${mesa.rodada}. Todos recuperaram as Ações.`}
 function fecharTurno(){
@@ -158,8 +163,8 @@ function fecharTurno(){
 function encerrarRodada(){
   fecharTurno();
   const texto=novaRodada(),prox=ordem().find(vivo);
-  if(prox)abrirTurno(prox);else mesa.vez=null;
-  return texto;
+  if(prox)return[texto,abrirTurno(prox)].filter(Boolean).join(' ');
+  mesa.vez=null;return texto;
 }
 function passarVez(){
   fecharTurno();
@@ -167,20 +172,34 @@ function passarVez(){
   if(!vivos.length){mesa.vez=null;return''}
   let prox=vivos.find(c=>c.agiu<mesa.rodada),texto='';
   if(!prox){texto=novaRodada();prox=vivos[0]}
-  abrirTurno(prox);
-  return texto;
+  return[texto,abrirTurno(prox)].filter(Boolean).join(' ');
 }
 function descartar(c){
   const f=figura(c);
   c.descarte=f;c.seqDesc=++mesa.seq;
   const t=`${c.nome} descartou ${c.carta} e foi para o fim: ${BONUS[f]}.`;
-  if(mesa.rodada)passarVez();
-  return t;
+  return mesa.rodada?[t,passarVez()].filter(Boolean).join(' '):t;
 }
 
 // quem está vivo não morre só porque a Vida total baixou
 function naoMatar(c,m){if(!m.morto&&m.dano>=vidaMax(c,m))m.dano=vidaMax(c,m)-1}
 // Nomes repetidos ganham número: Capanga, Capanga 2, Capanga 3
+// Nunca dois NPCs com o mesmo nome: quando o nome se repete, todos ganham número, até o que já estava
+const raizNome=t=>t.replace(/ \d+$/,'')||t,igualNome=t=>t.trim().toLowerCase();
+function numerarNpcs(){
+  const todos=mesa.lista.filter(c=>c.tipo==='npc').flatMap(c=>c.membros.map(m=>({c,m}))),quantos={};
+  const usados=new Set(mesa.lista.filter(c=>c.tipo!=='npc').map(c=>igualNome(c.nome)));
+  todos.forEach(({m})=>{const k=igualNome(raizNome(m.nome));quantos[k]=(quantos[k]||0)+1});
+  todos.filter(({m})=>{
+    const k=igualNome(m.nome),muda=usados.has(k)||raizNome(m.nome)===m.nome&&quantos[k]>1;
+    if(!muda)usados.add(k);
+    return muda;
+  }).forEach(({c,m})=>{
+    const raiz=raizNome(m.nome);let i=1;while(usados.has(igualNome(`${raiz} ${i}`)))i++;
+    m.nome=`${raiz} ${i}`;usados.add(igualNome(m.nome));if(c.membros.length===1)c.nome=m.nome;
+  });
+  (mesa.duelo?.d||[]).forEach(x=>{const q=x.tipo==='npc'&&naMesa(x);if(q)x.nome=q.m.nome});
+}
 const nomesNaMesa=()=>new Set(mesa.lista.flatMap(c=>[c.nome,...c.membros.map(m=>m.nome)]));
 function nomeLivre(nome,usados){
   const raiz=nome.replace(/ \d+$/,'')||nome;
@@ -193,14 +212,12 @@ function nomeGrupo(nome,fora){
   return t;
 }
 // nomes de quem vai entrar: o que o Juiz escreveu ou, em branco, o nome com número
-function nomesNovos({nome,q,nomes,soltos}){
+function nomesNovos({nome,q,nomes}){
   const usados=nomesNaMesa(),raiz=nome==='Capangas'?'Capanga':nome;
   if(q===1)return[nomeLivre(nomes?.[0]||raiz,usados)];
   const prontos=Array.from({length:q},(_,i)=>nomes?.[i]?nomeLivre(nomes[i],usados):null);
-  // o grupo já usa o nome puro, então os membros começam no 1
-  const puro=soltos||raiz!==nome;
   let k=1;
-  return prontos.map(t=>{while(!t){const x=puro&&k===1?raiz:`${raiz} ${k}`;k++;if(!usados.has(x)){usados.add(x);t=x}}return t});
+  return prontos.map(t=>{while(!t){const x=`${raiz} ${k}`;k++;if(!usados.has(x)){usados.add(x);t=x}}return t});
 }
 // o duelo guarda a posição do membro: acompanha quem mudou de grupo
 function mexerGrupos(acao){
@@ -257,10 +274,10 @@ function doer(c,m,q){
   m.dor=Math.max(0,m.dor+q);
   if(m.dor<6)return'';
   m.dor=0;
-  const i=d6()-1;
-  m.penas=m.penas.filter(p=>p.i!==i);m.penas.push({i,valendo:false});
+  const i=d6()-1;porPena(m,i);
   return`${m.nome} riscou os 6 de Dor: perde 1 de Vida e sofre ${PENAS[i][0]} (${PENAS[i][1]}). ${ferir(c,m,1)}`;
 }
+function porPena(m,i){m.penas=m.penas.filter(p=>p.i!==i);m.penas.push({i,valendo:false})}
 // Ataques. A proteção segura uma parte de cada tiro ou golpe, até quebrar. Explosão passa direto
 function levarDano(c,m,vida,dor,semProt){
   const p=!semProt&&protDe(c,m),frases=[];
@@ -275,7 +292,9 @@ function levarDano(c,m,vida,dor,semProt){
 }
 const acharMembro=(id,nome)=>{
   const l=mesa.lista.flatMap(c=>c.membros.map(m=>({c,m}))).filter(x=>x.m.nome===nome);
-  return l.find(x=>x.c.id===id)||l[0];
+  // o nome pode ter ganhado número depois que o jogador escolheu o alvo
+  const c=mesa.lista.find(x=>x.id===id),so=c?.membros.length===1&&{c,m:c.membros[0]};
+  return l.find(x=>x.c.id===id)||so||l[0];
 };
 const textoAtaque=(quem,arma,alvo,{vida,dor,acertou,semProt})=>{
   const como=arma===DESARMADO?' desarmado':` com ${arma}`;
@@ -285,7 +304,7 @@ const textoAtaque=(quem,arma,alvo,{vida,dor,acertou,semProt})=>{
 // o que chega da ficha dos jogadores. vistos não volta no "Desfazer", para o mesmo ataque não valer duas vezes
 function receberAtaques(l){
   const n=v=>Math.min(20,Math.max(0,Math.floor(+v)||0));
-  const vale=x=>x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&x.luta===mesa.luta;
+  const vale=x=>x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
   const novos=l.filter(x=>x&&vale(x)&&!mesa.vistos.includes(x.id));
   if(!novos.length)return false;
   deFora(()=>mudar(()=>{
@@ -295,9 +314,12 @@ function receberAtaques(l){
       if(!c)return'';
       // o jogador descartou a carta de letra pela ficha dele
       if(x.descarte)return c.carta===x.descarte&&!c.descarte&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
+      // riscou os 6 de Dor na ficha: a penalidade já foi sorteada lá
+      if(x.pena!=null){if(!PENAS[x.pena])return'';porPena(c.membros[0],+x.pena);return`${c.nome} riscou os 6 de Dor na ficha e sofre ${PENAS[x.pena][0]} (${PENAS[x.pena][1]}).`}
+      const foraDaVez=mesa.vez!==c.id;
       const semAcao=!acoesDe(c,c.membros[0]),arma=String(x.arma||'').slice(0,40);gastarAcoes(c,c.membros[0],1);
       if(x.acertou&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
-      return textoAtaque(c.nome,arma,alvo,{vida:n(x.vida),dor:n(x.dor),acertou:!!x.acertou,semProt:ehBomba(arma)})+(semAcao?` ${c.nome} já não tinha Ações.`:'');
+      return textoAtaque(c.nome,arma,alvo,{vida:n(x.vida),dor:n(x.dor),acertou:!!x.acertou,semProt:ehBomba(arma)})+(semAcao?` ${c.nome} já não tinha Ações.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'');
     }).filter(Boolean).join(' ');
   }));
   return true;
@@ -312,9 +334,7 @@ function atacarCom(c,m){
     titulo:'Ataque de '+nome,armas:[['',[...minhas,DESARMADO]],['Outra arma',outras]],alvos:npc?grupos:grupos.reverse(),
     conta:arma=>{
       const x=contaAtaque(arma,danos[arma]||danoDaArma(arma),{viol:(npc?f.ndc:c.viol||0)+(c.descarte==='A'?1:0),fis:c.fis||0,nivel:c.nivel||1,habs:c.habs});
-      if(m.penas.some(p=>p.i===DESORIENTACAO&&p.valendo)){x.viol--;x.dicas.push('Desorientação: −1 no teste, já descontado.')}
-      if(m.sit===2&&!naMao(arma)){x.viol--;x.dicas.push('Cobertura completa: −1 para atirar, já descontado.')}
-      return x;
+      return descontar(x,arma,m.sit,m.penas.filter(p=>p.valendo).map(p=>p.i));
     },
     impede:arma=>fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&!acoesDe(c,m)?'Sem Ações nesta rodada.':'',
     nota:mesa.rodada?`Gasta 1 Ação. ${acoesDe(c,m)===1?'Resta 1':'Restam '+acoesDe(c,m)}.`:'As Ações só contam depois de começar o combate.',
@@ -364,8 +384,23 @@ function lerPersonagem(d){
     defesa:tem(e,'Fúria dos aflitos')?4:5,ncartas:1+(tem(e,'Coldre de sabão')?1:0)+(redimido?1:0),
     habs:[...new Set(e.habs)],nota:nota.join(' ')};
 }
+// A ficha guardada mudou desde que o personagem entrou ou foi atualizado? c.foto é como ela estava
+const fotoFicha=p=>({nome:p.nome,nivel:p.nivel,vida:p.vida,acoes:p.acoes,mov:p.mov,viol:p.viol,defesa:p.defesa,ncartas:p.ncartas,fis:p.fis,prot:p.prot,armas:(p.armas||[]).map(x=>x.nome).sort().join(', '),habs:[...(p.habs||[])].sort().join(', ')});
+const fotoAgora=ref=>{const f=acharFicha(ref);return f&&fotoFicha(lerPersonagem(f.p))};
+function oQueMudou(c){
+  const nova=c.ref&&fotoAgora(c.ref);if(!nova)return'';
+  const velha=c.foto||fotoFicha(c),l=[],num=[['nivel','nível'],['vida','Vida'],['acoes','Ações'],['mov','Movimentos'],['viol','Violência'],['defesa','Defesa']];
+  if(nova.nome!==velha.nome)l.push('nome');
+  num.forEach(([k,t])=>{if(nova[k]!==velha[k])l.push(`${t} de ${velha[k]??'?'} para ${nova[k]}`)});
+  if(nova.prot!==(velha.prot||''))l.push(nova.prot?`veste ${lerProtecao(nova.prot).nome}`:'sem proteção');
+  if(nova.armas!==velha.armas)l.push('armas');
+  if(nova.habs!==velha.habs)l.push('habilidades');
+  if(!l.length&&(nova.ncartas!==velha.ncartas||nova.fis!==velha.fis))l.push('atributos');
+  return l.join(', ');
+}
 function porPj({recebidos=[],gp=0,...p}){
   const ja=p.ref&&mesa.lista.find(c=>c.ref===p.ref);
+  p.foto=p.ref?fotoAgora(p.ref)||fotoFicha(p):null;
   mudar(()=>{
     // ensinada pelo Juiz, mas o jogador ainda não abriu o link
     if(ja?.ensinou){if(p.habs?.includes(SO_NPC))delete ja.ensinou;else p.habs=[...p.habs||[],SO_NPC]}
@@ -379,7 +414,7 @@ function porPj({recebidos=[],gp=0,...p}){
       // se o Juiz marcou por último, vale o que a proteção já segurou aqui
       const m=ja.membros[0];m.gp=ja.prot===p.prot&&(m.v||0)>(nuvem.uso(p.ref)?.v||0)?Math.max(m.gp||0,gp):gp;
       Object.assign(ja,p);m.nome=p.nome;return`${p.nome} já estava na mesa. A ficha foi atualizada.${ja.semFicha?` Falta o jogador anotar ${ja.semFicha} de Vida perdida em "Mudanças permanentes"; aqui já está descontado.`:''}`}
-    mesa.lista.push(base({tipo:'pj',...p,membros:[{...membro(p.nome),gp}]}));
+    mesa.lista.push(base({tipo:'pj',...p,membros:[{...membro(p.nome),gp,vt:Date.now(),ub:{dano:0,dor:0}}]}));
     return p.nome+' entrou.';
   });
 }
@@ -513,7 +548,7 @@ function campoTexto(rotulo,v,aoMudar){
 }
 function ajustarNpc(c,caixa){
   const grupo=c.membros.length>1;
-  if(grupo)caixa.append(campoTexto('Nome do grupo',c.nome,t=>{c.nome=t}));
+  if(grupo)caixa.append(campoTexto('Nome do grupo',c.nome,t=>{c.nome=nomeGrupo(t,[c])}));
   c.membros.forEach((m,i)=>{
     caixa.append(campoTexto(grupo?`Nome do ${i+1}º`:'Nome',m.nome,t=>{m.nome=t;if(!grupo)c.nome=t}));
     if(m.f)caixa.append(camposFicha(c,m.f,[m]));
@@ -546,6 +581,7 @@ function desenhaCombatente(c){
   topo.append(el('span',c.descarte?'fim':c.carta||'?','naipe'+(/[♥♦]/.test(c.carta)&&!c.descarte?' verm':'')),info,el('small',c.tipo==='npc'?misto(c)?'Grupo':(c.esp?'Especial ':'')+'NdC '+c.ndc:'Jogador','tipo'));
   topo.onclick=()=>{abertos.has(c.id)?abertos.delete(c.id):abertos.add(c.id);desenha()};
   topo.disabled=naVez;d.append(topo);
+  if(c.ref){const x=el('div',null,'mudou');x.dataset.id=c.id;d.append(x)}
   if(!aberto)return d;
   const corpo=el('div',null,'corpo'),mais=k=>c.descarte===k?1:0;
   if(c.tipo==='npc'){if(!misto(c))corpo.append(el('p',textoNpc(c,c)+(c.membros.length>1?' Vale para cada um.':'')))}
@@ -570,13 +606,16 @@ function desenhaCombatente(c){
   if(c.ref)aj.append(botao(c.livre?'Bloquear a criação de novo':'Liberar a criação',()=>mudar(()=>{c.livre=!c.livre;return c.livre?`${c.nome}: o jogador já pode editar a criação.`:`${c.nome}: a criação está bloqueada.`}),'sec'),
     el('small',c.livre?'O jogador pode mudar atributos, antecedentes, habilidades e a compra inicial.':'Enquanto está na Mesa, o jogador não muda a criação. Libere para corrigir um erro.'));
   if(c.tipo==='npc')aj.append(botao('Guardar '+c.nome+' para usar de novo',()=>guardarNpc({...c,q:c.membros.length,nomes:c.membros.map(m=>m.nome),fichas:misto(c)?c.membros.map(m=>m.f):null}),'sec'));
-  aj.append(botao('Tirar '+c.nome+' da mesa',()=>mudar(()=>{
-    if(naVez)passarVez();
-    mesa.lista=mesa.lista.filter(x=>x!==c);
+  aj.append(botao('Tirar '+c.nome+' da mesa',()=>{const tirar=()=>mudar(()=>{
+    if(mesa.vez===c.id)passarVez();
+    mesa.lista=mesa.lista.filter(x=>x.id!==c.id);
     if(mesa.vez===c.id)mesa.vez=null;
     if(!mesa.lista.length)mesa.rodada=0;
     return c.nome+' saiu da mesa.'+(c.tipo==='pj'&&(c.crimes||c.xp)?' Os crimes e o XP saíram junto: "Desfazer" traz de volta.':'');
-  }),'sec'));
+  });
+  if(c.tipo!=='pj')return tirar();
+  perguntar(`Tirar ${c.nome} da mesa?`,'O XP, os crimes, as Cartas de Sina e a Vida e a Dor marcadas aqui saem junto. A ficha do jogador não muda.','Tirar da mesa',tirar);
+  },'sec'));
   corpo.append(aj);d.append(corpo);return d;
 }
 function desenhaSina(){
@@ -667,8 +706,7 @@ $('avancar').onclick=()=>{
   mudar(()=>{
     if(mesa.rodada)return passarVez();
     mesa.rodada=1;mesa.luta=novoId();devolverAcoes();mesa.lista.forEach(c=>c.agiu=0);
-    abrirTurno(ordem().find(vivo));
-    return'Começou o combate.';
+    return['Começou o combate.',abrirTurno(ordem().find(vivo))].filter(Boolean).join(' ');
   });
   irParaVez();
 };

@@ -154,8 +154,7 @@ $('pdf').onclick=async()=>{
   try{
     const r=await fetch('sacramento.pdf');
     if(!r.ok)throw 0;
-    const url=URL.createObjectURL(new Blob([await preencher(await r.arrayBuffer())],{type:'application/pdf'}));
-    const l=document.createElement('a');l.href=url;l.download='ficha-sacramento.pdf';l.click();
+    baixar(await preencher(await r.arrayBuffer()),arquivoNome()+'-ficha-oficial.pdf','application/pdf');
     $('msg').textContent='Ficha baixada. Veja nos downloads do celular.';
   }catch(e){$('msg').textContent='Não foi possível gerar o PDF. Confira a internet e se o arquivo sacramento.pdf está no site.'}
 };

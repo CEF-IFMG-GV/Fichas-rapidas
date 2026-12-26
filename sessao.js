@@ -135,7 +135,7 @@ function desenhaNota(s){
 const resumoNpc=x=>x.fichas?`Grupo de ${x.q}: ${x.nomes.join(', ')}`:`${x.esp?'Especial, ':''}NdC ${x.ndc}, Vida ${x.vida}, ${plural(x.acoes,'Ação','Ações')}${x.q>1?x.soltos?`, ${x.q} separados`:`, grupo de ${x.q}`:''}${x.arma?`. ${x.arma}`:''}${x.prot?`. Veste ${lerProtecao(x.prot)?.nome}`:''}${x.nota?`. ${x.nota}`:''}`;
 function desenhaNpc(x){
   const l=el('div',null,'l'),t=el('div');t.append(el('b',x.nome),el('small',resumoNpc(x)));
-  const por=botao('Pôr no combate',()=>porNpc(x),'por'),tirar=botao('✕',()=>mudar(()=>{mesa.npcs=mesa.npcs.filter(y=>y.id!==x.id);return x.nome+' foi apagado dos guardados.'}),'sec');
+  const por=botao('Pôr no combate',()=>porNpc(x),'por'),tirar=botao('✕',()=>perguntar(`Apagar ${x.nome}?`,'Ele sai dos NPCs guardados. Quem já está no combate continua lá.','Apagar',()=>mudar(()=>{mesa.npcs=mesa.npcs.filter(y=>y.id!==x.id);return x.nome+' foi apagado dos guardados.'})),'sec');
   por.setAttribute('aria-label',`Pôr ${x.nome} no combate`);tirar.setAttribute('aria-label',`Apagar ${x.nome} dos guardados`);
   l.append(t,por,tirar);return l;
 }
@@ -168,5 +168,25 @@ $('fim-sessao').onclick=()=>perguntar(`Encerrar a sessão ${mesa.sessao}?`,'Soma
   mesa.sessao++;abertosSessao.add('nota'+mesa.sessao);
   return`Sessão ${s} encerrada. Veja abaixo quem já pode subir de nível.`;
 }));
+// Backup da Mesa em um arquivo, para quem joga sem o código da mesa ou quer guardar uma cópia
+$('mesa-backup').onclick=()=>baixar(JSON.stringify({tipo:'mesa-sacramento',mesa,notas}),`mesa-do-juiz-sessao-${mesa.sessao}.json`,'application/json');
+$('mesa-arquivo').onchange=async()=>{
+  const erro=()=>{$('aviso').textContent='Esse arquivo não é um backup da Mesa do Juiz.'};
+  let d;try{d=JSON.parse(await $('mesa-arquivo').files[0].text())}catch(e){}
+  $('mesa-arquivo').value='';
+  const m=d?.mesa,certa=d?.tipo==='mesa-sacramento'&&m?.v===1&&Array.isArray(m.lista)&&m.lista.every(c=>c&&typeof c.id==='string'&&typeof c.nome==='string'&&['pj','npc'].includes(c.tipo)&&typeof c.carta==='string'&&[c.cartas,c.habs,c.membros].every(Array.isArray)&&c.membros.length&&c.membros.every(x=>typeof x?.nome==='string'&&typeof x.dano==='number'&&typeof x.dor==='number'&&Array.isArray(x.penas)&&x.penas.every(p=>PENAS[p?.i])));
+  if(!certa)return erro();
+  perguntar('Restaurar este backup?',`A Mesa volta para a sessão ${+m.sessao||1} do arquivo, com ${plural(m.lista.length,'personagem ou NPC','personagens e NPCs')}. O que está na Mesa agora e as anotações são trocados.${nuvem.conta()?.juiz?' Muda em todos os seus aparelhos.':''}`,'Restaurar',()=>{
+    const antes=[CHAVE_JUIZ,CHAVE_NOTAS].map(k=>[k,localStorage.getItem(k)]);
+    try{
+      localStorage.setItem(CHAVE_JUIZ,JSON.stringify(m));localStorage.setItem(CHAVE_NOTAS,JSON.stringify(d.notas||{}));
+      nuvem.aoPuxarMesa();nuvem.mudou();$('aviso').textContent='Backup restaurado.';
+    }catch(e){
+      // arquivo estragado por dentro: volta como estava
+      antes.forEach(([k,v])=>v==null?localStorage.removeItem(k):localStorage.setItem(k,v));
+      nuvem.aoPuxarMesa();erro();
+    }
+  });
+};
 addEventListener('hashchange',()=>{desenha();scrollTo(0,0)});
 abertosSessao.add('nota'+mesa.sessao);

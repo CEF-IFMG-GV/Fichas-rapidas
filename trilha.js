@@ -1,7 +1,12 @@
 const CHAVE='sacramento-personagens';
 const $=id=>document.getElementById(id);
 function ler(){try{const l=JSON.parse(localStorage.getItem(CHAVE));return Array.isArray(l)?l:[]}catch(e){return[]}}
-let id=ler().at(-1)?.id,trilha=conferirTrilha(ler().at(-1)?.trilha),livre=!!trilha?.livre;
+// abre no personagem que veio da ficha, senão no último aberto lá, senão no último salvo
+function primeiro(){
+  const l=ler();let aberta;try{aberta=localStorage.getItem('sacramento-aberta')}catch(e){}
+  return l.find(x=>x.id===location.hash.slice(1))||l.find(x=>x.id===aberta)||l.at(-1);
+}
+let id=primeiro()?.id,trilha=conferirTrilha(primeiro()?.trilha),livre=!!trilha?.livre;
 const el=(tag,texto,classe)=>{const e=document.createElement(tag);if(texto)e.textContent=texto;if(classe)e.className=classe;return e};
 
 function gravar(){
