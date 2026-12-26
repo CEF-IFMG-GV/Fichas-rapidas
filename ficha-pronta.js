@@ -51,7 +51,6 @@ function meusAtaques(luta){
   if(!luta?.vistos)return[];
   return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
 }
-const acoesQueRestam=luta=>Math.max(0,luta.acoes[0]-meusAtaques(luta).filter(x=>!x.ja).length);
 const danoTxt=r=>[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boolean).join(' e ')||'nenhum dano';
 // marcou em outro aparelho, ou o Juiz marcou: mostra aqui também
 nuvem.aoPuxarMarcas=()=>{
@@ -178,36 +177,40 @@ function mudarParaSempre(q){
 }
 $('permalvo').onchange=()=>{$('permaviso').textContent='';desenhaPerm()};
 $('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarParaSempre(1);
-// Habilidades que atacam gastando Movimento, e por isso valem mesmo sem Ações
-const semAcaoVale=nome=>nome===DESARMADO&&todasHabs().includes('Punhos do Oriente')?'Punhos do Oriente: sem Ações, este ataque gasta 1 Movimento.':
-  nome==='Revólver'&&todasHabs().includes(SO_NPC)?`${SO_NPC}: sem Ações, só vale como o segundo tiro, gastando 1 Movimento.`:'';
+// Ações e Movimentos que restam, já contando os ataques que a Mesa ainda não recebeu
+function resta(luta){
+  const r={acoes:luta.acoes[0],mov:luta.mov[0],par:luta.par,habs:todasHabs()};
+  meusAtaques(luta).filter(x=>!x.ja).forEach(x=>{
+    const mov=x.gasto==='mov';mov?r.mov--:r.acoes--;
+    if(x.arma==='Revólver')r.par=Math.max(0,r.par+(mov?-1:1));
+  });
+  r.acoes=Math.max(0,r.acoes);r.mov=Math.max(0,r.mov);return r;
+}
 // por que não dá para atacar agora, ou '' se dá
 function porQueNao(nome){
   const{luta,ini}=nuvem.mesaDe(atual);if(!luta)return'O combate acabou.';
   const vez=ini?.ordem.find(y=>y.vez);
   if(ini&&!vez?.eu)return`Você não pode atacar agora: ${vez?`é a vez de ${vez.n}`:'não é a sua vez'}.`;
-  return acoesQueRestam(luta)||semAcaoVale(nome)?'':'Você não pode atacar: já gastou todas as Ações desta rodada.';
+  const r=resta(luta);if(pagarCom(nome,r).length)return'';
+  const comMov=nome===DESARMADO&&r.habs.includes(PUNHOS)||nome==='Revólver'&&r.habs.includes(SO_NPC)&&r.par>0;
+  return`Você não pode atacar: já gastou todas as Ações${comMov?' e os Movimentos':''} desta rodada.`;
 }
-function alertaAtaque(nome){
-  const{luta}=nuvem.mesaDe(atual),caido=entre(usoAtual().dano,99)>=calcCombate().vida;
-  return[caido&&'Ele está caído: veja com o Juiz antes de atacar.',!acoesQueRestam(luta)&&!porQueNao(nome)&&semAcaoVale(nome)].filter(Boolean).join(' ');
-}
+const alertaAtaque=()=>entre(usoAtual().dano,99)>=calcCombate().vida?'Ele está caído: veja com o Juiz antes de atacar.':'';
 // Ataque: com o personagem em combate na Mesa do Juiz, escolhe o alvo e o dano vai para lá. Sem isso, mostra o que rolar e o dano
 function atacarFicha(x,atirou){
   const e=efetivo(),luta=nuvem.mesaDe(atual).luta,ref=atual,nome=x.nome,fogo=!!atirou,bomba=ehBomba(nome);
-  const resta=luta?acoesQueRestam(luta):0;
   const alvos=t=>(luta?.alvos||[]).filter(y=>!!y.npc===t).map(y=>({v:y.c+'|'+y.n,nome:y.n}));
   abrirAtaque({
     titulo:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
     conta:()=>{const c=contaAtaque(nome,x.dano,{viol:e.n[7]+violDoAs(),fis:e.a[0],nivel:e.nivel,habs:e.habs});if(violDoAs())c.dicas.push('Ás descartado: +1 no teste, já somado.');return luta?descontar(c,nome,luta.sit,luta.penas.filter(p=>p[1]).map(p=>p[0])):c},
-    impede:()=>luta?porQueNao(nome):'',alerta:luta&&alertaAtaque(nome),
-    nota:luta?`Gasta 1 Ação. Pela Mesa do Juiz, ${resta===1?'resta 1':'restam '+resta} de ${luta.acoes[1]}. O dano vai direto para lá.`:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
+    impede:()=>luta?porQueNao(nome):'',alerta:luta&&alertaAtaque(),...(luta&&{gastos:arma=>pagarCom(arma,resta(luta))}),
+    nota:luta?(arma,gasto)=>{const r=resta(luta);return gasto?textoGasto(gasto,arma,[r.acoes,luta.acoes[1]],[r.mov,luta.mov[1]])+' O dano vai direto para a Mesa do Juiz.':''}:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
     solto:()=>fogo?'Atirei':bomba?'Usei':'',
     feito:r=>{
       if(ref!==atual)return;
       // a vez pode ter passado com a janela aberta
       const nao=luta&&porQueNao(nome);if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
-      if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id:novoId(),luta:luta.id,ref,c,n:n.join('|'),arma:nome,vida:r.vida,dor:r.dor,acertou:r.acertou})}
+      if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id:novoId(),luta:luta.id,ref,c,n:n.join('|'),arma:nome,vida:r.vida,dor:r.dor,acertou:r.acertou,...(r.gasto==='mov'&&{gasto:'mov'})})}
       if(fogo)atirou();
       if(bomba)tirarDaFicha([armas,x],null);
       if(luta&&!fogo&&!bomba)desenhaPronta();
@@ -242,7 +245,7 @@ function desenhaPronta(){
   };
   const aviso=el('p',null,'p');aviso.id='uso-aviso';aviso.setAttribute('role','status');
   const numeros=el('div',null,'numeros');
-  [['Defesa',c.defesa],['Movimentos',c.mov],luta?['Ações',`${acoesQueRestam(luta)} de ${luta.acoes[1]}`]:['Ações',c.acao],['Dinheiro',din(sobraGrana())]].forEach(([t,v])=>{const d=el('div');d.append(el('b',v),el('span',t));numeros.append(d)});
+  [['Defesa',c.defesa],['Movimentos',luta?`${resta(luta).mov} de ${luta.mov[1]}`:c.mov],['Ações',luta?`${resta(luta).acoes} de ${luta.acoes[1]}`:c.acao],['Dinheiro',din(sobraGrana())]].forEach(([t,v])=>{const d=el('div');d.append(el('b',v),el('span',t));numeros.append(d)});
   const carta=blocoCarta(),combate=quadro('Em combate',...(carta?[carta]:[]),numeros,
     medidor('Vida',`Vida: ${c.vida-dano} de ${c.vida}`,c.vida,dano,'vida',()=>ferir(1),()=>ferir(-1),dano<c.vida,dano>0),
     medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>{const{dor,junto}=vidaAgora();marcar({dor:Math.max(0,dor-1)},junto.trim())},doer,dor>0,dano<c.vida),aviso);

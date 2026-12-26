@@ -67,10 +67,19 @@ function contaAtaque(nome,dano,{viol=0,fis=0,nivel=1,habs=[]}){
   if(bomba)dicas.push('Com 1 no dado, explode na mão. Proteção não segura explosão. Se pegar mais gente, o Juiz marca nos outros.');
   return{modos,viol,na:bomba?7:0,semProt:bomba,dicas};
 }
-// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa}]]] ou null, nota, alerta (avisa sem impedir), solto, impede(arma), feito({arma,alvo,vida,dor,acertou,semProt})}
+// Com o que dá para pagar o ataque, começando pelo mais provável. par: tiros de revólver pagos com Ação que ainda não tiveram o segundo tiro
+const PUNHOS='Punhos do Oriente',GASTOS={acao:'1 Ação',mov:'1 Movimento'};
+function pagarCom(arma,{acoes,mov,par,habs}){
+  const l=acoes>0?['acao']:[];
+  if(mov>0&&arma===DESARMADO&&habs.includes(PUNHOS))l.push('mov');
+  if(mov>0&&arma==='Revólver'&&par>0&&habs.includes(SO_NPC))l.unshift('mov');
+  return l;
+}
+const textoGasto=(gasto,arma,acoes,mov)=>gasto==='mov'?`Gasta 1 Movimento, por ${arma===DESARMADO?PUNHOS:'ser o segundo tiro do '+SO_NPC}. Agora ${mov[0]===1?'resta 1':'restam '+mov[0]} de ${mov[1]}.`:`Gasta 1 Ação. Agora ${acoes[0]===1?'resta 1':'restam '+acoes[0]} de ${acoes[1]}.`;
+// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa}]]] ou null, nota (texto, ou função que recebe a arma e o gasto), gastos(arma) (lista de pagarCom), alerta (avisa sem impedir), solto, impede(arma), feito({arma,alvo,vida,dor,acertou,semProt})}
 function abrirAtaque(x){
   const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:''};
-  const zerar=()=>{const m=x.conta(e.arma).modos;e.modo=Math.min(e.modo,m.length-1);e.vida=m[e.modo].vida;e.dor=m[e.modo].dor};
+  const zerar=()=>{const m=x.conta(e.arma).modos;e.modo=Math.min(e.modo,m.length-1);e.vida=m[e.modo].vida;e.dor=m[e.modo].dor;e.gasto=x.gastos?.(e.arma)[0]};
   const escolher=(rotulo,grupos,valor,aoMudar)=>{
     const l=peca('label',rotulo),s=peca('select');
     grupos.forEach(([g,itens])=>{const onde=g?peca('optgroup'):s;itens.forEach(([v,t])=>onde.append(new Option(t,v)));if(g&&itens.length){onde.label=g;s.append(onde)}});
@@ -79,7 +88,7 @@ function abrirAtaque(x){
   };
   function acabar(acertou){
     d.close();
-    x.feito({arma:e.arma,alvo:e.alvo,vida:acertou?e.vida:0,dor:acertou?e.dor:0,acertou,semProt:x.conta(e.arma).semProt});
+    x.feito({gasto:e.gasto,arma:e.arma,alvo:e.alvo,vida:acertou?e.vida:0,dor:acertou?e.dor:0,acertou,semProt:x.conta(e.arma).semProt});
   }
   function desenhar(){
     const c=x.conta(e.arma),lista=(x.alvos||[]).flatMap(g=>g[1]),alvo=lista.find(y=>y.v===e.alvo),na=c.na||alvo?.defesa,impede=x.impede?.(e.arma);
@@ -96,7 +105,10 @@ function abrirAtaque(x){
       m.append(r,b('−',-1),b('+',1));linha.append(m);
     });
     corpo.append(peca('h3','Dano se acertar'),linha,...c.dicas.map(t=>peca('small',t)));
-    if(x.nota)corpo.append(peca('p',x.nota));
+    const formas=x.gastos?.(e.arma)||[];
+    if(formas.length>1)corpo.append(escolher('O que gastar',[['',formas.map(k=>[k,GASTOS[k]])]],e.gasto,v=>{e.gasto=v}));
+    const nota=typeof x.nota==='function'?x.nota(e.arma,e.gasto):x.nota;
+    if(nota)corpo.append(peca('p',nota));
     if(x.alerta)corpo.append(peca('p',x.alerta,'p'));
     if(impede)corpo.append(peca('p',impede,'p'));
     if(x.alvos){
