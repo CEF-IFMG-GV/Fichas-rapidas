@@ -93,7 +93,7 @@ dialog{width:min(420px,calc(100% - 32px));padding:16px;border:4px double var(--b
 .l button[aria-label]:not(.sec){border-color:var(--t);background:var(--t);color:var(--c)}
 button,.b,input,select,h3,.hab .nome,.comb .topo,.barra .p{font-variant-numeric:lining-nums!important}
 .quadro{margin:12px 0;padding:4px 12px 12px;border:2px solid var(--borda);background:var(--c)}.quadro p{margin:6px 0}
-.quadro .sec{background:var(--f)}.quadro .l{background:none;border-color:var(--fio)}#meus:not([open]){padding-bottom:4px}
+.quadro .sec{background:var(--f)}.quadro .l{background:none;border-color:var(--fio)}#meus:not([open]){padding-bottom:4px}#pessoas button{width:108px;font-size:1.1rem}#pessoas .l div{flex:1;min-width:0;overflow-wrap:anywhere}
 .escolhendo section,.escolhendo #passos,.escolhendo #guardar,.escolhendo #acoes{display:none}
 /* início */
 .jogo h2{margin:4px 0;font-size:1.7rem}

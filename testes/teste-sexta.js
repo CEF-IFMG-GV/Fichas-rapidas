@@ -70,6 +70,22 @@ const partes={
    [...document.querySelectorAll('.comb.vez button')].find(b=>/^Tirar .* da mesa$/.test(b.textContent)).click();return document.getElementById('aviso').textContent});
   assert.match(t,/saiu da mesa\..*sangrou/);
  },
+ async 'escolher o personagem na trilha'(){
+  const T={livre:false,base:0,passos:['0-0','0-1','0-2','0-3','0-4','0-5'],feito:[1,1,0,0,0,0],lac:{}};
+  const p=await ap('T',[h('heroi11111','Rosa',{trilha:T}),h('heroi22222','Bento'),h('heroi33333','')]);await p.goto(U+'trilha.html#heroi11111');
+  const titulo=()=>p.textContent('#quem>summary'),linha=n=>p.locator('#pessoas .l',{hasText:n});
+  assert.equal(await titulo(),'Personagem: Rosa');assert(!await p.isVisible('#pessoas'));await p.click('#quem>summary');
+  assert.match(await linha('Rosa').textContent(),/2 de 6 passos/);assert(await linha('Rosa').locator('button').isDisabled());assert.match(await linha('Bento').textContent(),/Ainda sem trilha/);
+  // o texto cabe no botão
+  assert(await p.evaluate(()=>[...document.querySelectorAll('#pessoas button')].every(b=>b.scrollWidth<=b.clientWidth)));
+  if(S)await p.screenshot({path:S+'/trilha-escolha.png'});
+  await linha('Bento').locator('button').click();assert.equal(await titulo(),'Personagem: Bento');assert(!await p.isVisible('#pessoas'));assert.equal(await p.locator('#minha .passo').count(),0);
+  // a trilha escolhida vai para o Bento, e a da Rosa fica como estava
+  await p.locator('#caminhos .nome').nth(1).click();const l=await salvas(p);assert.equal(l[1].trilha.base,1);assert.deepEqual(l[0].trilha,T);
+  await p.click('#quem>summary');assert.match(await linha('Bento').textContent(),/0 de 6 passos/);
+  await linha('Sem nome').locator('button').click();assert.equal(await titulo(),'Personagem: Sem nome');
+  const v=await ap('T2');await v.goto(U+'trilha.html');assert(!await v.isVisible('#quem'));assert(await v.isVisible('#sem'));
+ },
  async 'dinheiro e trilha'(){
   const p=await ap('D',[h('heroi11111','Rosa',{trilha:{livre:true,base:0,passos:['0-0','0-1','0-2','0-3','0-4','0-5'],feito:[1,1,1,1,1,1],lac:{}}})]);await p.goto(U+'sacramento.html#abre=heroi11111');
   const d=await p.evaluate(()=>{const i=document.getElementById('dinheiro'),o=[];for(const v of['','-9','80']){i.value=v;i.onchange();o.push([document.getElementById('aviso').textContent,sobraGrana()])}return o});
