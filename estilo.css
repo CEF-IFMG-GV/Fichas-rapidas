@@ -127,7 +127,7 @@ button,.b,input,select,h3,.hab .nome,.comb .topo,.barra .p{font-variant-numeric:
 .nuvens{width:100%;fill:#f0a35a!important;opacity:.45}[data-tema=noite] .nuvens{opacity:.14}
 .morros{background:url(cena.svg) bottom/100% no-repeat;transition:filter 1.4s}[data-tema=noite] .morros{filter:brightness(.5) saturate(.6)}
 .palco .voo{inset:20% 0 auto;height:10%}.voo svg{position:absolute;left:0;width:5.5%;stroke:#1d1712;stroke-width:3}[data-tema=noite] .voo{opacity:0}
-.palco .mato{inset:auto 0 5%;height:9%;transform:translateX(-10%)}.mato svg{position:absolute;left:0;bottom:0;height:100%;stroke:#8d5a2b;stroke-width:1.8}
+.palco .mato{inset:auto 0 5%;height:14%;transform:translateX(-10%)}.mato svg{position:absolute;left:0;bottom:0;height:100%}[data-tema=noite] .mato{opacity:.7}
 /* toque nos botões */
 button,.b,.porta{transition:transform .12s,opacity .2s}button:not(:disabled):active,.b:active,.porta:active{transform:scale(.97)}
 .selo{position:fixed;inset:0;z-index:9;display:grid;place-items:center;pointer-events:none}.selo b{padding:14px 26px;border:5px double #fdf5e3;border-radius:10px;background:var(--p);color:#fdf5e3;box-shadow:0 8px 30px #0008;font:400 2rem/1.2 Rye,Georgia,serif;text-align:center}
@@ -135,7 +135,7 @@ button,.b,.porta{transition:transform .12s,opacity .2s}button:not(:disabled):act
 @media(prefers-reduced-motion:no-preference){
 @view-transition{navigation:auto}
 .nuvens{animation:deriva 26s ease-in-out infinite alternate}.voo{animation:cruza 38s linear -14s infinite}.voo svg{animation:asas .9s ease-in-out infinite alternate}
-.mato{animation:cruza 17s linear 2s infinite}.mato svg{animation:rola 1.7s linear infinite}
+.mato{animation:cruza 17s linear 2s infinite}.mato svg{animation:rola 3.4s linear infinite}
 .alta .sol{animation:nasce 1.6s cubic-bezier(.2,.7,.3,1) backwards}[data-tema=noite] .alta .sol{animation:none}
 .jogo>*{animation:sobe .45s ease-out backwards}.jogo>:nth-child(3){animation-delay:.08s}.jogo>:nth-child(4){animation-delay:.16s}.jogo>:nth-child(5){animation-delay:.24s}.jogo>:nth-child(6){animation-delay:.32s}
 #meus[open]>:not(summary),.cat[open]>:not(summary){animation:sobe .25s ease-out}
@@ -144,7 +144,7 @@ dialog[open]{animation:sobe .25s ease-out}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @keyframes deriva{to{transform:translateX(5%)}}@keyframes cruza{from{transform:translateX(-10%)}to{transform:translateX(105%)}}
-@keyframes asas{to{transform:scaleY(.45)}}@keyframes rola{50%{transform:translateY(-45%) rotate(180deg)}to{transform:rotate(360deg)}}
+@keyframes asas{to{transform:scaleY(.45)}}@keyframes rola{14%{transform:translateY(-52%) rotate(110deg)}30%{transform:translateY(0) rotate(215deg)}40%{transform:translateY(-20%) rotate(290deg)}52%{transform:translateY(3%) rotate(370deg)}72%{transform:translateY(0) rotate(520deg)}84%{transform:translateY(-30%) rotate(620deg)}to{transform:rotate(720deg)}}
 @keyframes nasce{from{transform:translateY(120%)}}@keyframes sobe{from{opacity:0;transform:translateY(12px)}}
 .alta .lua{left:53%;top:40%}
 main{overflow-x:clip}
