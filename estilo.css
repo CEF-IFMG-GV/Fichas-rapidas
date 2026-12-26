@@ -51,7 +51,7 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .medida,.pena{display:flex;align-items:center;gap:8px}.medida>div,.pena p{flex:1;min-width:0}
 .medida button,.pena button{flex:none;width:48px;margin:4px 0;padding:0;font-size:1.3rem}
 .pips{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.pips i{width:14px;height:14px;border:2px solid var(--borda);border-radius:50%}
-.pips.vida .x{background:var(--v)}.pips.dor .x{background:var(--t)}
+.pips.vida .x{background:var(--v)}.pips.dor .x,.pips.acao i:not(.x){background:var(--t)}
 .pena{padding-left:8px;border:2px dashed var(--v);margin:6px 0}
 .l button.usar{width:64px;font-size:.9rem}
 
