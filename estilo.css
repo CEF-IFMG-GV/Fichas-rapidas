@@ -159,3 +159,8 @@ main{overflow-x:clip}
 .cena:not(.alta) .nuvens{inset:-130px 0 auto;height:auto}
 .cena:not(.alta) .mato{height:19%;bottom:1%}
 }
+/* botão do modo noite: sol ou lua */
+.cena #tema{flex:none;width:48px;height:48px;padding:10px;border-radius:50%}#tema svg{display:block;width:28px;height:28px;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+#tema g{transform-origin:12px 12px;transition:transform .5s,opacity .3s}.ico-lua{fill:#f4ecd2;stroke:#f4ecd2}.ico-sol{fill:#f8c95a;stroke:#f8c95a;opacity:0;transform:rotate(-120deg) scale(.3)}
+[data-tema=noite] .ico-sol{opacity:1;transform:none}[data-tema=noite] .ico-lua{opacity:0;transform:rotate(120deg) scale(.3)}
+@media(max-width:899px){.cena:not(.alta) .lua{left:39%}} /* no celular a lua do céu sai de trás do botão */
