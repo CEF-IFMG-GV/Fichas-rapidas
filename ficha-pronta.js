@@ -51,7 +51,12 @@ function meusAtaques(luta){
   if(!luta?.vistos)return[];
   return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
 }
-const danoTxt=r=>[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boolean).join(' e ')||'nenhum dano';
+// "Revólver, 3 ataques: 2 acertos em Zé (2 de Vida) e 1 erro"
+function textoMeuAtaque(x){
+  const{golpes,erros}=desempacotar(x),q=golpes.length+erros,arma=x.arma===DESARMADO?(q>1?'desarmado':'ataque desarmado'):x.arma;
+  if(q===1)return`${arma}, ${golpes.length?`acertou ${x.n}, ${danoTxt(golpes[0])}`:'errou'}`;
+  return`${arma}, ${q} ataques: ${[golpes.length&&`${quantos(golpes.length,'acerto','acertos')} em ${x.n} (${danoTxt(somaDano(golpes))})`,erros&&quantos(erros,'erro','erros')].filter(Boolean).join(' e ')}`;
+}
 // marcou em outro aparelho, ou o Juiz marcou: mostra aqui também
 nuvem.aoPuxarMarcas=()=>{
   if(!$('fim').children.length)return;
@@ -180,10 +185,7 @@ $('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarPa
 // Ações e Movimentos que restam, já contando os ataques que a Mesa ainda não recebeu
 function resta(luta){
   const r={acoes:luta.acoes[0],mov:luta.mov[0],par:luta.par,habs:todasHabs()};
-  meusAtaques(luta).filter(x=>!x.ja).forEach(x=>{
-    const mov=x.gasto==='mov';mov?r.mov--:r.acoes--;
-    if(x.arma==='Revólver')r.par=Math.max(0,r.par+(mov?-1:1));
-  });
+  meusAtaques(luta).filter(x=>!x.ja).forEach(x=>desempacotar(x).gastos.forEach(g=>gastarUm(r,x.arma,g)));
   r.acoes=Math.max(0,r.acoes);r.mov=Math.max(0,r.mov);return r;
 }
 // por que não dá para atacar agora, ou '' se dá
@@ -197,21 +199,23 @@ function porQueNao(nome){
 }
 const alertaAtaque=()=>entre(usoAtual().dano,99)>=calcCombate().vida?'Ele está caído: veja com o Juiz antes de atacar.':'';
 // Ataque: com o personagem em combate na Mesa do Juiz, escolhe o alvo e o dano vai para lá. Sem isso, mostra o que rolar e o dano
-function atacarFicha(x,atirou){
+// atirou(quantos) tira as balas da arma, que tem balas
+function atacarFicha(x,atirou,balas){
   const e=efetivo(),luta=nuvem.mesaDe(atual).luta,ref=atual,nome=x.nome,fogo=!!atirou,bomba=ehBomba(nome);
   const alvos=t=>(luta?.alvos||[]).filter(y=>!!y.npc===t).map(y=>({v:y.c+'|'+y.n,nome:y.n}));
   abrirAtaque({
     titulo:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
     conta:()=>{const c=contaAtaque(nome,x.dano,{viol:e.n[7]+violDoAs(),fis:e.a[0],nivel:e.nivel,habs:e.habs});if(violDoAs())c.dicas.push('Ás descartado: +1 no teste, já somado.');return luta?descontar(c,nome,luta.sit,luta.penas.filter(p=>p[1]).map(p=>p[0])):c},
-    impede:()=>luta?porQueNao(nome):'',alerta:luta&&alertaAtaque(),...(luta&&{gastos:arma=>pagarCom(arma,resta(luta))}),
-    nota:luta?(arma,gasto)=>{const r=resta(luta);return gasto?textoGasto(gasto,arma,[r.acoes,luta.acoes[1]],[r.mov,luta.mov[1]])+' O dano vai direto para a Mesa do Juiz.':''}:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
-    solto:()=>fogo?'Atirei':bomba?'Usei':'',
+    impede:()=>luta?porQueNao(nome):'',alerta:luta&&alertaAtaque(),...(luta&&{recursos:()=>resta(luta)}),balas:()=>fogo?balas:null,
+    nota:luta?(arma,gastos)=>{const r=resta(luta);return textoGasto(gastos,arma,[r.acoes,luta.acoes[1]],[r.mov,luta.mov[1]])+' O dano vai direto para a Mesa do Juiz.'}:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
+    solto:(arma,q)=>fogo?q>1?`Dei ${q} tiros`:'Atirei':bomba?'Usei':'',
     feito:r=>{
       if(ref!==atual)return;
       // a vez pode ter passado com a janela aberta
-      const nao=luta&&porQueNao(nome);if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
-      if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id:novoId(),luta:luta.id,ref,c,n:n.join('|'),arma:nome,vida:r.vida,dor:r.dor,acertou:r.acertou,...(r.gasto==='mov'&&{gasto:'mov'})})}
-      if(fogo)atirou();
+      const q=r.golpes.length+r.erros,pagos=luta&&q>1?planejar(nome,q,resta(luta)).length:q;
+      const nao=luta&&(porQueNao(nome)||(pagos<q?`Agora só dá para fazer ${quantos(pagos,'ataque','ataques')}.`:''));if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
+      if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id:novoId(),luta:luta.id,ref,c,n:n.join('|'),arma:nome,...empacotar(r)})}
+      if(fogo)atirou(q);
       if(bomba)tirarDaFicha([armas,x],null);
       if(luta&&!fogo&&!bomba)desenhaPronta();
     }
@@ -256,7 +260,7 @@ function desenhaPronta(){
     if(l.length){const d=el('div',null,'minhas-penas');d.append(el('b','Marcado pelo Juiz'),...l.map(t=>el('p',t)));combate.append(d)}
     const x=meusAtaques(luta).at(-1);
     if(x){
-      const t=`${x.arma===DESARMADO?'ataque desarmado':x.arma}, ${x.acertou?`acertou ${x.n}, ${danoTxt(x)}`:'errou'}`;
+      const t=textoMeuAtaque(x);
       combate.append(el('p',x.ja?`A Mesa do Juiz recebeu: ${t}.`:`Mandando para a Mesa do Juiz: ${t}. Chega sozinho quando houver internet e a Mesa dele estiver aberta.`,x.ja?'':'p'));
     }
   }
@@ -293,7 +297,7 @@ function desenhaPronta(){
       const p=el('div',null,'pips bala');p.setAttribute('role','img');p.setAttribute('aria-label',`${qual}: ${cabe-gastas} de ${cabe} balas`);
       for(let i=0;i<cabe;i++)p.append(el('i',null,i<cabe-gastas?'x':''));
       const desenho=()=>$('fim').querySelectorAll('.arma')[n];
-      const b=el('div',null,'dupla igual'),atirar=botao('Atirar',()=>atacarFicha(x,()=>{por(gastas+1);disparo(desenho().querySelectorAll('.bala i')[cabe-gastas-1]);animar(desenho(),'coice')}),'sec'),
+      const b=el('div',null,'dupla igual'),atirar=botao('Atirar',()=>atacarFicha(x,q=>{por(gastas+q);const l=desenho().querySelectorAll('.bala i');for(let i=1;i<=q;i++)disparo(l[cabe-gastas-i]);animar(desenho(),'coice')},cabe-gastas),'sec'),
         recarregar=botao('Recarregar',()=>{const pos=recarregarArma(gastas,municaoDe(x.nome),por);if(pos==null)return;desenho().querySelectorAll('.bala i').forEach((x,i)=>{if(i>=cabe-gastas&&i<cabe-pos)animar(x,'pulo',(i-cabe+gastas)*70)})},'sec');
       atirar.disabled=gastas>=cabe;recarregar.disabled=!gastas;
       atirar.setAttribute('aria-label','Atirar com '+qual);recarregar.setAttribute('aria-label','Recarregar '+qual);
