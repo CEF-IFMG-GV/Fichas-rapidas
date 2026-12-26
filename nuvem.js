@@ -231,12 +231,12 @@ const nuvem=(()=>{
       const t=tentar.find(x=>!usadas.has(x))||a;usadas.add(t);return t;
     });
   }
-  // o mapa de combate para as fichas. o: um número por quadro (12 por linha), b: os bonecos que estão nele. Surpresa de NPC não vai
+  // o mapa de combate para as fichas. t: colunas e linhas, o: um número por quadro, b: os bonecos que estão nele. Surpresa de NPC não vai
   function mapaDaMesa(m,l,ids){
-    const n=[10,14,20].includes(m.mapa?.linhas)?m.mapa.linhas:14,obj=m.mapa?.obj||{},todos=l.flatMap(c=>c.membros.map(x=>({c,x}))),s=siglas(todos.map(o=>o.x.nome));
-    const b=todos.flatMap(({c,x},i)=>Array.isArray(x.em)&&x.em[1]<n?[{p:x.em,s:s[i],n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(x.sit&&(c.tipo==='pj'||x.sit<3)&&{sit:x.sit}),...(m.vez===c.id&&{vez:1}),...(x.morto&&{fora:1}),...(ids.includes(c.ref)&&{ref:c.ref})}]:[]);
+    const ate30=(v,padrao)=>Number.isInteger(v)&&v>0&&v<=30?v:padrao,t=[ate30(m.mapa?.colunas,12),ate30(m.mapa?.linhas,14)],obj=m.mapa?.obj||{},todos=l.flatMap(c=>c.membros.map(x=>({c,x}))),s=siglas(todos.map(o=>o.x.nome));
+    const b=todos.flatMap(({c,x},i)=>Array.isArray(x.em)&&x.em[0]<t[0]&&x.em[1]<t[1]?[{p:x.em,s:s[i],n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(x.sit&&(c.tipo==='pj'||x.sit<3)&&{sit:x.sit}),...(m.vez===c.id&&{vez:1}),...(x.morto&&{fora:1}),...(ids.includes(c.ref)&&{ref:c.ref})}]:[]);
     if(!b.length)return null;
-    return{n,o:Array.from({length:12*n},(_,i)=>({parcial:1,completa:2,parede:3,escolha:4})[obj[i%12+','+Math.floor(i/12)]]||0).join(''),b};
+    return{t,o:Array.from({length:t[0]*t[1]},(_,i)=>({parcial:1,completa:2,parede:3,escolha:4})[obj[i%t[0]+','+Math.floor(i/t[0])]]||0).join(''),b};
   }
   // o que as fichas de uma pessoa precisam saber da Mesa: quais estão nela, com a criação bloqueada, e em quem dá para bater. Só nomes
   // ataques: os ids que essa pessoa mandou, para a ficha dela saber quais já chegaram

@@ -54,7 +54,7 @@ function listaOrdem(){
 }
 // o mapa que o Juiz montou, só para ver. Quem está fora do mapa não aparece
 const LUGARES=['','parcial','completa','parede','escolha'];
-const possoEscolher=m=>{const y=m?.b.find(y=>y.eu);return!!y&&!y.fora&&y.sit!==3&&LUGARES[m.o[y.p[1]*COLUNAS+y.p[0]]]==='escolha'};
+const possoEscolher=m=>{const y=m?.b.find(y=>y.eu);return!!y&&!y.fora&&y.sit!==3&&LUGARES[m.o[y.p[1]*m.t[0]+y.p[0]]]==='escolha'};
 function escolherCobertura(luta,sit){
   const ref=atual,d=peca('div',null,'minha-cobertura'),b=peca('div',null,'dupla igual');
   const indo=nuvem.ataques().filter(x=>x.ref===ref&&x.luta===luta.id&&x.cobre&&!luta.vistos.includes(x.id)).at(-1),qual=indo?indo.cobre:sit;
@@ -65,10 +65,10 @@ function verMapa(){
   const luta=nuvem.mesaDe(atual).luta,m=luta?.mapa,aberta=document.getElementById('mapa-combate');
   if(!m)return aberta?.close();
   const rola=aberta?.open?aberta.scrollTop:0,{d,corpo}=janela('mapa-combate','Mapa do combate'),mapa=peca('div'),eu=m.b.find(y=>y.eu),lista=peca('div',null,'quem-lista');
-  mapa.id='mapa';mapa.className='so-ver';mapa.style.setProperty('--linhas',m.n);mapa.setAttribute('aria-hidden','true');
-  [...m.o].forEach((t,i)=>{if(LUGARES[t])mapa.append(desenhaLugar(i%COLUNAS,Math.floor(i/COLUNAS),LUGARES[t],m.n))});
+  mapa.id='mapa';mapa.className='so-ver';medirMapa(mapa,m.t);mapa.setAttribute('aria-hidden','true');
+  [...m.o].forEach((t,i)=>{if(LUGARES[t])mapa.append(desenhaLugar(i%m.t[0],Math.floor(i/m.t[0]),LUGARES[t],m.t))});
   [...m.b].sort((x,y)=>(y.fora||0)-(x.fora||0)).forEach(y=>{
-    const b=noQuadro(peca('span',y.s,`boneco ${y.npc?'npc':'jogador'}${y.eu?' escolhido':''}${y.vez?' vez':''}${y.fora?' caido':''}`),...y.p,m.n);
+    const b=noQuadro(peca('span',y.s,`boneco ${y.npc?'npc':'jogador'}${y.eu?' escolhido':''}${y.vez?' vez':''}${y.fora?' caido':''}`),...y.p,m.t);
     if(y.sit&&!y.fora)b.append(peca('small',['','+1','+2','!'][y.sit]));mapa.append(b);
   });
   m.b.forEach(y=>{

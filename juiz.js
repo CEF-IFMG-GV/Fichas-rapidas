@@ -38,7 +38,7 @@ const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
 // Estado. rodada 0 = preparação
 const CHAVE_JUIZ='sacramento-juiz';
-const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,mapa:{linhas:14,obj:{}},
+const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,mapa:{colunas:12,linhas:14,obj:{}},
   base:{nome:'',caixa:0,npcs:[],prazo:0,sina:0,saidas:0,seguidas:0,fase:null}});
 let mesa=novo();
 function lerMesa(){mesa=novo();try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}}
