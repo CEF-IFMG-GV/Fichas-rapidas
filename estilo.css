@@ -148,3 +148,14 @@ dialog[open]{animation:sobe .25s ease-out}
 @keyframes nasce{from{transform:translateY(120%)}}@keyframes sobe{from{opacity:0;transform:translateY(12px)}}
 .alta .lua{left:53%;top:40%}
 main{overflow-x:clip}
+/* no computador a cidade ocupa a largura toda (desenhos feitos à parte: cidade*.svg e as janelas acesas, luzes*.svg) */
+@media(min-width:900px){
+.cena:not(.alta) .palco>div{width:100%;height:100%;right:0;aspect-ratio:auto}
+.cena:not(.alta) .palco::after{background:linear-gradient(90deg,color-mix(in srgb,var(--alto) 62%,transparent),color-mix(in srgb,var(--alto) 45%,transparent) 26%,transparent 58%)}
+.cena:not(.alta) .morros{background:url(cidade.svg) center bottom/auto 100% repeat-x}
+.alta .morros{background:url(cidade-inicio.svg) bottom/100% no-repeat,url(cena.svg) bottom/100% no-repeat}
+.palco>div::after{content:"";position:absolute;inset:0;background:url(luzes.svg) center bottom/auto 100% repeat-x;opacity:.85}.alta .palco>div::after{background:url(luzes-inicio.svg) bottom/100% no-repeat}
+.cena:not(.alta) .sol{left:calc(50% + min(250px,16cqw));top:8%;width:130px}.cena:not(.alta) .lua{left:calc(50% + min(270px,17cqw));top:10%;width:62px}
+.cena:not(.alta) .nuvens{inset:-130px 0 auto;height:auto}
+.cena:not(.alta) .mato{height:19%;bottom:1%}
+}
