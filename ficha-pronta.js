@@ -1,16 +1,17 @@
 // A ficha pronta, para usar na sessão: Vida, Dor e balas são marcadas com um toque.
-// As marcas não mudam a ficha. Quem está em uma mesa manda junto, para o Juiz ver (nuvem.js): {id: {dano, dor, montaria, tiros:{arma: [gastas]}, q: hora}}
+// As marcas não mudam a ficha. Quem está em uma mesa manda junto, para o Juiz ver (nuvem.js): {id: {dano, dor, montaria, tiros:{arma: [gastas]}, q: hora, v: hora da Vida e da Dor}}
 const USO='sacramento-uso';
 const lerUso=()=>{try{const u=JSON.parse(localStorage.getItem(USO));return u&&typeof u==='object'&&!Array.isArray(u)?u:{}}catch(e){return{}}};
 const usoAtual=()=>({dano:0,dor:0,montaria:0,tiros:{},...lerUso()[atual]});
 function marcar(mudanca,texto=''){
-  const u=lerUso();const a=usoAtual();u[atual]={...a,...mudanca,q:Math.max(Date.now(),(a.q||0)+1)};
+  const u=lerUso();const a=usoAtual(),q=Math.max(Date.now(),(a.q||0)+1);
+  u[atual]={...a,...mudanca,q,v:'dano'in mudanca||'dor'in mudanca?Math.max(q,(nuvem.doJuiz(atual)?.v||0)+1):a.v||0};
   try{localStorage.setItem(USO,JSON.stringify(u));nuvem.mudou(1500)}catch(e){texto='Este navegador não deixou guardar as marcas.'}
   const foco=document.activeElement?.getAttribute('aria-label');
   desenhaPronta();$('uso-aviso').textContent=texto;
   if(foco)[...$('fim').querySelectorAll('[aria-label]')].find(x=>x.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
-// marcou em outro aparelho: mostra aqui também
+// marcou em outro aparelho, ou o Juiz marcou: mostra aqui também
 nuvem.aoPuxarMarcas=()=>{if($('fim').children.length)desenhaPronta()};
 const contarBalas=q=>q+(q===1?' bala':' balas');
 // põe na arma o que houver guardado. Devolve quantas balas ainda faltam, ou null se nada mudou
@@ -57,7 +58,7 @@ function sugerirVenda(){
 // Itens que curam (pág. 64 e 65). Cada um apaga círculos de dano (Vida), dor ou montaria
 const CURAS=[
   [/^Adrenalina/,{o:'dano',q:3,texto:'Gasta 1 Ação de Combate e cura 3 de Vida na hora. Depois do combate, perde 1 Ação de Combate e 1 Movimento até descansar.'}],
-  [/^Cânfora/,{o:'dor',q:1,texto:'Gasta 1 Ação de Combate e cura 1 de Dor.'}],
+  [/^Cânfora/,{o:'dano',q:1,texto:'Gasta 1 Ação de Combate e cura 1 de Vida.'}],
   [/^Unguento/,{o:'dano',q:1,texto:'Usado durante o descanso, cura 1 de Vida.'}],
   [/^Pomada de cavalo/,{o:'montaria',q:3,texto:'Usada durante o descanso, cura 3 de Vida da montaria.'}],
   [/^Tônico milagroso/,{o:'dano',q:3,nao:'Carta vermelha: não curou',texto:'Faça um Teste de Sorte com uma carta. Se for preta, cura 3 de Vida na hora. Se for vermelha, não cura e o personagem fica envenenado.'}]];
@@ -150,6 +151,10 @@ function desenhaPronta(){
   const combate=quadro('Em combate',numeros,
     medidor('Vida',`Vida: ${c.vida-dano} de ${c.vida}`,c.vida,dano,'vida',()=>ferir(1),()=>ferir(-1),dano<c.vida,dano>0),
     medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>marcar({dor:dor-1}),doer,dor>0,dano<c.vida),aviso);
+  // o Juiz marcou por último: o jogador atualiza com um toque
+  const j=nuvem.doJuiz(atual),jDano=limite(j?.dano,c.vida),jDor=limite(j?.dor,5);
+  if(j&&j.v>(u.v||0)&&(jDano!==dano||jDor!==dor))combate.append(el('p',`O Juiz marcou: Vida ${c.vida-jDano} de ${c.vida}, Dor ${jDor} de 6.`,'p'),
+    botao('Atualizar com o que o Juiz marcou',()=>marcar({dano:jDano,dor:jDor},jDano>=c.vida?'Caiu! Faça o Teste de Morte com o Juiz.':'Vida e Dor atualizadas.')));
   if(dano||dor||danoMont)combate.append(botao('Limpar Vida e Dor',()=>{if(confirm('A Vida volta ao máximo e a Dor zera. As balas ficam como estão. Limpar?'))marcar({dano:0,dor:0,montaria:0})},'sec'));
   const protecoes=minhasProtecoes(itens),vestida=protecao();
   // muda a proteção guardada na ficha

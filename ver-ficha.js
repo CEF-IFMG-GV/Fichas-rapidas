@@ -45,7 +45,8 @@ function desenhaMarcas(){
   document.querySelectorAll('.marcas').forEach(d=>{
     const c=mesa.lista.find(x=>x.id===d.dataset.id),u=c&&nuvem.uso(c.ref);
     d.replaceChildren();if(!u)return;
-    const m=c.membros[0],max=vidaMax(c,m),dano=Math.min(max,u.dano),dor=Math.min(5,u.dor);
+    const m=c.membros[0];if(u.v<(m.v||0))return; // o Juiz marcou depois
+    const max=vidaMax(c,m),dano=Math.min(max,u.dano),dor=Math.min(5,u.dor);
     if(dano===Math.min(max,m.dano)&&dor===m.dor)return;
     const b=botao('Usar o que o jogador marcou',()=>mudar(()=>{m.dor=dor;m.dano=dano;const t=ferir(c,m,0);return`${m.nome} ficou como na ficha do jogador. ${t}`}),'sec');
     b.setAttribute('aria-label','Usar o que o jogador marcou em '+c.nome);

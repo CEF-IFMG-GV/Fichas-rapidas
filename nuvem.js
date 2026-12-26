@@ -7,7 +7,7 @@ const nuvem=(()=>{
   const BANCO='https://fichas-rapidas-default-rtdb.firebaseio.com';
   const CONTAS='https://identitytoolkit.googleapis.com/v1/accounts:';
   const RENOVAR='https://securetoken.googleapis.com/v1/token';
-  const FICHAS='sacramento-personagens',MESA='sacramento-juiz',NOTAS='sacramento-juiz-notas',GRUPO='sacramento-grupo',CONTA='sacramento-nuvem',USO='sacramento-uso';
+  const FICHAS='sacramento-personagens',MESA='sacramento-juiz',NOTAS='sacramento-juiz-notas',GRUPO='sacramento-grupo',CONTA='sacramento-nuvem',USO='sacramento-uso',AVISOS='sacramento-do-juiz';
   // as marcas de Vida, Dor e balas vão em um registro só, ao lado das fichas da pessoa
   const MARCAS='marcas';
   const ID=/^[a-z0-9]{6,20}$/;
@@ -115,7 +115,8 @@ const nuvem=(()=>{
   // Sincronizar. base guarda a versão (m) e o resumo (h) do que este aparelho e a mesa tinham em comum.
   // Só um lado mudou: vale ele. Os dois mudaram: a ficha vira duas, e na Mesa do Juiz quem escolhe é o Juiz.
   // O banco só aceita quem parte da versão que está lá (b), então um aparelho atrasado não apaga nada.
-  let situacao='',conflito=false,puxando=null;
+  let situacao='',conflito=false,puxando=[];
+  const calar=()=>{puxando.forEach(f=>f.close());puxando=[]};
   const dizer=t=>{situacao=t;desenhar()};
   const versao=m=>Math.max(Date.now(),(m||0)+1);
   const textoMesa=()=>JSON.stringify({mesa:lerJson(MESA),notas:lerJson(NOTAS)||{}});
@@ -160,10 +161,10 @@ const nuvem=(()=>{
   // marcas de uma ficha, conferidas: podem ter vindo de outro aparelho
   function lerMarca(x){
     const n=v=>Math.max(0,Math.floor(+v)||0),t=x?.tiros&&typeof x.tiros==='object'&&!Array.isArray(x.tiros)?x.tiros:{};
-    return{dano:n(x?.dano),dor:n(x?.dor),montaria:n(x?.montaria),tiros:Object.fromEntries(Object.entries(t).filter(([,l])=>Array.isArray(l)).map(([k,l])=>[k,l.map(n)])),q:n(x?.q)};
+    return{dano:n(x?.dano),dor:n(x?.dor),montaria:n(x?.montaria),v:n(x?.v??x?.q),tiros:Object.fromEntries(Object.entries(t).filter(([,l])=>Array.isArray(l)).map(([k,l])=>[k,l.map(n)])),q:n(x?.q)};
   }
   function lerMarcas(r){try{const d=JSON.parse(r.d);return d.uso&&typeof d.uso==='object'?d.uso:{}}catch(e){return{}}}
-  // em cada ficha vale a marcação mais recente (q é a hora dela)
+  // em cada ficha vale a marcação mais recente. q é a hora da última marca, e v a da última de Vida ou Dor
   async function sincronizarMarcas(c,tk,r){
     const la=r?lerMarcas(r):{},aqui=lerJson(USO)||{},junto={...aqui},vao={};
     let puxou=false;
@@ -172,6 +173,25 @@ const nuvem=(()=>{
     lista(FICHAS).map(p=>p?.id).filter(id=>ID.test(id)&&junto[id]).sort().forEach(id=>{vao[id]=lerMarca(junto[id])});
     const d=JSON.stringify({uso:vao});
     if(d!==r?.d&&(r||Object.keys(vao).length))await enviar(c,tk,`fichas/${c.uid}/${MARCAS}`,r,{d});
+  }
+  // Vida e Dor que o Juiz marcou no combate vão para um registro de cada jogador: {uso:{ficha:{dano, dor, v}}}
+  // regra do banco ainda sem esta parte: segue sem ela, e o resto continua funcionando
+  const seDeixar=p=>p.catch(e=>{if(e.tipo!=='negado')throw e;return null});
+  const marcaDoJuiz=(l,id)=>{const m=(Array.isArray(l)?l:[]).find(x=>x?.tipo==='pj'&&x.ref===id)?.membros?.[0];return m?.v?{dano:m.dano,dor:m.dor,v:m.v}:null};
+  async function avisarJogadores(c,tk,tudo){
+    const l=lerJson(MESA)?.lista;
+    for(const[uid,fichas]of Object.entries(tudo.fichas||{})){
+      if(uid===c.uid)continue;
+      const r=tudo.avisos?.[uid],uso={};
+      Object.keys(fichas).filter(id=>fichas[id].d).sort().forEach(id=>{const m=marcaDoJuiz(l,id);if(m)uso[id]=m});
+      const d=JSON.stringify({uso});
+      if(d!==r?.d&&(r||Object.keys(uso).length))await seDeixar(enviar(c,tk,'avisos/'+uid,r,{d}));
+    }
+  }
+  function lerAvisos(r){
+    const t=JSON.stringify(r?lerMarcas(r):{});
+    if(t===(localStorage.getItem(AVISOS)||'{}'))return;
+    por(AVISOS,t);api.aoPuxarMarcas?.();
   }
   function usarMesa(r){
     const d=JSON.parse(r.d);
@@ -219,7 +239,12 @@ const nuvem=(()=>{
           atualizarGrupo(c,tudo);
           await sincronizarMinhas(c,tk,tudo.fichas?.[c.uid]||{});
           await sincronizarMesa(conta(),tk,tudo.juiz,escolha);
-        }else await sincronizarMinhas(c,tk,await banco(`${c.codigo}/fichas/${c.uid}`,'GET',undefined,tk)||{});
+          if(!conflito)await avisarJogadores(c,tk,tudo);
+        }else{
+          const[fichas,avisos]=await Promise.all([banco(`${c.codigo}/fichas/${c.uid}`,'GET',undefined,tk),seDeixar(banco(`${c.codigo}/avisos/${c.uid}`,'GET',undefined,tk))]);
+          await sincronizarMinhas(c,tk,fichas||{});
+          lerAvisos(avisos);
+        }
         negadas=0;dizer(conflito?'':'Tudo salvo na mesa.');
         return!conflito;
       }catch(e){
@@ -238,18 +263,23 @@ const nuvem=(()=>{
   // Ouvir a mesa enquanto a página está aberta e à vista
   let vez=0;
   async function ouvir(){
-    const eu=++vez;puxando?.close();puxando=null;
+    const eu=++vez;calar();
     const c=conta();if(!c||document.hidden||!window.EventSource)return;
     let tk;try{tk=await token()}catch(e){return}
     if(eu!==vez)return;
-    const f=puxando=new EventSource(`${BANCO}/mesas/${c.codigo}${c.juiz?'':'/fichas/'+c.uid}.json?auth=${tk}`);
-    const refazer=()=>{f.close();if(eu===vez)setTimeout(()=>{if(eu===vez)ouvir()},10000)};
-    f.addEventListener('put',()=>mudou(300));f.addEventListener('patch',()=>mudou(300));
-    f.addEventListener('auth_revoked',()=>{senha=null;refazer()});f.addEventListener('cancel',refazer);f.onerror=refazer;
+    const refazer=()=>{if(eu!==vez)return;const x=++vez;calar();setTimeout(()=>{if(x===vez)ouvir()},10000)};
+    // o jogador ouve as fichas dele e o que o Juiz marcou. Se o banco não deixar ouvir os avisos, fica só com as fichas
+    (c.juiz?['']:['/fichas/'+c.uid,'/avisos/'+c.uid]).forEach((caminho,i)=>{
+      const f=new EventSource(`${BANCO}/mesas/${c.codigo}${caminho}.json?auth=${tk}`);let abriu=!i;
+      puxando.push(f);f.onopen=()=>{abriu=true};
+      f.addEventListener('put',()=>mudou(300));f.addEventListener('patch',()=>mudou(300));
+      f.addEventListener('auth_revoked',()=>{senha=null;refazer()});f.addEventListener('cancel',()=>i?f.close():refazer());
+      f.onerror=()=>abriu?refazer():f.close();
+    });
   }
   document.addEventListener('visibilitychange',()=>{
     if(!conta())return;
-    if(document.hidden){vez++;puxando?.close();puxando=null}else ouvir();
+    if(document.hidden){vez++;calar()}else ouvir();
     sincronizar();
   });
   addEventListener('online',()=>{if(conta()){sincronizar();ouvir()}});
@@ -264,9 +294,9 @@ const nuvem=(()=>{
       por(FICHAS,ficam);
       if(certo&&uso){antes.filter(p=>!ficam.includes(p)).forEach(p=>delete uso[p?.id]);por(USO,uso)}
       if(c.juiz&&c.mesa?.h===resumo(textoMesa())){localStorage.removeItem(MESA);localStorage.removeItem(NOTAS)}
-      localStorage.removeItem(GRUPO);localStorage.removeItem(CONTA);
+      localStorage.removeItem(GRUPO);localStorage.removeItem(AVISOS);localStorage.removeItem(CONTA);
     });
-    vez++;puxando?.close();puxando=null;senha=null;conflito=false;dizer('');
+    vez++;calar();senha=null;conflito=false;dizer('');
     return true;
   }
 
@@ -285,6 +315,7 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={conta,entrar,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,lerMarca,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null};
+  const api={conta,entrar,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,lerMarca,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+    doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?lerMarca(m):null}};
   return api;
 })();

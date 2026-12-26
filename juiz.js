@@ -29,10 +29,18 @@ lerMesa();
 const passado=[],abertos=new Set(),ajustes=new Set();
 let semSalvar=false;
 function salvar(){try{localStorage.setItem(CHAVE_JUIZ,JSON.stringify(mesa));semSalvar=false;nuvem.mudou()}catch(e){semSalvar=true}}
+// mudou a Vida ou a Dor de um jogador: guarda a hora, para a ficha dele saber qual marca é a mais nova
+function carimbar(antes){
+  mesa.lista.forEach(c=>{
+    const m=c.membros[0],a=c.ref&&antes.lista.find(x=>x.id===c.id)?.membros[0];
+    if(a&&(a.dano!==m.dano||a.dor!==m.dor))m.v=Math.max(Date.now(),(a.v||0)+1,(m.v||0)+1,(nuvem.uso(c.ref)?.v||0)+1);
+  });
+}
 // toda mudança passa por aqui, para poder ser desfeita. acao devolve a mensagem
 function mudar(acao){
   passado.push(JSON.stringify(mesa));if(passado.length>40)passado.shift();
   const antes=retrato(),texto=acao()||'';
+  carimbar(JSON.parse(passado.at(-1)));
   salvar();desenha();animarMesa(antes);
   $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
 }
@@ -494,7 +502,7 @@ $('avancar').onclick=()=>{
   });
   irParaVez();
 };
-$('desfazer').onclick=()=>{mesa=JSON.parse(passado.pop());salvar();desenha();$('aviso').textContent='Desfeito.'};
+$('desfazer').onclick=()=>{const antes=mesa;mesa=JSON.parse(passado.pop());carimbar(antes);salvar();desenha();$('aviso').textContent='Desfeito.'};
 $('sortear').onclick=()=>mudar(()=>{
   mesa.lista.forEach(c=>{c.cartas=[];c.carta=c.descarte='';c.seqDesc=0});
   mesa.lista.forEach(sortearPara);

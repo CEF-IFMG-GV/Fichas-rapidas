@@ -31,6 +31,17 @@
             }
           }
         },
+        "avisos": {
+          "$pessoa": {
+            ".read": "auth != null && auth.uid === $pessoa",
+            ".write": "auth != null && newData.exists() && root.child('mesas/' + $mesa + '/dono').val() === auth.uid && root.child('mesas/' + $mesa + '/membros/' + $pessoa).exists()",
+            ".validate": "newData.hasChildren(['m', 'd']) && newData.child('b').val() === data.child('m').val()",
+            "m": { ".validate": "newData.isNumber()" },
+            "b": { ".validate": "newData.isNumber() && newData.val() < newData.parent().child('m').val()" },
+            "d": { ".validate": "newData.isString() && newData.val().length < 20000" },
+            "$outro": { ".validate": false }
+          }
+        },
         "juiz": {
           ".write": "auth != null && newData.exists() && root.child('mesas/' + $mesa + '/dono').val() === auth.uid",
           ".validate": "newData.hasChildren(['m', 'd']) && newData.child('b').val() === data.child('m').val()",
