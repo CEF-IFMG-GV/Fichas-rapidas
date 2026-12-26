@@ -37,7 +37,7 @@ async function pdfLimpo(){
   titulo('Atributos');txt(ATR.map((x,i)=>`${x[0]} ${e.a[i]}`).join('     '));
   titulo('Antecedentes');txt(ANT.map((x,i)=>`${x[0]} ${e.n[i]}`).join('     '));
   titulo('Habilidades');
-  [...new Set(e.habs)].forEach(h=>{const v=e.habs.filter(x=>x===h).length;txt(v>1?`${h} (${v} vezes)`:h,{f:B});txt(HAB.find(x=>x[0]===h)[1].replace(/−/g,'-'))});
+  [...new Set(e.habs)].forEach(h=>{const v=e.habs.filter(x=>x===h).length;txt(v>1?`${h} (${v} vezes)`:h,{f:B});txt(HAB.find(x=>x[0]===h)[1].replace(/[♣♥♠♦] /g,''))});
   const tr=trilhaAtual();
   if(tr){titulo(tr.livre?'Trilha de Redenção (modificada)':'Trilha de '+TRILHAS[tr.base].nome);
     txt(preenchido(tr.base+'-p',tr.lac),{f:B});

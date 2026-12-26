@@ -97,7 +97,7 @@ async function preencher(bytes){
     doc.getPage(0).drawCircle({x:r.x+r.width/2,y:r.y+r.height/2,size:3,color:PDFLib.rgb(.62,.11,.07)});
   }));
   if(e.habs.length>3)f.getTextField('textarea_11lkas').setFontSize(7);
-  texto('textarea_11lkas',e.habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[1].replace(/−/g,'-')).join('\n'));
+  texto('textarea_11lkas',e.habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[2].replace(/−/g,'-')).join('\n'));
   const limpo=s=>s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'');
   texto('text_52roeh',limpo($('mnome').value));
   texto('text_53qekg',mont[0]);texto('text_72patf',mont[1]);texto('text_73jqtw','0/'+(6+mont[1]));

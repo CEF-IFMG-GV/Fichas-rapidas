@@ -1,33 +1,34 @@
-const HAB=`Armas da natureza|Com armas rústicas, +1 de dano por ponto de Físico
-Ataque sacana|Dano extra em ataque surpresa com lâmina escondida
-Briga de bar|Transforma cadeiras e garrafas em armas
-Coldre de sabão|Na iniciativa, puxa 2 cartas e escolhe uma
-Dedo quente|Melhor com revólver: +1 em Violência
-Fúria dos aflitos|Defesa −1, mais dano corpo a corpo
-Gatilho furioso|Dois tiros de revólver numa ação, gastando 1 Movimento
-Livramento|Volta a ficar de pé uma vez ao cair no combate
-Marretada|Desarmado, +1 de dano por ponto de Físico
-Parrudeza|+2 de Vida (pode repetir)
-Punhos do Oriente|Ataca desarmado usando Movimentos
-Quebra-ossos|Golpes de luta livre
-Sorte dos covardes|Bônus por carta no combate. Exige Intelecto até 1 e Violência até 2
-Valei-me|Improvisa explosivos
-Zói de gavião|Melhor com fuzil ou arco longo: +1 em Violência
-Ás na manga|2d6, fica o melhor, em jogos de cartas
-Boca na botija|2d6, fica o melhor, em Atenção
-Canção da emoção|Música que dá bônus aos parceiros
-Chamego|Mestre do laço: 2d6, fica o melhor
-Cuspe e cola|Cura no meio do combate
-Fogo no céu|2d6, fica o melhor, com explosivos
-Fumaça na água|2d6, fica o melhor, em Roubo
-Galope certeiro|2d6, fica o melhor, na sua montaria
-Não vai doer nadinha|2d6 em Medicina e cura extra
-Natural da natureza|2d6, fica o melhor, em Suor
-Sabiá imperatriz|2d6, fica o melhor, em Negócios
-Sabugos e peçonhas|Venenos mais fortes
-Salve-se quem puder|2d6, fica o melhor, para fugir
-Sorrisão, chapéu na mão|Compra 25% mais barato e vende 25% mais caro
-Zói de coruja|2d6, fica o melhor, para lembrar em Tradição`.split('\n').map(l=>l.split('|'));
+// nome|explicação do "i", da ficha e do PDF da sessão|resumo para o campo pequeno da ficha oficial
+const HAB=`Armas da natureza|Quando você luta com armas rústicas (faca de pedra, lança de madeira, machadinha), o ataque tira +1 de Vida do inimigo para cada ponto que você tem em Físico. Exemplo: com Físico 2, tira 2 de Vida a mais.|Com armas rústicas, +1 de dano por ponto de Físico
+Ataque sacana|Quando você pega o inimigo de surpresa com uma faca, navalha ou outra lâmina escondida, o golpe tira mais Vida: +1 no nível 1, +2 no nível 3 e +3 no nível 6.|Dano extra em ataque surpresa com lâmina escondida
+Briga de bar|Você usa como arma o que estiver por perto, como uma garrafa ou uma cadeira. Objetos pequenos e médios causam 3 de Dor. Objetos grandes tiram 1 de Vida, mas são difíceis de manejar: tire 1 do resultado do seu Teste de Violência para acertar.|Transforma cadeiras e garrafas em armas
+Coldre de sabão|Na Iniciativa, que decide a ordem de quem age no combate, você puxa 2 cartas em vez de 1 e escolhe com qual fica, a maior ou a menor.|Na iniciativa, puxa 2 cartas e escolhe uma
+Dedo quente|Ao atirar com revólver, some +1 ao resultado do Teste de Violência. Se o alvo estiver sem cobertura, o tiro também tira mais Vida: +1 no nível 1, +2 no nível 3 e +3 no nível 6.|Melhor com revólver: +1 em Violência
+Fúria dos aflitos|Em combate, sua Defesa diminui 1 (de 5 para 4, por exemplo), então fica mais fácil acertar você. Em troca, seus ataques corpo a corpo causam +3 de Dor.|Defesa −1, mais dano corpo a corpo
+Gatilho furioso|Com um revólver, você dá 2 tiros gastando 1 Ação de Combate e 1 Movimento. Pode repetir no mesmo turno enquanto tiver Ações, Movimentos e balas. Depois precisa gastar Ações de Combate para recarregar.|Dois tiros de revólver numa ação, gastando 1 Movimento
+Livramento|Quando você perde toda a Vida, cai no chão, mas recupera 2 de Vida e continua vivo, sem fazer o Teste de Morte. Se cair de novo no mesmo combate, faz o Teste de Morte normalmente.|Volta a ficar de pé uma vez ao cair no combate
+Marretada|Seus socos e chutes, sem arma nenhuma, causam +1 de Dor para cada ponto que você tem em Físico. Exemplo: com Físico 2, são 2 de Dor a mais.|Desarmado, +1 de dano por ponto de Físico
+Parrudeza|Você ganha +2 de Vida. Pode ser escolhida mais de uma vez, e cada vez dá mais 2.|+2 de Vida (pode repetir)
+Punhos do Oriente|Você pode trocar Movimentos por socos e chutes. Cada Movimento gasto vale como 1 Ação de Combate, mas só para dar um ataque desarmado.|Ataca desarmado usando Movimentos
+Quebra-ossos|Você aplica um golpe de luta livre, como um agarrão, arremesso ou suplex. Custa 1 Movimento e 1 Ação de Combate. Faça um Teste de Violência: se igualar ou passar a Defesa do inimigo, escolha um efeito. Imobilizar: ele não pode usar Movimentos nem Ações de Combate, só tentar se soltar com um Teste de Suor ou Roubo. Machucar: causa 1 de Vida e 1 de Dor no nível 1, 1 de Vida e 2 de Dor no nível 3, e 2 de Vida e 3 de Dor no nível 6.|Golpes de luta livre
+Sorte dos covardes|No começo do combate, puxe uma carta do baralho. O naipe dá um bônus até o fim do combate: ♣ paus, +2 Ações de Combate; ♥ copas, +2 de Vida; ♠ espadas, +2 Movimentos; ♦ ouros, +1 nos Testes de Violência. Só funciona enquanto você tiver no máximo 1 em Intelecto e 2 em Violência.|Bônus por carta no combate. Exige Intelecto até 1 e Violência até 2
+Valei-me|Você monta explosivos com o que tiver à mão, como garrafa, pano e bebida. Role 1D6 e some seus pontos em Tradição: precisa dar 7 ou mais. No meio do combate, cada explosivo também gasta 2 Ações de Combate e 1 Movimento. Ele tira 2 de Vida no nível 1, 3 no nível 3 e 4 no nível 6.|Improvisa explosivos
+Zói de gavião|Ao atirar com fuzil ou arco longo, some +1 ao resultado do Teste de Violência. Se você estiver em uma posição vantajosa, o tiro também tira mais Vida: +1 no nível 1, +2 no nível 3 e +3 no nível 6.|Melhor com fuzil ou arco longo: +1 em Violência
+Ás na manga|Em testes que envolvem jogos de cartas, role 2D6 em vez de 1D6 e use só o maior. Depois some seus pontos no Antecedente do teste.|2D6, fica o melhor, em jogos de cartas
+Boca na botija|Em Testes de Atenção, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Atenção. Além disso, sua Defesa não cai para 3 quando você é pego de surpresa.|2D6, fica o melhor, em Atenção
+Canção da emoção|Uma vez por sessão, você toca e canta para dar um bônus aos companheiros. Custa 2 Ações de Combate para cada pessoa que vai receber. Cada nível libera um bônus: +1 Movimento no nível 1, +1 Ação de Combate no nível 3, +1 em Violência no nível 4 e +3 de Vida temporária no nível 6. Você escolhe um dos que já liberou. Para dar mais um, gaste outras 2 Ações por pessoa.|Música que dá bônus aos parceiros
+Chamego|Para laçar alguém ou alguma coisa, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Montaria. Quem tentar se soltar do seu laço tira 1 do resultado do teste.|Mestre do laço: 2D6, fica o melhor
+Cuspe e cola|Você cura uma pessoa no meio do combate. Precisa estar colado nela e gastar 2 Ações de Combate para cada 1 de Vida que curar. Pode usar 1 vez por combate no nível 1, 2 vezes no nível 3 e 4 vezes no nível 6.|Cura no combate: 2 Ações por 1 de Vida
+Fogo no céu|Em testes com explosivos, role 2D6 em vez de 1D6, use só o maior e some seus pontos no Antecedente do teste. Além disso, uma falha crítica não faz a bomba explodir em você.|2D6, fica o melhor, com explosivos
+Fumaça na água|Em Testes de Roubo, como furtar, se esconder ou andar em silêncio, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Roubo.|2D6, fica o melhor, em Roubo
+Galope certeiro|Em Testes de Montaria no seu próprio cavalo, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Montaria. Em um animal que você não conhece, role 1D6 normalmente, mas sem a penalidade por ele ser estranho a você.|2D6, fica o melhor, na sua montaria
+Não vai doer nadinha|Em Testes de Medicina, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Medicina. Quando você cura alguém, a pessoa recupera Vida a mais: +1 no nível 1, +2 no nível 3 e +4 no nível 6.|2D6 em Medicina e cura extra
+Natural da natureza|Em Testes de Suor, como nadar, escalar ou saltar, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Suor. Além disso, você acha plantas comestíveis, ervas medicinais e abrigo na natureza sem precisar de teste.|2D6, fica o melhor, em Suor
+Sabiá imperatriz|Em Testes de Negócios, como convencer, seduzir ou negociar, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Negócios.|2D6, fica o melhor, em Negócios
+Sabugos e peçonhas|Você faz venenos mais fortes. Quem estiver envenenado sofre 1 de Dor a cada ação que fizer: se atirar duas vezes, sofre 2 de Dor. Só para quando o veneno for curado, a pessoa resistir a ele ou ficar inconsciente.|Venenos mais fortes
+Salve-se quem puder|Em qualquer teste para fugir ou escapar, role 2D6 em vez de 1D6, use só o maior e some seus pontos no Antecedente do teste. Durante a fuga você também ganha +1 Movimento, que só serve para fugir.|2D6, fica o melhor, para fugir
+Sorrisão, chapéu na mão|Você compra itens comuns 25% mais barato e vende 25% mais caro que o preço da tabela. Exemplo: um item de $20 sai por $15 na compra e rende $25 na venda. Não vale para itens especiais ou raros.|Compra 25% mais barato e vende 25% mais caro
+Zói de coruja|Em Testes de Tradição para lembrar de um conhecimento, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Tradição.|2D6, fica o melhor, para lembrar em Tradição`.split('\n').map(l=>l.split('|'));
 // forte demais para ser escolhida: só um NPC ensina, quando o Juiz libera (sessao.js)
 const SO_NPC='Gatilho furioso';
 const habs=['',''],mont=[0,0],armas=[],itens=[];
@@ -157,7 +158,7 @@ function cartoes(caixa,{vezes,bloqueio,cheio,escolher}){
     const [b,i]=d.querySelectorAll('button'),p=d.querySelector('p');
     b.textContent=nome+(v>1?` (${v} vezes)`:v?' ✓':'')+(presa?` (${presa})`:'');
     b.disabled=!!presa||(!v&&cheio);
-    p.textContent=desc+(nome==='Parrudeza'?'. Pode ser escolhida mais de uma vez.':'');
+    p.textContent=desc;
     p.hidden=!abertas.has(chave);
     b.onclick=()=>{escolher(nome,v);animar($(caixa)?.children[k],'pulinho')};
     i.onclick=()=>{p.hidden=!p.hidden;i.setAttribute('aria-expanded',!p.hidden);p.hidden?abertas.delete(chave):abertas.add(chave)};
