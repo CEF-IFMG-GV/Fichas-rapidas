@@ -8,7 +8,7 @@ function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou
 const achados=[];
 const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&/^[a-z0-9]{6,20}$/.test(x.id)).map(({id,nome})=>({id,nome}));
 const armaAchada=nome=>({...ARMAS.find(x=>x.nome===nome),preco:0});
-const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual()});
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined});
 // a trilha é editada em trilha.html: vale a que está salva
 function trilhaAtual(){const p=ler().find(x=>x.id===atual);return p?conferirTrilha(p.trilha):trilhaLida}
 
@@ -28,7 +28,7 @@ function carregar(d){
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({
     hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',
     atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
-  lerEnsinadas(d);
+  premio='';lerEnsinadas(d);premio=lerPremio(d.premio);prot=conferirProt(d.prot);escolhendoPremio=false;
   ganho=Math.min(1e6,Math.max(-1e6,+d.ganho||0));
   achados.splice(0,achados.length,...lerAchados(d));
   $('cidade').value='';
@@ -93,6 +93,15 @@ function mostrarLista(){
     apagar.onclick=()=>{if(confirm(`Excluir ${p.nome||'este personagem'}?${nuvem.conta()?' Some de todos os seus aparelhos.':''}`)){gravar(ler().filter(x=>x.id!==p.id));mostrarLista()}};
     $('lista').append(d);
   });
+}
+// usar item, recarregar e trocar de proteção no meio da sessão: salva sozinho se não havia nada pendente
+function mudarNaSessao(acao){
+  puxarDoJuiz();
+  const limpo=semSalvar()===marca&&ler().some(x=>x.id===atual);
+  acao();
+  if(limpo&&gravar([...ler().filter(x=>x.id!==atual),estado()])){marca=semSalvar();guardarRascunho()}
+  desenha();
+  return limpo;
 }
 $('salvar').onclick=()=>{
   if(!$('nome').value.trim())return avisar('Dê um nome ao personagem antes de salvar.');
@@ -163,18 +172,32 @@ function receber(texto,abrir){
 }
 const usarLink=(t,abrir)=>t.includes('#achado=')?receber(t,abrir):aprender(t,abrir);
 $('aprender').onclick=()=>{if(usarLink($('ensino').value))$('ensino').value=''};
+const resumoFicha=p=>{
+  const l=v=>Array.isArray(v)?v:[],g=[...l(p.armas),...l(p.itens)].reduce((s,x)=>s+centavos(+x?.preco||0),0);
+  return`nível ${l(p.evo).length+1}, ${din((20000+centavos(+p.ganho||0)-g)/100)}, ${l(p.armas).length+l(p.itens).length} armas e itens`;
+};
 function abrirLink(inicio){
   if(/^#(ensina|achado)=/.test(location.hash)){
     const h=location.hash;history.replaceState(null,'',location.pathname);
-    if(inicio)desenha();
-    usarLink(h,inicio);
+    // com algo sem salvar, o link entra na ficha salva e o que estava em andamento continua aberto
+    const pendente=inicio&&voltarAoRascunho();
+    if(inicio&&!pendente)desenha();
+    usarLink(h,inicio&&!pendente);
     return true;
   }
   if(!location.hash.startsWith('#p='))return false;
   try{
-    const d=decodificar(location.hash.slice(3));
-    carregar(d);
+    const d=decodificar(location.hash.slice(3)),nome=String(d.nome||'').slice(0,30)||'este personagem';
     history.replaceState(null,'',location.pathname);
+    let r;try{r=JSON.parse(localStorage.getItem(RASCUNHO))}catch(e){}
+    if(r&&!confirm(`${r.nome||'Outro personagem'} tem mudanças sem salvar. Abrir ${nome} pelo link e perder essas mudanças?`))return !inicio;
+    const p=ler().find(x=>x.id===d.id);
+    let aqui;if(p){carregar(p);aqui=semSalvar()}
+    carregar(d);
+    if(p&&aqui!==semSalvar()&&confirm(`${nome} já está salvo aqui, e a ficha do link é diferente.\n\nSalva aqui: ${resumoFicha(p)}.\nDo link: ${resumoFicha(d)}.\n\nOK fica com a salva aqui. Cancelar abre a do link.`)){
+      carregar(p);avisar('Aberta a ficha que já estava salva aqui. A do link foi ignorada.');return true;
+    }
+    if(p)return avisar('Personagem aberto pelo link. Se você salvar, ele troca a ficha que já estava aqui.'),true;
     avisar('Personagem aberto pelo link. Toque em "Salvar personagem" para guardar.');
     return true;
   }catch(e){return false}

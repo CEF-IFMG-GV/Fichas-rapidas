@@ -14,12 +14,19 @@
 <section hidden><h2>Montaria</h2><input id="mnome" maxlength="24" placeholder="Nome da montaria" aria-label="Nome da montaria"><p class="p" id="pm"></p><div id="mont"></div></section>
 <section hidden><h2>Armas e itens</h2><div class="bolsa"><p class="p" id="grana"></p><p id="comprado" role="status"></p></div>
 <p>Primeira compra: os preços são os máximos do livro. No máximo 3 armas.</p>
+<p id="desconto" class="p" hidden>Sorrisão, chapéu na mão: itens comuns com 25% de desconto.</p>
+<p>O − desfaz a compra e devolve o dinheiro. Para usar ou vender algo depois, vá até a ficha pronta.</p>
 <div id="larmas"></div><div id="litens"></div>
 <div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><input id="busca" type="search" placeholder="Pesquisar em todas as categorias" aria-label="Pesquisar item" autocomplete="off"></div>
 <label class="marca"><input id="vestir" type="checkbox" checked> Vestir as roupas que eu comprar (não ocupam a mochila)</label>
 <div id="catalogo"></div><p id="nada" hidden>Nada encontrado. Use "Item que não está na lista".</p>
 <details><summary>Item que não está na lista</summary><input id="item" maxlength="30" placeholder="Nome do item" aria-label="Nome do item"><input id="preco" type="number" min="0" step="any" placeholder="Preço em $" aria-label="Preço"><select id="esp" aria-label="Espaço que ocupa"><option value="1">1 linha</option><option value="0.5">½ linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option><option value="0">Não ocupa espaço</option></select><button id="additem">Comprar este item</button></details></section>
 <section hidden><div id="fim"></div>
+<details id="gastar"><summary>Usar ou vender um item</summary><select id="gastaritem" aria-label="Item para usar ou vender"></select>
+<label>Preço da venda ($)<input id="venda" type="number" inputmode="decimal" min="0" step="any"></label><p id="vendadica"></p>
+<div class="dupla igual"><button id="usei" class="sec">Usei ou perdi</button><button id="vendi">Vendi</button></div>
+<p>A munição sai sozinha quando você toca em "Recarregar".</p><p id="gastaraviso" class="p" role="status"></p></details>
+<div id="premio"></div>
 <div id="evo"></div>
 <details id="especiais"><summary>Dinheiro e itens especiais</summary><p class="p" id="carteira"></p>
 <label>Dinheiro que ele tem agora, com o que ganhou nas sessões<input id="dinheiro" type="number" inputmode="decimal" min="0" step="any"></label>

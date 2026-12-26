@@ -28,6 +28,8 @@ async function pdfLimpo(){
   titulo('Em combate');
   bolinhas('Vida',c.vida);bolinhas('Dor',6);
   txt(`Defesa ${c.defesa}     Movimentos ${c.mov}     Ações de Combate ${c.acao}`,{f:B,t:13});
+  const pr=protecao();
+  if(pr){txt(`Vestindo ${pr.nome}: reduz ${pr.reduz} de cada tiro ou golpe. ${pr.pena}, já descontado.`);bolinhas('Proteção',pr.limite)}
   titulo('Armas');
   agrupar(alocar(),x=>x.nome+'|'+x.onde).forEach(x=>{txt(`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12});
     // um círculo por bala, para marcar os tiros (uma fileira por arma)

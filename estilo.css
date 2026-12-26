@@ -109,7 +109,7 @@ button,.b,input,select,h3,.hab .nome,.comb .topo,.barra .p{font-variant-numeric:
 .zero{opacity:.7}
 @media(min-width:900px){
 .cena{padding-inline:max(24px,calc(50% - 560px))}main{max-width:760px}.juiz{max-width:1152px}.cena.alta{padding-bottom:265px}
-#atr,#ant,#habs,#nhabs{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}
+#atr,#ant,#habs,#nhabs,#phabs{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}
 #combate-tela:not([hidden]){display:grid;grid-template-columns:3fr 2fr;grid-template-rows:auto 1fr;gap:0 28px;align-items:start}.lado-b{grid-column:2;grid-row:1/3}
 #sessao-tela,#campanha-tela{columns:2;column-gap:28px}#sessao-tela section,#campanha-tela section{break-inside:avoid;padding-top:1px}
 .barra{display:grid;grid-template-columns:3fr 2fr;gap:0 28px;align-items:center}.barra p{grid-column:1}.barra .dupla{grid-column:2;grid-row:1/3}.comb{scroll-margin-top:90px}

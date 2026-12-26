@@ -10,6 +10,63 @@ function marcar(mudanca,texto=''){
   desenhaPronta();$('uso-aviso').textContent=texto;
   if(foco)[...$('fim').querySelectorAll('[aria-label]')].find(x=>x.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
+const contarBalas=q=>q+(q===1?' bala':' balas');
+// põe na arma o que houver guardado. Devolve quantas balas ainda faltam, ou null se nada mudou
+function recarregarArma(gastas,tipo,por){
+  const ha=balasGuardadas(tipo);
+  if(!ha){
+    if(!confirm(`Não há munição de ${tipo} guardada na ficha. Recarregar mesmo assim, com balas que ele conseguiu na sessão?`))return null;
+    por(0);return 0;
+  }
+  const pos=Math.max(0,gastas-ha);
+  mudarNaSessao(()=>gastarBalas(tipo,gastas));por(pos);
+  $('uso-aviso').textContent='';avisar(pos?`A munição de ${tipo} acabou: faltaram ${contarBalas(pos)}.`:`Recarregada. Sobraram ${contarBalas(balasGuardadas(tipo))} de ${tipo}.`);
+  return pos;
+}
+// Usar, perder ou vender um item ou uma arma
+const paraGastar=()=>[...agrupar(armas,x=>x.nome+'|'+x.preco).map(g=>[armas,g]),...agrupar(itens,x=>x.nome+'|'+x.preco).map(g=>[itens,g])];
+let gastarSugerido=null;
+function desenhaGastar(){
+  const l=paraGastar(),s=$('gastaritem'),antes=s.value;
+  $('gastar').hidden=!l.length;
+  s.replaceChildren(new Option('Qual item?',''),...l.map(([lista,g])=>new Option(comQtd(g),(lista===armas?'a|':'i|')+g.nome+'|'+g.preco)));
+  s.value=antes;if(s.selectedIndex<0)s.value='';
+  if(gastarSugerido!==s.value)sugerirVenda();
+}
+function escolhidoGastar(){
+  const v=$('gastaritem').value;
+  return paraGastar().find(([lista,g])=>(lista===armas?'a|':'i|')+g.nome+'|'+g.preco===v);
+}
+function sugerirVenda(){
+  const x=escolhidoGastar();gastarSugerido=$('gastaritem').value;
+  $('usei').disabled=$('vendi').disabled=!x;$('venda').value='';$('vendadica').textContent='';
+  if(!x)return;
+  const nome=x[1].nome,c=lerCaixa(nome),cheia=c&&CATALOGO.find(y=>lerCaixa(y.nome)?.tipo===c.tipo);
+  // caixa aberta vale pelas balas que sobraram
+  const t=tabela(nome)??(c?centavos(cheia.preco*c.balas/lerCaixa(cheia.nome).balas)/100:x[1].preco);
+  const mais=todasHabs().includes(SORRISAO)&&!ESPECIAIS.includes(nome);
+  $('venda').value=mais?centavos(t*1.25)/100:t;
+  $('vendadica').textContent=mais?'Preço da tabela com 25% a mais, pela Sorrisão, chapéu na mão. Mude se o Juiz combinar outro.':'É o preço da tabela. Mude se o Juiz combinar outro.';
+}
+function gastarItem(venda){
+  const x=escolhidoGastar();if(!x)return;
+  const [lista,g]=x,i=lista.findLastIndex(y=>y.nome===g.nome&&y.preco===g.preco),k=lista.slice(0,i).filter(y=>y.nome===g.nome).length;
+  const salvo=mudarNaSessao(()=>{
+    lista.splice(i,1);ganho=(centavos(ganho)-centavos(g.preco)+centavos(venda||0))/100;
+    // proteção nova do mesmo tipo começa inteira
+    if(prot?.gastos[g.nome])delete prot.gastos[g.nome];
+  });
+  const tiros=lista===armas&&usoAtual().tiros[g.nome];
+  if(tiros)marcar({tiros:{...usoAtual().tiros,[g.nome]:tiros.filter((_,j)=>j!==k)}});
+  $('gastaraviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.${salvo?'':' Falta salvar o personagem.'}`;
+}
+$('gastaritem').onchange=()=>{sugerirVenda();$('gastaraviso').textContent=''};
+$('usei').onclick=()=>gastarItem(null);
+$('vendi').onclick=()=>{
+  const v=$('venda').value;
+  if(v===''||!(+v>=0))return $('gastaraviso').textContent='Diga por quanto vendeu.';
+  gastarItem(Math.min(1e6,centavos(+v)/100));
+};
 function desenhaPronta(){
   const e=efetivo(),c=calc(),u=usoAtual(),caixa=$('fim');
   const el=(tag,texto,classe)=>{const x=document.createElement(tag);if(texto!=null)x.textContent=texto;if(classe)x.className=classe;return x};
@@ -36,7 +93,23 @@ function desenhaPronta(){
   const combate=quadro('Em combate',numeros,
     medidor('Vida',`Vida: ${c.vida-dano} de ${c.vida}`,c.vida,dano,'vida',()=>ferir(1),()=>ferir(-1),dano<c.vida,dano>0),
     medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>marcar({dor:dor-1}),doer,dor>0,dano<c.vida),aviso);
-  if(dano||dor||danoMont||Object.values(u.tiros).some(x=>x.some(Boolean)))combate.append(botao('Limpar todas as marcas',()=>{if(confirm('Vida e balas voltam ao máximo e a Dor zera. Limpar?'))marcar({dano:0,dor:0,montaria:0,tiros:{}})},'sec'));
+  if(dano||dor||danoMont)combate.append(botao('Limpar Vida e Dor',()=>{if(confirm('A Vida volta ao máximo e a Dor zera. As balas ficam como estão. Limpar?'))marcar({dano:0,dor:0,montaria:0})},'sec'));
+  const protecoes=minhasProtecoes(itens),vestida=protecao();
+  // muda a proteção guardada na ficha
+  const vestir=(m,texto)=>{mudarNaSessao(()=>{prot={nome:vestida?.item||'',gastos:{...prot?.gastos},...m}});$('uso-aviso').textContent=texto||''};
+  const quadroProt=protecoes.length?quadro('Proteção'):null;
+  if(quadroProt){
+    const s=el('select');s.setAttribute('aria-label','Proteção vestida');s.add(new Option('Nenhuma vestida',''));
+    protecoes.forEach(x=>s.add(new Option(x.nome[0].toUpperCase()+x.nome.slice(1),x.item)));
+    s.value=vestida?.item||'';s.onchange=()=>vestir({nome:s.value});quadroProt.append(s);
+    if(vestida){
+      const x=vestida,resta=x.limite-x.gasto,segurar=q=>vestir({gastos:{...prot?.gastos,[x.item]:x.gasto+q}},q>0&&resta===1?'A proteção quebrou! Tire ou conserte: ela não segura mais dano, mas ainda atrapalha.':'');
+      quadroProt.append(medidor('Proteção',resta?`Aguenta: ${resta} de ${x.limite}`:'Quebrada',x.limite,x.gasto,'vida',()=>segurar(1),()=>segurar(-1),resta>0,x.gasto>0),
+        el('p',resta?`Cada tiro ou golpe tira ${x.reduz} a menos de você. Marque aqui o que ela segurou. Não vale para explosão.`:'Não segura mais dano. Tire ou mande consertar.'),
+        el('p',`Já descontado na ficha: ${x.pena} (mínimo 1).`));
+      if(x.gasto)quadroProt.append(botao('Foi consertada',()=>vestir({gastos:{...prot?.gastos,[x.item]:0}},'Proteção consertada.'),'sec'));
+    }
+  }
 
   const vistas={},listaArmas=alocar().map((x,n)=>{
     const k=vistas[x.nome]=(vistas[x.nome]??-1)+1,cabe=BALAS[x.nome],d=el('div',null,'arma');
@@ -48,10 +121,10 @@ function desenhaPronta(){
       for(let i=0;i<cabe;i++)p.append(el('i',null,i<cabe-gastas?'x':''));
       const desenho=()=>$('fim').querySelectorAll('.arma')[n];
       const b=el('div',null,'dupla igual'),atirar=botao('Atirar',()=>{por(gastas+1);disparo(desenho().querySelectorAll('.bala i')[cabe-gastas-1]);animar(desenho(),'coice')},'sec'),
-        recarregar=botao('Recarregar',()=>{por(0);desenho().querySelectorAll('.bala i').forEach((x,i)=>{if(i>=cabe-gastas)animar(x,'pulo',(i-cabe+gastas)*70)})},'sec');
+        recarregar=botao('Recarregar',()=>{const pos=recarregarArma(gastas,municaoDe(x.nome),por);if(pos==null)return;desenho().querySelectorAll('.bala i').forEach((x,i)=>{if(i>=cabe-gastas&&i<cabe-pos)animar(x,'pulo',(i-cabe+gastas)*70)})},'sec');
       atirar.disabled=gastas>=cabe;recarregar.disabled=!gastas;
       atirar.setAttribute('aria-label','Atirar com '+qual);recarregar.setAttribute('aria-label','Recarregar '+qual);
-      b.append(atirar,recarregar);d.append(p,b);
+      b.append(atirar,recarregar);d.append(p,b,el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(x.nome)))} de ${municaoDe(x.nome)}.`));
     }
     return d;
   });
@@ -59,7 +132,7 @@ function desenhaPronta(){
   if(e.habs.includes('Sorte dos covardes')&&(e.a[2]>1||e.n[7]>2))listaHabs.push(el('p','Atenção: Sorte dos covardes deixou de funcionar (Intelecto acima de 1 ou Violência acima de 2).','p'));
   const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
-  const partes=[titulo,combate,quadro('Armas',...(listaArmas.length?listaArmas:[el('p','Nenhuma arma.')])),
+  const partes=[titulo,combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...(listaArmas.length?listaArmas:[el('p','Nenhuma arma.')])),
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
     quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
       medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0)),

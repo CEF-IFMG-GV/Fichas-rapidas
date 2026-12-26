@@ -21,8 +21,8 @@ const ETAPAS=['Nome','Atributos','Antecedentes','Habilidades','Montaria','Armas 
 const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
 // com a Trilha cumprida, +2 de Vida (a Mesa do Juiz conta igual)
-const calc=()=>{const e=efetivo();const t=trilhaAtual(),redimido=t?.feito.length===6&&t.feito.every(Boolean);
-  return{defesa:e.habs.includes('Fúria dos aflitos')?4:5,vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:1+e.a[1],acao:1+e.a[3]}};
+const calc=()=>{const e=efetivo(),redimido=cumprida(trilhaAtual()),p=protecao();
+  return{defesa:e.habs.includes('Fúria dos aflitos')?4:5,vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:penalizar(1+e.a[1],p?.mov),acao:penalizar(1+e.a[3],p?.acao)}};
 
 function linhas(caixa,itens,valores,sobra,max){
   $(caixa).innerHTML='';
@@ -54,7 +54,7 @@ function desenha(){
   $('volta').hidden=!etapa;
   $('prox').hidden=etapa===6;
   $('aviso').textContent='';
-  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3];
+  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3||sobraGrana()<0];
   $('prox').disabled=falta[etapa]||false;
   desenhaPassos(falta);
   guardarRascunho();

@@ -59,6 +59,36 @@ function linhaContador(nome,info){
   menos.setAttribute('aria-label','Tirar '+nome);mais.setAttribute('aria-label','Comprar '+nome);
   return{l,menos,mais,qtd:l.querySelector('output')};
 }
+// preço da tabela do livro, ou null se o item foi escrito à mão
+const semVestir=nome=>nome.replace(/ \(vestindo\)$/,'');
+const tabela=nome=>(ARMAS.find(x=>x.nome===nome)||CATALOGO.find(x=>x.nome===semVestir(nome)))?.preco??null;
+const SORRISAO='Sorrisão, chapéu na mão';
+const comDesconto=(nome,preco)=>ESPECIAIS.includes(nome)?preco:centavos(preco*.75)/100;
+const precoHoje=(nome,preco)=>todasHabs().includes(SORRISAO)?comDesconto(nome,preco):preco;
+// ganhou ou perdeu a Sorrisão na criação: refaz a conta do que já tinha comprado pela tabela
+function refazerPrecos(){
+  [...armas,...itens].forEach(x=>{const t=tabela(x.nome);if(t!=null&&(x.preco===t||x.preco===comDesconto(x.nome,t)))x.preco=precoHoje(x.nome,t)});
+}
+// Proteções (pág. 59): só uma vestida por vez. prot guarda a escolha e o dano que cada uma já segurou: {nome, gastos:{nome: dano}}
+let prot=null;
+function lerProtecao(nome){
+  const m=String(nome||'').match(/^Proteção: (.+) \(reduz (\d), limite (\d); (.+)\)$/);
+  return m&&{item:m[0],nome:m[1],reduz:+m[2],limite:+m[3],pena:m[4],acao:+(m[4].match(/-(\d) Aç/)?.[1]||0),mov:+(m[4].match(/-(\d) Mov/)?.[1]||0)};
+}
+const minhasProtecoes=lista=>[...new Set(lista.map(x=>x?.nome))].map(lerProtecao).filter(Boolean);
+// sem escolha feita, vale a primeira que ele tem
+function protecao(lista=itens,p=prot){
+  const l=minhasProtecoes(lista),x=p?.nome===''?null:l.find(y=>y.item===p?.nome)||l[0];
+  return x?{...x,gasto:Math.min(x.limite,Math.max(0,Math.floor(+p?.gastos?.[x.item])||0))}:null;
+}
+// a penalidade vale até tirar, mesmo quebrada, e nunca deixa menos de 1
+const penalizar=(v,pena)=>pena?Math.max(1,v-pena):v;
+// só passa o que dá para conferir, porque o dado pode vir de um link
+function conferirProt(p){
+  if(!p||typeof p!=='object'||typeof p.nome!=='string')return null;
+  const gastos={};Object.entries(p.gastos||{}).slice(0,10).forEach(([k,v])=>{if(lerProtecao(k)&&+v>0)gastos[k]=Math.min(9,Math.floor(+v))});
+  return{nome:p.nome===''||lerProtecao(p.nome)?p.nome:'',gastos};
+}
 const tirar=(lista,serve)=>{for(let i=lista.length-1;i>=0;i--)if(serve(lista[i])){lista.splice(i,1);return desenha()}};
 const contadores=[]; // atualizam os números nas listas do catálogo
 // até 3 armas, de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
@@ -76,6 +106,24 @@ function alocar(lista=armas){
     if(onde&&livre[onde]>0){livre[onde]--;return{...x,onde,esp:0}}
     return{...x,onde:'',esp:ESP_ARMA[x.nome]??1};
   });
+}
+// que munição cada arma de fogo usa. A caixa aberta diz no nome quantas balas sobraram
+const MUNICAO={'Fuzil':'fuzil','Carabina de repetição':'fuzil','Espingarda':'espingarda','Espingarda de cano serrado':'espingarda'};
+const municaoDe=arma=>MUNICAO[arma]||'revólver';
+const lerCaixa=nome=>{const m=nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)$/);return m&&{tipo:m[1],balas:+m[2]}};
+const caixaAberta=nome=>!!lerCaixa(nome)&&tabela(nome)==null;
+const balasGuardadas=tipo=>itens.reduce((s,x)=>{const c=lerCaixa(x.nome);return s+(c?.tipo===tipo?c.balas:0)},0);
+// tira balas das caixas, primeiro das já abertas. O preço da caixa cai junto e o dinheiro não volta
+function gastarBalas(tipo,q){
+  let falta=q;
+  while(falta>0){
+    const [x]=itens.filter(x=>lerCaixa(x.nome)?.tipo===tipo&&lerCaixa(x.nome).balas>0).sort((x,y)=>lerCaixa(x.nome).balas-lerCaixa(y.nome).balas);
+    if(!x)break;
+    const tinha=lerCaixa(x.nome).balas,usa=Math.min(falta,tinha),resta=tinha-usa,novo=centavos(x.preco*resta/tinha)/100;
+    ganho=(centavos(ganho)-centavos(x.preco)+centavos(novo))/100;falta-=usa;
+    if(resta)Object.assign(x,{nome:`Munição de ${tipo} (${resta})`,preco:novo});else itens.splice(itens.indexOf(x),1);
+  }
+  return q-falta;
 }
 // munição vai primeiro para o cinturão (36 de revólver) ou bandoleira (24 de fuzil/espingarda)
 function alocarItens(){
@@ -113,7 +161,9 @@ function listar(id,lista){
     }
     const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
     r.menos.onclick=()=>tirar(lista,igual);
-    r.mais.onclick=()=>comprar(lista,{...[...lista].reverse().find(igual)});
+    r.mais.onclick=()=>{const x=[...lista].reverse().find(igual),t=tabela(x.nome);comprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
+    // caixa de munição já aberta: não se compra outra pela metade
+    r.mais.disabled=!ehArma&&caixaAberta(g.nome);
     $(id).append(r.l);
   });
 }
@@ -177,6 +227,7 @@ function desenhaHabs(){
       // Parrudeza: toque repete; no limite, toque remove
       if(v&&!(nome==='Parrudeza'&&cheias<2))habs.forEach((h,x)=>{if(h===nome)habs[x]=''});
       else habs[habs.indexOf('')]=nome;
+      if(nome===SORRISAO)refazerPrecos();
       desenha();
     }
   });
@@ -187,6 +238,8 @@ function desenhaEquip(){
   $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
   listar('larmas',armas);listar('litens',itens);contadores.forEach(f=>f());
   $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${+ocupado().toFixed(2)} de 10 linhas. Armas: ${qtdArmas()} de 3.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}${qtdArmas()>3?' Remova armas até ficar com 3.':''}`;
+  if(sobraGrana()<0)$('grana').textContent+=' O dinheiro não dá: remova algo.';
+  $('desconto').hidden=!todasHabs().includes(SORRISAO);
   $('comprado').textContent='';
 }
 function comprar(lista,x,naCidade){
@@ -202,21 +255,21 @@ function comprar(lista,x,naCidade){
 }
 const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function prepararEquip(){
-  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}, ${x.dano}`:`${din(x.preco)}, ${x.dano}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x})}))}];
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:()=>ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}, ${x.dano}`:`${din(precoHoje(x.nome,x.preco))}, ${x.dano}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x,preco:precoHoje(x.nome,x.preco)})}))}];
   CATALOGO.forEach(({g,nome,preco,esp})=>{
     if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
-    grupos[grupos.length-1].itens.push({nome,info:din(preco)+(esp?`, ${espTxt(esp)} linha`:''),lista:itens,igual:y=>y.preco===preco&&(y.nome===nome||y.nome===nome+' (vestindo)'),comprar:()=>{
+    grupos[grupos.length-1].itens.push({nome,info:()=>din(precoHoje(nome,preco))+(esp?`, ${espTxt(esp)} linha`:''),lista:itens,igual:y=>(y.preco===preco||y.preco===comDesconto(nome,preco))&&semVestir(y.nome)===nome,comprar:()=>{
       const vestido=g==='Roupas'&&$('vestir').checked;
-      comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco,esp:vestido?0:esp});
+      comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
     }});
   });
   grupos.forEach(grupo=>{
     const d=document.createElement('details');d.className='cat';
     const s=document.createElement('summary');s.textContent=`${grupo.g} (${grupo.itens.length})`;d.append(s);
     grupo.itens.forEach(x=>{
-      const r=linhaContador(x.nome,x.info);
+      const r=linhaContador(x.nome,''),info=r.l.querySelector('small');
       r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
-      contadores.push(()=>{const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!q;r.mais.disabled=!!x.trava});
+      contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!q;r.mais.disabled=!!x.trava});
       d.append(r.l);x.linha=r.l;
     });
     grupo.el=d;$('catalogo').append(d);

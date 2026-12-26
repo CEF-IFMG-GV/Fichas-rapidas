@@ -222,12 +222,13 @@ function lerPersonagem(d){
   n.forEach((_,i)=>n[i]=int(lista(d.n)[i],2));
   habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=HAB.some(x=>x[0]===h)?h:''});
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
-  lerEnsinadas(d);podarEvolucao();
-  const e=efetivo(),redimido=lista(d.trilha?.feito).length===6&&d.trilha.feito.every(Boolean),nota=[];
+  const redimido=lista(d.trilha?.feito).length===6&&d.trilha.feito.every(Boolean),nota=[],p=protecao(lista(d.itens).slice(0,60),conferirProt(d.prot));
+  premio='';lerEnsinadas(d);premio=redimido?lerPremio(d.premio):'';podarEvolucao();
+  const e=efetivo();
   if(redimido)nota.push('Redenção alcançada: +2 de Vida e 1 carta a mais na Iniciativa, já somados.');
-  lista(d.itens).slice(0,60).forEach(x=>{const t=String(x?.nome||'');if(t.startsWith('Proteção'))nota.push(t.slice(0,90)+'.')});
+  if(p)nota.push(`Vestindo ${p.nome}: ${p.gasto<p.limite?`reduz ${p.reduz} de cada tiro ou golpe e aguenta mais ${p.limite-p.gasto}`:'quebrada, não segura mais dano'}. ${p.pena}, já descontado.`);
   return{recebidos:lista(d.achados).map(x=>x?.id),ref:String(d.id||'').slice(0,20),nome:String(d.nome||'Sem nome').slice(0,30),nivel:e.nivel,
-    vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:1+e.a[1],acoes:1+e.a[3],viol:e.n[7],
+    vida:6+e.a[0]+parrudo()+e.vida+(redimido?2:0),mov:penalizar(1+e.a[1],p?.mov),acoes:penalizar(1+e.a[3],p?.acao),viol:e.n[7],
     defesa:tem(e,'Fúria dos aflitos')?4:5,ncartas:1+(tem(e,'Coldre de sabão')?1:0)+(redimido?1:0),
     habs:[...new Set(e.habs)],nota:nota.join(' ')};
 }

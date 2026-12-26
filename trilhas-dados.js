@@ -31,6 +31,7 @@ function conferirTrilha(d){
   Object.entries(d.lac||{}).slice(0,60).forEach(([k,v])=>{if(/^[0-5]-[0-5p]-\d$/.test(k))t.lac[k]=String(v).slice(0,60)});
   return t;
 }
+const cumprida=t=>t?.feito.length===6&&t.feito.every(Boolean);
 const textoDe=ref=>{const[t,i]=ref.split('-');return i==='p'?TRILHAS[t].inicio:TRILHAS[t].passos[i]};
 // troca as lacunas pelo que foi escrito
 const preenchido=(ref,lac)=>{let k=0;return textoDe(ref).replace(/\[([^\]]*)\]/g,(_,ex)=>lac[ref+'-'+k++]||`(${ex})`)};

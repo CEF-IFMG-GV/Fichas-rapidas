@@ -78,7 +78,7 @@ function minha(){
     m.append(d);
   });
   const q=trilha.feito.filter(Boolean).length;
-  m.append(el('p',`${q} de 6 passos cumpridos (cada um vale 1 Carta de Sina).`,'p'),el('p',(q===6?'Redenção alcançada! ':'')+PREMIO));
+  m.append(el('p',`${q} de 6 passos cumpridos (cada um vale 1 Carta de Sina).`,'p'),el('p',(q===6?'Redenção alcançada! Escolha a Habilidade no fim da ficha dele. ':'')+PREMIO));
 }
 function desenha(){
   $('trad').className=livre?'sec':'';$('livre').className=livre?'':'sec';

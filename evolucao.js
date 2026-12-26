@@ -3,7 +3,11 @@ const NIVEIS={2:{xp:10,vida:'f',hab:1,ant:1},3:{xp:20,vida:'f',atr:1,hab:1},4:{x
 const evo=[]; // escolhas de cada nível, a partir do 2
 const ensinadas=[]; // habilidades que um NPC ensinou, fora das escolhas de nível
 let nova=null; // nível sendo escolhido
-const todasHabs=()=>[...habs,...evo.map(x=>x.hab),...ensinadas].filter(Boolean);
+let premio=''; // habilidade que a Trilha cumprida dá
+// na ficha, só vale com os 6 passos marcados; na Mesa do Juiz, lerPersonagem já confere
+const premioVale=()=>typeof trilhaAtual!=='function'||cumprida(trilhaAtual());
+const lerPremio=v=>v!==SO_NPC&&HAB.some(h=>h[0]===v)?v:'';
+const todasHabs=()=>[...habs,...evo.map(x=>x.hab),...ensinadas,premio&&premioVale()?premio:''].filter(Boolean);
 const temSoNpc=d=>[d?.habs,d?.ensinadas,Array.isArray(d?.evo)?d.evo.map(x=>x?.hab):[]].some(l=>Array.isArray(l)&&l.includes(SO_NPC));
 // chamar depois de ler evo: quem já tinha escolhido num nível não ganha de novo
 function lerEnsinadas(d){ensinadas.length=0;if(Array.isArray(d.ensinadas)&&d.ensinadas.includes(SO_NPC)&&!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)}
@@ -31,6 +35,7 @@ function podarEvolucao(){
     return false;
   });
   if(i>=0)evo.length=i;
+  if(premio!=='Parrudeza'&&[...habs,...evo.map(x=>x.hab)].includes(premio))premio='';
 }
 function seletor(rotulo,nomes,valor,pode,aoMudar){
   const s=document.createElement('select');s.className='escolha';s.setAttribute('aria-label',rotulo);
@@ -41,9 +46,26 @@ function seletor(rotulo,nomes,valor,pode,aoMudar){
   return s;
 }
 const botao=(texto,acao,classe='')=>{const b=document.createElement('button');b.textContent=texto;b.className=classe;b.onclick=acao;return b};
+let escolhendoPremio=false;
+function desenhaPremio(){
+  const caixa=$('premio');caixa.replaceChildren();
+  if(!premioVale())return;
+  const p=document.createElement('p'),h=document.createElement('h2');h.textContent='Prêmio da Trilha';
+  p.textContent=premio?`Habilidade extra: ${premio}.`:'A Trilha de Redenção foi cumprida. Escolha 1 Habilidade extra.';caixa.append(h,p);
+  if(!escolhendoPremio)return caixa.append(botao(premio?'Trocar a Habilidade extra':'Escolher a Habilidade',()=>{escolhendoPremio=true;desenha()},premio?'sec':''));
+  const div=document.createElement('div');div.id='phabs';caixa.append(div);
+  const e=efetivo(),covarde=e.a[2]>1||e.n[7]>2,outras=[...habs,...evo.map(x=>x.hab),...ensinadas];
+  cartoes('phabs',{
+    vezes:nome=>nome===premio?1:0,
+    bloqueio:nome=>nome!=='Parrudeza'&&outras.includes(nome)?'já tem':nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
+    cheio:false,
+    escolher:nome=>{premio=nome;escolhendoPremio=false;desenha();$('premio').scrollIntoView({block:'center'});avisar(`${nome}: Habilidade extra escolhida. Toque em "Salvar personagem" para guardar.`)}
+  });
+  caixa.append(botao('Cancelar',()=>{escolhendoPremio=false;desenha()},'sec'));
+}
 function desenhaEvolucao(){
   const e=efetivo(),caixa=$('evo');
-  desenhaPronta();
+  desenhaPronta();desenhaPremio();desenhaGastar();
   caixa.innerHTML='<h2>Evolução</h2>';
   const prox=e.nivel+1,r=NIVEIS[prox];
   if(!nova){
