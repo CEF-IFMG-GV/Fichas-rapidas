@@ -7,7 +7,9 @@ const nuvem=(()=>{
   const BANCO='https://fichas-rapidas-default-rtdb.firebaseio.com';
   const CONTAS='https://identitytoolkit.googleapis.com/v1/accounts:';
   const RENOVAR='https://securetoken.googleapis.com/v1/token';
-  const FICHAS='sacramento-personagens',MESA='sacramento-juiz',NOTAS='sacramento-juiz-notas',GRUPO='sacramento-grupo',CONTA='sacramento-nuvem';
+  const FICHAS='sacramento-personagens',MESA='sacramento-juiz',NOTAS='sacramento-juiz-notas',GRUPO='sacramento-grupo',CONTA='sacramento-nuvem',USO='sacramento-uso';
+  // as marcas de Vida, Dor e balas vão em um registro só, ao lado das fichas da pessoa
+  const MARCAS='marcas';
   const ID=/^[a-z0-9]{6,20}$/;
 
   const lerJson=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
@@ -155,6 +157,22 @@ const nuvem=(()=>{
     if(puxadas.length)api.aoPuxar?.(puxadas);
     return puxadas.length;
   }
+  // marcas de uma ficha, conferidas: podem ter vindo de outro aparelho
+  function lerMarca(x){
+    const n=v=>Math.max(0,Math.floor(+v)||0),t=x?.tiros&&typeof x.tiros==='object'&&!Array.isArray(x.tiros)?x.tiros:{};
+    return{dano:n(x?.dano),dor:n(x?.dor),montaria:n(x?.montaria),tiros:Object.fromEntries(Object.entries(t).filter(([,l])=>Array.isArray(l)).map(([k,l])=>[k,l.map(n)])),q:n(x?.q)};
+  }
+  function lerMarcas(r){try{const d=JSON.parse(r.d);return d.uso&&typeof d.uso==='object'?d.uso:{}}catch(e){return{}}}
+  // em cada ficha vale a marcação mais recente (q é a hora dela)
+  async function sincronizarMarcas(c,tk,r){
+    const la=r?lerMarcas(r):{},aqui=lerJson(USO)||{},junto={...aqui},vao={};
+    let puxou=false;
+    for(const id of Object.keys(la))if(ID.test(id)){const m=lerMarca(la[id]);if(!aqui[id]||m.q>lerMarca(aqui[id]).q){junto[id]=m;puxou=true}}
+    if(puxou){por(USO,junto);api.aoPuxarMarcas?.()}
+    lista(FICHAS).map(p=>p?.id).filter(id=>ID.test(id)&&junto[id]).sort().forEach(id=>{vao[id]=lerMarca(junto[id])});
+    const d=JSON.stringify({uso:vao});
+    if(d!==r?.d&&(r||Object.keys(vao).length))await enviar(c,tk,`fichas/${c.uid}/${MARCAS}`,r,{d});
+  }
   function usarMesa(r){
     const d=JSON.parse(r.d);
     if(d.mesa)por(MESA,d.mesa);else localStorage.removeItem(MESA);
@@ -174,11 +192,18 @@ const nuvem=(()=>{
   }
   function atualizarGrupo(c,tudo){
     const l=[];
-    for(const[uid,fichas]of Object.entries(tudo.fichas||{}))if(uid!==c.uid)for(const f of Object.values(fichas))
-      if(f.d)try{const p=JSON.parse(f.d);if(ID.test(p?.id))l.push({jogador:String(tudo.membros?.[uid]?.nome||'').slice(0,30),p})}catch(e){}
+    for(const[uid,fichas]of Object.entries(tudo.fichas||{}))if(uid!==c.uid){
+      const marcas=fichas[MARCAS]?lerMarcas(fichas[MARCAS]):{};
+      for(const f of Object.values(fichas))
+        if(f.d)try{const p=JSON.parse(f.d);if(ID.test(p?.id))l.push({jogador:String(tudo.membros?.[uid]?.nome||'').slice(0,30),p,...(marcas[p.id]&&{uso:lerMarca(marcas[p.id])})})}catch(e){}
+    }
     const t=JSON.stringify(l);
     if(t!==localStorage.getItem(GRUPO)){por(GRUPO,t);api.aoMudarGrupo?.()}
     api.membros=Object.entries(tudo.membros||{}).filter(([uid])=>uid!==tudo.dono).map(([,x])=>x.nome);
+  }
+  async function sincronizarMinhas(c,tk,{[MARCAS]:marcas,...fichas}){
+    await sincronizarFichas(c,tk,fichas);
+    await sincronizarMarcas(c,tk,marcas);
   }
   const trancar=f=>navigator.locks?navigator.locks.request('sacramento-nuvem',f):f();
   let fila=Promise.resolve(),espera=0,negadas=0;
@@ -192,9 +217,9 @@ const nuvem=(()=>{
         if(c.juiz){
           const tudo=await banco(c.codigo,'GET',undefined,tk)||{};
           atualizarGrupo(c,tudo);
-          await sincronizarFichas(c,tk,tudo.fichas?.[c.uid]||{});
+          await sincronizarMinhas(c,tk,tudo.fichas?.[c.uid]||{});
           await sincronizarMesa(conta(),tk,tudo.juiz,escolha);
-        }else await sincronizarFichas(c,tk,await banco(`${c.codigo}/fichas/${c.uid}`,'GET',undefined,tk)||{});
+        }else await sincronizarMinhas(c,tk,await banco(`${c.codigo}/fichas/${c.uid}`,'GET',undefined,tk)||{});
         negadas=0;dizer(conflito?'':'Tudo salvo na mesa.');
         return!conflito;
       }catch(e){
@@ -235,7 +260,9 @@ const nuvem=(()=>{
     if(!certo&&!confirm('Há mudanças que ainda não foram para a mesa. Elas continuam só neste aparelho. Sair mesmo assim?'))return false;
     await trancar(()=>{
       const c=conta();if(!c)return;
-      por(FICHAS,lista(FICHAS).filter(p=>c.base[p?.id]?.h!==resumo(JSON.stringify(p))));
+      const antes=lista(FICHAS),ficam=antes.filter(p=>c.base[p?.id]?.h!==resumo(JSON.stringify(p))),uso=lerJson(USO);
+      por(FICHAS,ficam);
+      if(certo&&uso){antes.filter(p=>!ficam.includes(p)).forEach(p=>delete uso[p?.id]);por(USO,uso)}
       if(c.juiz&&c.mesa?.h===resumo(textoMesa())){localStorage.removeItem(MESA);localStorage.removeItem(NOTAS)}
       localStorage.removeItem(GRUPO);localStorage.removeItem(CONTA);
     });
@@ -258,6 +285,6 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={conta,entrar,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null};
+  const api={conta,entrar,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,lerMarca,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null};
   return api;
 })();

@@ -388,6 +388,7 @@ function desenhaCombatente(c){
   });
   desenhaCarta(c,corpo);
   c.membros.forEach(m=>corpo.append(desenhaMembro(c,m)));
+  if(c.ref){const d=el('div',null,'marcas');d.dataset.id=c.id;corpo.append(d)}
   const aj=el('details'),g=misto(c)?el('div',null,'grade'):camposFicha(c,c,c.membros);aj.open=ajustes.has(c.id);aj.ontoggle=()=>aj.open?ajustes.add(c.id):ajustes.delete(c.id);
   aj.append(el('summary','Ajustar ou tirar'));
   if(c.tipo==='pj')g.append(campoNumero('Movim.',c.mov,0,20,v=>{c.mov=v}),campoNumero('Violência',c.viol,0,9,v=>{c.viol=v}));
@@ -479,7 +480,7 @@ function desenha(){
   $('ordem').replaceChildren(...l.map(desenhaCombatente));
   $('aviso').textContent='';
   desenhaAgrupar();desenhaNomes();
-  desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();
+  desenhaMarcas();desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();
   if(foco)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
 const irParaVez=()=>document.querySelector('.comb.vez')?.scrollIntoView({block:'start'});

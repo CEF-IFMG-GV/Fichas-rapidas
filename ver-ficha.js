@@ -12,7 +12,7 @@ function acharFicha(id){
 }
 function desenhaFicha({p,jogador}){
   const lista=v=>Array.isArray(v)?v:[],txt=(v,max)=>String(v||'').slice(0,max),num=v=>Math.max(0,+v||0);
-  const c=lerPersonagem(p),e=efetivo();
+  const c=lerPersonagem(p),e=efetivo(),uso=nuvem.uso(p.id);
   let resto=3;mont.forEach((_,i)=>{mont[i]=Math.min(resto,num(Math.floor(lista(p.mont)[i])));resto-=mont[i]});
   armas.splice(0,armas.length,...lista(p.armas).slice(0,20).map(x=>({nome:txt(x?.nome,40),preco:num(x?.preco),dano:txt(x?.dano,30)})));
   itens.splice(0,itens.length,...lista(p.itens).slice(0,60).map(x=>({nome:txt(x?.nome,90),preco:num(x?.preco),esp:num(x?.esp)})));
@@ -20,7 +20,7 @@ function desenhaFicha({p,jogador}){
   const corpo=[],por=(titulo,...linhas)=>corpo.push(el('h3',titulo),...linhas.map(x=>typeof x==='string'?el('p',x):x));
   const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x+' ');s.append(el('b',v[i]));d.append(s)});return d};
   corpo.push(el('p',`${jogador?`De ${jogador}. `:''}Nível ${e.nivel}. É a última versão que o jogador salvou.`));
-  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(c.nota?[c.nota]:[]));
+  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${uso.montaria?` A montaria perdeu ${uso.montaria} de Vida.`:''}`]:[]),...(c.nota?[c.nota]:[]));
   por('Atributos',pontos(NOMES_ATR,e.a));
   por('Antecedentes',pontos(NOMES_ANT,e.n));
   if(perm.length)por('Mudanças permanentes',...perm.map(x=>textoPerm(x,NOMES_ATR,NOMES_ANT)));
@@ -38,6 +38,19 @@ function desenhaFicha({p,jogador}){
     por(t.livre?'Trilha de Redenção (modificada)':'Trilha de '+TRILHAS[t.base].nome,preenchido(t.base+'-p',t.lac),ol);
   }
   $('ficha-nome').textContent=c.nome;$('ficha-corpo').replaceChildren(...corpo);
+}
+// Vida e Dor que o jogador marcou na ficha dele. No cartão do combate, o Juiz decide se usa
+const textoMarcas=(u,vida)=>`Vida ${Math.max(0,vida-u.dano)} de ${vida}, Dor ${Math.min(5,u.dor)} de 6`;
+function desenhaMarcas(){
+  document.querySelectorAll('.marcas').forEach(d=>{
+    const c=mesa.lista.find(x=>x.id===d.dataset.id),u=c&&nuvem.uso(c.ref);
+    d.replaceChildren();if(!u)return;
+    const m=c.membros[0],max=vidaMax(c,m),dano=Math.min(max,u.dano),dor=Math.min(5,u.dor);
+    if(dano===Math.min(max,m.dano)&&dor===m.dor)return;
+    const b=botao('Usar o que o jogador marcou',()=>mudar(()=>{m.dor=dor;m.dano=dano;const t=ferir(c,m,0);return`${m.nome} ficou como na ficha do jogador. ${t}`}),'sec');
+    b.setAttribute('aria-label','Usar o que o jogador marcou em '+c.nome);
+    d.append(el('p',`Na ficha do jogador: ${textoMarcas({dano,dor},max)}.`),b);
+  });
 }
 function verFicha(id){
   const f=acharFicha(id);if(!f)return;

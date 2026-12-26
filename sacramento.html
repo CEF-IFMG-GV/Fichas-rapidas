@@ -23,8 +23,8 @@
 <details><summary>Item que não está na lista</summary><input id="item" maxlength="30" placeholder="Nome do item" aria-label="Nome do item"><input id="preco" type="number" min="0" step="any" placeholder="Preço em $" aria-label="Preço"><select id="esp" aria-label="Espaço que ocupa"><option value="1">1 linha</option><option value="0.5">½ linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option><option value="0">Não ocupa espaço</option></select><button id="additem">Comprar este item</button></details></section>
 <section hidden><div id="fim"></div>
 <details id="gastar"><summary>Usar ou vender um item</summary><select id="gastaritem" aria-label="Item para usar ou vender"></select>
-<label>Preço da venda ($)<input id="venda" type="number" inputmode="decimal" min="0" step="any"></label><p id="vendadica"></p>
-<div class="dupla igual"><button id="usei" class="sec">Usei ou perdi</button><button id="vendi">Vendi</button></div>
+<label>Preço da venda ($)<input id="venda" type="number" inputmode="decimal" min="0" step="any"></label><p id="vendadica"></p><p id="curadica" class="p" role="status"></p>
+<div class="dupla igual"><button id="usei" class="sec">Usei ou perdi</button><button id="vendi">Vendi</button></div><button id="perdi" class="sec" hidden></button>
 <p>A munição sai sozinha quando você toca em "Recarregar".</p><p id="gastaraviso" class="p" role="status"></p></details>
 <details id="permanentes"><summary>Mudanças permanentes</summary><p>Para sequelas e pontos perdidos ou ganhos em duelo. Valem para sempre e já entram nas contas da ficha.</p>
 <div id="permlista"></div><select id="permalvo" aria-label="O que mudou"></select><input id="permmotivo" maxlength="60" placeholder="Motivo (opcional)" aria-label="Motivo da mudança" autocomplete="off">

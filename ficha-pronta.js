@@ -1,15 +1,17 @@
 // A ficha pronta, para usar na sessão: Vida, Dor e balas são marcadas com um toque.
-// As marcas ficam só neste aparelho e não mudam a ficha: {id: {dano, dor, montaria, tiros:{arma: [gastas]}}}
+// As marcas não mudam a ficha. Quem está em uma mesa manda junto, para o Juiz ver (nuvem.js): {id: {dano, dor, montaria, tiros:{arma: [gastas]}, q: hora}}
 const USO='sacramento-uso';
 const lerUso=()=>{try{const u=JSON.parse(localStorage.getItem(USO));return u&&typeof u==='object'&&!Array.isArray(u)?u:{}}catch(e){return{}}};
 const usoAtual=()=>({dano:0,dor:0,montaria:0,tiros:{},...lerUso()[atual]});
 function marcar(mudanca,texto=''){
-  const u=lerUso();u[atual]={...usoAtual(),...mudanca};
-  try{localStorage.setItem(USO,JSON.stringify(u))}catch(e){texto='Este navegador não deixou guardar as marcas.'}
+  const u=lerUso();const a=usoAtual();u[atual]={...a,...mudanca,q:Math.max(Date.now(),(a.q||0)+1)};
+  try{localStorage.setItem(USO,JSON.stringify(u));nuvem.mudou(1500)}catch(e){texto='Este navegador não deixou guardar as marcas.'}
   const foco=document.activeElement?.getAttribute('aria-label');
   desenhaPronta();$('uso-aviso').textContent=texto;
   if(foco)[...$('fim').querySelectorAll('[aria-label]')].find(x=>x.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
+// marcou em outro aparelho: mostra aqui também
+nuvem.aoPuxarMarcas=()=>{if($('fim').children.length)desenhaPronta()};
 const contarBalas=q=>q+(q===1?' bala':' balas');
 // põe na arma o que houver guardado. Devolve quantas balas ainda faltam, ou null se nada mudou
 function recarregarArma(gastas,tipo,por){
@@ -40,6 +42,10 @@ function escolhidoGastar(){
 function sugerirVenda(){
   const x=escolhidoGastar();gastarSugerido=$('gastaritem').value;
   $('usei').disabled=$('vendi').disabled=!x;$('venda').value='';$('vendadica').textContent='';
+  const cura=x&&x[0]===itens&&curaDe(x[1].nome);
+  $('curadica').textContent=cura?cura.texto:'';
+  $('usei').textContent=cura?(cura.nao?'Carta preta: curou':'Usei para curar'):'Usei ou perdi';
+  $('perdi').hidden=!cura;$('perdi').textContent=cura?.nao||'Perdi ou dei, sem curar';
   if(!x)return;
   const nome=x[1].nome,c=lerCaixa(nome),cheia=c&&CATALOGO.find(y=>lerCaixa(y.nome)?.tipo===c.tipo);
   // caixa aberta vale pelas balas que sobraram
@@ -47,6 +53,25 @@ function sugerirVenda(){
   const mais=todasHabs().includes(SORRISAO)&&!ESPECIAIS.includes(nome);
   $('venda').value=mais?centavos(t*1.25)/100:t;
   $('vendadica').textContent=mais?'Preço da tabela com 25% a mais, pela Sorrisão, chapéu na mão. Mude se o Juiz combinar outro.':'É o preço da tabela. Mude se o Juiz combinar outro.';
+}
+// Itens que curam (pág. 64 e 65). Cada um apaga círculos de dano (Vida), dor ou montaria
+const CURAS=[
+  [/^Adrenalina/,{o:'dano',q:3,texto:'Gasta 1 Ação de Combate e cura 3 de Vida na hora. Depois do combate, perde 1 Ação de Combate e 1 Movimento até descansar.'}],
+  [/^Cânfora/,{o:'dor',q:1,texto:'Gasta 1 Ação de Combate e cura 1 de Dor.'}],
+  [/^Unguento/,{o:'dano',q:1,texto:'Usado durante o descanso, cura 1 de Vida.'}],
+  [/^Pomada de cavalo/,{o:'montaria',q:3,texto:'Usada durante o descanso, cura 3 de Vida da montaria.'}],
+  [/^Tônico milagroso/,{o:'dano',q:3,nao:'Carta vermelha: não curou',texto:'Faça um Teste de Sorte com uma carta. Se for preta, cura 3 de Vida na hora. Se for vermelha, não cura e o personagem fica envenenado.'}]];
+const curaDe=nome=>CURAS.find(([r])=>r.test(nome))?.[1];
+// quanto dá para curar agora
+function machucado(o){const u=usoAtual(),max={dano:calc().vida,dor:5,montaria:6+mont[1]}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
+function usarItem(){
+  const x=escolhidoGastar(),cura=x&&x[0]===itens&&curaDe(x[1].nome);
+  if(!cura)return gastarItem(null);
+  const {o,q}=cura,tem=machucado(o),curou=Math.min(q,tem),oque={dano:'Vida',dor:'Dor',montaria:'Vida da montaria'}[o];
+  if(!curou&&!confirm(`Não há ${oque} para curar agora. Usar mesmo assim?`))return;
+  gastarItem(null);
+  if(curou)marcar({[o]:tem-curou});
+  $('gastaraviso').textContent+=curou?` Curou ${curou} de ${oque}.`:' Não havia o que curar.';
 }
 function gastarItem(venda){
   const x=escolhidoGastar();if(!x)return;
@@ -61,7 +86,11 @@ function gastarItem(venda){
   $('gastaraviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.${salvo?'':' Falta salvar o personagem.'}`;
 }
 $('gastaritem').onchange=()=>{sugerirVenda();$('gastaraviso').textContent=''};
-$('usei').onclick=()=>gastarItem(null);
+$('usei').onclick=usarItem;
+$('perdi').onclick=()=>{
+  const x=escolhidoGastar(),veneno=x&&curaDe(x[1].nome)?.nao;
+  gastarItem(null);if(veneno)$('gastaraviso').textContent+=' Não curou, e ele está envenenado: veja com o Juiz.';
+};
 $('vendi').onclick=()=>{
   const v=$('venda').value;
   if(v===''||!(+v>=0))return $('gastaraviso').textContent='Diga por quanto vendeu.';
@@ -152,8 +181,9 @@ function desenhaPronta(){
         recarregar=botao('Recarregar',()=>{const pos=recarregarArma(gastas,municaoDe(x.nome),por);if(pos==null)return;desenho().querySelectorAll('.bala i').forEach((x,i)=>{if(i>=cabe-gastas&&i<cabe-pos)animar(x,'pulo',(i-cabe+gastas)*70)})},'sec');
       atirar.disabled=gastas>=cabe;recarregar.disabled=!gastas;
       atirar.setAttribute('aria-label','Atirar com '+qual);recarregar.setAttribute('aria-label','Recarregar '+qual);
-      b.append(atirar,recarregar);d.append(p,b,el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(x.nome)))} de ${municaoDe(x.nome)}.`));
+      b.append(atirar,recarregar);d.append(p,b,el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(x.nome)))} de ${municaoDe(x.nome)}.`),el('small',textoRecarga(x.nome)));
     }
+    if(PODER_ARMA[x.nome])d.append(el('small',PODER_ARMA[x.nome],'poder'));
     return d;
   });
   const listaHabs=[...new Set(e.habs)].map(h=>{const d=el('p'),v=e.habs.filter(x=>x===h).length;d.append(el('b',v>1?`${h} (${v} vezes)`:h),el('br'),HAB.find(x=>x[0]===h)[1]);return d});

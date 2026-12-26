@@ -27,7 +27,7 @@ function lerNotas(){notas={};try{const d=JSON.parse(localStorage.getItem(CHAVE_N
 lerNotas();
 // a mesa mudou em outro aparelho ou aba. O "Desfazer" recomeça, para não voltar por cima do que veio
 nuvem.aoPuxarMesa=()=>{lerMesa();lerNotas();passado.length=0;abertosSessao.add('nota'+mesa.sessao);desenha()};
-nuvem.aoMudarGrupo=()=>{desenhaSalvos();atualizarFicha()};
+nuvem.aoMudarGrupo=()=>{desenhaSalvos();desenhaMarcas();atualizarFicha()};
 addEventListener('storage',e=>{if(e.key===CHAVE_JUIZ||e.key===CHAVE_NOTAS)nuvem.aoPuxarMesa()});
 function anotar(s,texto){
   notas[s]={data:notas[s]?.data||new Date().toLocaleDateString('pt-BR'),texto};

@@ -225,6 +225,14 @@ Dinamite (unidade)|30|5 Vida
 Explosivos (TNT)|40|5 Vida`.split('\n').map(l=>{const [nome,preco,dano]=l.split('|');return{nome,preco:+preco,dano}});
 // balas que cada arma de fogo comporta; vem carregada na compra
 const BALAS={'Revólver':6,'Fuzil':5,'Espingarda':2,'Garrucha':1,'Pistola automática':11,'Magnum de cano alongado':6,'Mauser C69':15,'Carabina de repetição':7,'Derringer':2,'Espingarda de cano serrado':2};
+// Ações de Combate para recarregar (pág. 56 e 58): são as mesmas para uma bala ou para todas
+const RECARGA={'Revólver':2,'Fuzil':2,'Espingarda':1,'Garrucha':2,'Pistola automática':2,'Magnum de cano alongado':2,'Mauser C69':1,'Carabina de repetição':2,'Derringer':1,'Espingarda de cano serrado':2};
+// o que cada arma especial faz além do dano (pág. 58)
+const PODER_ARMA={
+  'Pistola automática':'Poder: dá 1 tiro a mais em cada Ação de Combate.',
+  'Carabina de repetição':'Poder: na primeira Ação de Combate do turno, pode dar 1 tiro a mais, com −1 no Teste de Violência.',
+  'Derringer':'Poder: fica escondida na manga e aproveita os bônus da Habilidade Ataque sacana.',
+  'Espingarda de cano serrado':'Poder: cabe em uma mão e no coldre da cintura, mas alcança menos que a espingarda comum.'};
 // importadas (pág. 56 e 58): bloqueadas na criação, só vendidas nestas cidades. O preço máximo está em ARMAS
 const CIDADES=['Belo Horizonte','Sacramento'];
 const PRECO_MIN={'Pistola automática':1000,'Magnum de cano alongado':2000,'Mauser C69':2000,'Carabina de repetição':1000,'Derringer':300,'Espingarda de cano serrado':50};
