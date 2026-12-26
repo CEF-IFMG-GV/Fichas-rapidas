@@ -25,7 +25,7 @@ function solta(texto,x,y,quadros,duration,estilo){
 function disparo(circulo){
   if(!circulo?.animate||semMovimento())return;
   const r=circulo.getBoundingClientRect();
-  solta('',r.left,r.top,[{transform:'none',opacity:1},{transform:`translate(${Math.min(260,innerWidth-r.left)}px,-26px) scale(.7)`,opacity:0}],420,{width:r.width+'px',height:r.height+'px',borderRadius:'50%',background:'#c98a1b'});
+  solta('',r.left,r.top,[{transform:'none',opacity:1},{transform:`translate(${Math.min(260,innerWidth-r.left)}px,-26px) scale(.7)`,opacity:0}],420,{width:r.width+'px',height:r.height+'px',borderRadius:'50% 50% 2px 2px',background:'#c98a1b'});
 }
 // carimbo no meio da tela, para os grandes momentos
 function selo(texto){

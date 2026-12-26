@@ -2,7 +2,7 @@
 // Não há número de versão para mudar: com internet, compara os arquivos com os do site e troca todos juntos se algum mudou.
 // Arquivo novo no site entra nesta lista.
 const ARQUIVOS=`index.html sacramento.html trilha.html juiz.html entrar.html estilo.css manifest.webmanifest
-animacoes.js campanha.js catalogo.js entrar.js equipamento.js evolucao.js ficha-pronta.js juiz.js nuvem.js offline.js pdf-limpo.js
+animacoes.js campanha.js catalogo.js entrar.js equipamento.js evolucao.js ficha-pronta.js janelas.js juiz.js nuvem.js offline.js pdf-limpo.js
 sacramento.js salvar.js sessao.js tema.js trilha.js trilhas-dados.js ver-ficha.js
 cena.svg cidade.svg cidade-inicio.svg luzes.svg luzes-inicio.svg icone.svg icone.png icone-192.png icone-512.png`.split(/\s+/);
 // grandes e quase nunca mudam: baixados uma vez só. Se um deles mudar, troque o nome do cache

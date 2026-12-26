@@ -50,6 +50,7 @@ function agrupar(lista,chave=x=>x.nome+'|'+x.preco+'|'+x.esp){
   lista.forEach(x=>{const k=chave(x),g=m.get(k)||{...x,qtd:0,total:0};g.qtd++;g.total+=x.esp||0;m.set(k,g)});
   return[...m.values()];
 }
+const linhasTxt=e=>`${espTxt(e)} ${e>1.001?'linhas':'linha'}`;
 const comQtd=x=>(x.qtd>1?x.qtd+'x ':'')+x.nome;
 function linhaContador(nome,info){
   const l=document.createElement('div');l.className='l';
@@ -89,7 +90,14 @@ function conferirProt(p){
   const gastos={};Object.entries(p.gastos||{}).slice(0,10).forEach(([k,v])=>{if(lerProtecao(k)&&+v>0)gastos[k]=Math.min(9,Math.floor(+v))});
   return{nome:p.nome===''||lerProtecao(p.nome)?p.nome:'',gastos};
 }
-const tirar=(lista,serve)=>{for(let i=lista.length-1;i>=0;i--)if(serve(lista[i])){lista.splice(i,1);return desenha()}};
+// Loja aberta pela ficha pronta: guarda o que foi comprado nesta visita. O − só devolve isso; o resto se usa ou vende na ficha
+let naLoja=null;
+const podeDevolver=x=>!naLoja||naLoja.includes(x);
+const tirar=(lista,serve)=>{for(let i=lista.length-1;i>=0;i--)if(serve(lista[i])&&podeDevolver(lista[i])){
+  const tira=()=>{lista.splice(i,1)};
+  if(naLoja)return mudarNaSessao(tira);
+  tira();return desenha();
+}};
 const contadores=[]; // atualizam os números nas listas do catálogo
 // até 3 armas, de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
 const BRANCAS=['Faca','Faca de caça','Navalha','Sabre','Lança','Machadinha','Machado de lenha','Martelo de mão'];
@@ -149,7 +157,7 @@ function alocarItens(){
 const somaEsp=l=>l.reduce((s,x)=>s+x.esp,0);
 const ocupado=()=>somaEsp(alocarItens())+somaEsp(alocar());
 const balasTxt=nome=>BALAS[nome]?`, carregada com ${BALAS[nome]} ${BALAS[nome]>1?'balas':'bala'}`:'';
-const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.esp?'na mochila, '+espTxt(x.esp)+' linha':'sem espaço';
+const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.esp?'na mochila, '+linhasTxt(x.esp):'sem espaço';
 const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
 
 function listar(id,lista){
@@ -162,10 +170,10 @@ function listar(id,lista){
     else{
       const meus=alocarItens().filter((x,i)=>igual(itens[i])),total=somaEsp(meus);
       const onde=[...new Set(meus.map(x=>x.onde||(x.motivo?'na mochila ('+x.motivo+')':'')).filter(Boolean))].join(', ');
-      info=`${din(g.preco)} cada${onde?', '+onde:''}${total?', '+espTxt(total)+' linha(s) na mochila':''}`;
+      info=`${din(g.preco)} cada${onde?', '+onde:''}${total?', '+linhasTxt(total)+' na mochila':''}`;
     }
     const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
-    r.menos.onclick=()=>tirar(lista,igual);
+    r.menos.onclick=()=>tirar(lista,igual);r.menos.disabled=!lista.some(x=>igual(x)&&podeDevolver(x));
     r.mais.onclick=()=>{const x=[...lista].reverse().find(igual),t=tabela(x.nome);comprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
     // caixa de munição já aberta: não se compra outra pela metade
     r.mais.disabled=!ehArma&&caixaAberta(g.nome);
@@ -175,7 +183,7 @@ function listar(id,lista){
 // Depois da criação: dinheiro das sessões e armas especiais, só nas cidades do livro
 function desenhaEspeciais(){
   const excesso=ocupado()>10.001||qtdArmas()>3;
-  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${+ocupado().toFixed(2)} de 10 linhas.${excesso?' Passou do limite: toque em "Etapa anterior" e tire algo.':''}`;
+  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${+ocupado().toFixed(2)} de 10 linhas.${excesso?' Passou do limite: use, venda ou tire algo em "Usar ou vender um item".':''}`;
   if(document.activeElement!==$('dinheiro'))$('dinheiro').value=sobraGrana();
   const cidade=$('cidade').value,x=ARMAS.find(x=>x.nome===$('armaesp').value);
   $('loja').hidden=!CIDADES.includes(cidade);
@@ -249,12 +257,12 @@ function desenhaEquip(){
 }
 function comprar(lista,x,naCidade){
   if(centavos(x.preco)>centavos(sobraGrana()))return alert('Dinheiro insuficiente.');
-  if(!naCidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return alert(`Item especial: só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha, em "Dinheiro e itens especiais".`);
+  if(!naCidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return alert(`Item especial: só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha pronta, em "Itens e dinheiro".`);
   if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return alert('Você já tem 3 armas, que é o máximo.');
   const antes=ocupado();
   lista.push(x);
   if(ocupado()>10.001&&ocupado()>antes){lista.pop();return alert('Não há espaço na mochila.')}
-  desenha();
+  if(naLoja){lista.pop();naLoja.push(x);mudarNaSessao(()=>lista.push(x))}else desenha();
   $('comprado').textContent='Comprado: '+x.nome;
   return true;
 }
@@ -263,7 +271,7 @@ function prepararEquip(){
   const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:()=>ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}, ${x.dano}`:`${din(precoHoje(x.nome,x.preco))}, ${x.dano}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x,preco:precoHoje(x.nome,x.preco)})}))}];
   CATALOGO.forEach(({g,nome,preco,esp})=>{
     if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
-    grupos[grupos.length-1].itens.push({nome,info:()=>din(precoHoje(nome,preco))+(esp?`, ${espTxt(esp)} linha`:''),lista:itens,igual:y=>(y.preco===preco||y.preco===comDesconto(nome,preco))&&semVestir(y.nome)===nome,comprar:()=>{
+    grupos[grupos.length-1].itens.push({nome,info:()=>din(precoHoje(nome,preco))+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>(y.preco===preco||y.preco===comDesconto(nome,preco))&&semVestir(y.nome)===nome,comprar:()=>{
       const vestido=g==='Roupas'&&$('vestir').checked;
       comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
     }});
@@ -274,7 +282,7 @@ function prepararEquip(){
     grupo.itens.forEach(x=>{
       const r=linhaContador(x.nome,''),info=r.l.querySelector('small');
       r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
-      contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!q;r.mais.disabled=!!x.trava});
+      contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!x.lista.some(y=>x.igual(y)&&podeDevolver(y));r.mais.disabled=!!x.trava});
       d.append(r.l);x.linha=r.l;
     });
     grupo.el=d;$('catalogo').append(d);

@@ -376,7 +376,7 @@ function cobrarAposta(g){
     if(q)frases.push(`${P.m.nome} riscou ${q} de Vida.`,ferir(P.c,P.m,q));
     if(P.m.dano>=max&&P.c.tipo==='pj'){
       P.m.so6=fatal;abertos.add(P.c.id);
-      frases.push(`Faça o Teste de Morte na aba Combate${fatal?': só o 6 salva':''}.`);
+      frases.push(`Faça o Teste de Morte no cartão de ${P.m.nome}${fatal?': só o 6 salva':''}.`);
     }
   }
   if(V){
@@ -444,6 +444,7 @@ function desenhaFimDuelo(){
 }
 function desenhaDuelo(){
   const u=mesa.duelo,l=duelistas();
+  if(u)$('duelo').open=true;
   $('duelo-preparo').hidden=!!u;$('duelo-andando').hidden=!u;
   [0,1].forEach(i=>{
     const s=$('duelista'+i),antes=s.value;
@@ -469,6 +470,8 @@ function desenhaDuelo(){
 }
 
 function desenhaCampanha(){desenhaBase();desenhaFase();desenhaDuelo()}
+$('abrir-regras').onclick=()=>{$('regras-saida').textContent='';$('regras').showModal()};
+$('regras-fechar').onclick=()=>$('regras').close();
 
 $('base-nome').onchange=()=>mudar(()=>{daBase().nome=$('base-nome').value.trim()});
 $('base-funcao').onchange=mostraFuncao;
@@ -536,6 +539,6 @@ const SORTEIOS={
 };
 document.querySelectorAll('[data-sorteio]').forEach(b=>b.onclick=()=>{
   const[nome,...l]=SORTEIOS[b.dataset.sorteio],r=l.map(sorteio);
-  $('aviso').textContent=`${nome}: ${r.length>1?`${r[0]} ${r[1]} e acordou ${r[2]}`:r[0]}.`;
+  $('regras-saida').textContent=`${nome}: ${r.length>1?`${r[0]} ${r[1]} e acordou ${r[2]}`:r[0]}.`;
 });
-previa();desenha();
+garantirLuta();previa();desenha();receberAtaques(nuvem.ataques());

@@ -77,7 +77,9 @@ function desenhaPremio(){
 function desenhaEvolucao(){
   const e=efetivo(),caixa=$('evo');
   desenhaPronta();desenhaPremio();desenhaGastar();desenhaPerm();
-  caixa.innerHTML='<h2>Evolução</h2>';
+  caixa.innerHTML='';
+  // quem está subindo de nível ou tem prêmio para escolher não precisa procurar o menu
+  if(nova||premioVale()&&!premio)$('menu-evolucao').open=true;
   const prox=e.nivel+1,r=NIVEIS[prox];
   if(!nova){
     if(r)caixa.append(botao(`Subir para o nível ${prox} (${r.xp} XP)`,()=>{nova={hab:'',atr:null,ant:null,ant2:null};desenha()}));

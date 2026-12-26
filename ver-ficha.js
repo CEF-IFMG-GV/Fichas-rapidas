@@ -12,7 +12,7 @@ function acharFicha(id){
 }
 function desenhaFicha({p,jogador}){
   const lista=v=>Array.isArray(v)?v:[],txt=(v,max)=>String(v||'').slice(0,max),num=v=>Math.max(0,+v||0);
-  const c=lerPersonagem(p),e=efetivo(),uso=nuvem.uso(p.id);
+  const c=lerPersonagem(p),e=efetivo(),uso=nuvem.uso(p.id),vest=lerProtecao(c.prot);
   let resto=3;mont.forEach((_,i)=>{mont[i]=Math.min(resto,num(Math.floor(lista(p.mont)[i])));resto-=mont[i]});
   armas.splice(0,armas.length,...lista(p.armas).slice(0,20).map(x=>({nome:txt(x?.nome,40),preco:num(x?.preco),dano:txt(x?.dano,30)})));
   itens.splice(0,itens.length,...lista(p.itens).slice(0,60).map(x=>({nome:txt(x?.nome,90),preco:num(x?.preco),esp:num(x?.esp)})));
@@ -20,7 +20,7 @@ function desenhaFicha({p,jogador}){
   const corpo=[],por=(titulo,...linhas)=>corpo.push(el('h3',titulo),...linhas.map(x=>typeof x==='string'?el('p',x):x));
   const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x+' ');s.append(el('b',v[i]));d.append(s)});return d};
   corpo.push(el('p',`${jogador?`De ${jogador}. `:''}Nível ${e.nivel}. É a última versão que o jogador salvou.`));
-  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${uso.montaria?` A montaria perdeu ${uso.montaria} de Vida.`:''}`]:[]),...(c.nota?[c.nota]:[]));
+  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${uso.montaria?` A montaria perdeu ${uso.montaria} de Vida.`:''}`]:[]),...(c.nota?[c.nota]:[]),...(vest?[`Vestindo ${vest.nome}: ${c.gp<vest.limite?`reduz ${vest.reduz} de cada tiro ou golpe e aguenta mais ${vest.limite-c.gp}`:'quebrada, não segura mais dano'}. ${vest.pena}, já descontado.`]:[]));
   por('Atributos',pontos(NOMES_ATR,e.a));
   por('Antecedentes',pontos(NOMES_ANT,e.n));
   if(perm.length)por('Mudanças permanentes',...perm.map(x=>textoPerm(x,NOMES_ATR,NOMES_ANT)));

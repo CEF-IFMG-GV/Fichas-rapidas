@@ -13,35 +13,40 @@
 <section hidden><h2>Habilidades</h2><p>Escolha duas. Toque no nome para escolher e no "i" para ler o que faz.</p><p>D6 é um dado de 6 lados; 2D6 são dois.</p><p class="p" id="ph"></p><div id="habs"></div></section>
 <section hidden><h2>Montaria</h2><input id="mnome" maxlength="24" placeholder="Nome da montaria" aria-label="Nome da montaria"><p class="p" id="pm"></p><div id="mont"></div></section>
 <section hidden><h2>Armas e itens</h2><div class="bolsa"><p class="p" id="grana"></p><p id="comprado" role="status"></p></div>
-<p>Primeira compra: os preços são os máximos do livro. No máximo 3 armas.</p>
+<p class="so-criacao">Primeira compra: os preços são os máximos do livro. No máximo 3 armas.</p>
+<p class="so-loja">Os preços são os máximos do livro. O − só devolve o que você comprou agora. Para usar ou vender o resto, volte para a ficha.</p>
 <p id="desconto" class="p" hidden>Sorrisão, chapéu na mão: itens comuns com 25% de desconto.</p>
-<p>O − desfaz a compra e devolve o dinheiro. Para usar ou vender algo depois, vá até a ficha pronta.</p>
+<p class="so-criacao">O − desfaz a compra e devolve o dinheiro. Para usar ou vender algo depois, vá até a ficha pronta.</p>
 <div id="larmas"></div><div id="litens"></div>
 <div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg><input id="busca" type="search" placeholder="Pesquisar em todas as categorias" aria-label="Pesquisar item" autocomplete="off"></div>
 <label class="marca"><input id="vestir" type="checkbox" checked> Vestir as roupas que eu comprar (não ocupam a mochila)</label>
 <div id="catalogo"></div><p id="nada" hidden>Nada encontrado. Use "Item que não está na lista".</p>
 <details><summary>Item que não está na lista</summary><input id="item" maxlength="30" placeholder="Nome do item" aria-label="Nome do item"><input id="preco" type="number" min="0" step="any" placeholder="Preço em $" aria-label="Preço"><select id="esp" aria-label="Espaço que ocupa"><option value="1">1 linha</option><option value="0.5">½ linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option><option value="0">Não ocupa espaço</option></select><button id="additem">Comprar este item</button></details></section>
 <section hidden><div id="fim"></div>
+<details id="menu-itens" class="quadro"><summary>Itens e dinheiro</summary>
+<button id="loja-abrir">Comprar na loja</button>
 <details id="gastar"><summary>Usar ou vender um item</summary><select id="gastaritem" aria-label="Item para usar ou vender"></select>
 <label>Preço da venda ($)<input id="venda" type="number" inputmode="decimal" min="0" step="any"></label><p id="vendadica"></p><p id="curadica" class="p" role="status"></p>
 <div class="dupla igual"><button id="usei" class="sec">Usei ou perdi</button><button id="vendi">Vendi</button></div><button id="perdi" class="sec" hidden></button>
 <p>A munição sai sozinha quando você toca em "Recarregar".</p><p id="gastaraviso" class="p" role="status"></p></details>
-<details id="permanentes"><summary>Mudanças permanentes</summary><p>Para sequelas e pontos perdidos ou ganhos em duelo. Valem para sempre e já entram nas contas da ficha.</p>
-<div id="permlista"></div><select id="permalvo" aria-label="O que mudou"></select><input id="permmotivo" maxlength="60" placeholder="Motivo (opcional)" aria-label="Motivo da mudança" autocomplete="off">
-<div class="dupla igual"><button id="permmenos" class="sec">− Perdeu 1</button><button id="permmais" class="sec">+ Ganhou 1</button></div><p id="permaviso" class="p" role="status"></p></details>
-<div id="premio"></div>
-<div id="evo"></div>
 <details id="especiais"><summary>Dinheiro e itens especiais</summary><p class="p" id="carteira"></p>
 <label>Dinheiro que ele tem agora, com o que ganhou nas sessões<input id="dinheiro" type="number" inputmode="decimal" min="0" step="any"></label>
 <p>As armas especiais só são vendidas em Belo Horizonte e Sacramento, ou achadas com um NPC Especial. Confirme com o Juiz onde o bando está.</p>
 <select id="cidade" aria-label="Onde o personagem está"><option value="">Onde o personagem está?</option></select>
 <p id="semloja" hidden>Aqui não se vende arma especial. Só em Belo Horizonte e Sacramento.</p>
 <div id="loja" hidden><select id="armaesp" aria-label="Arma especial"></select><p id="infoesp"></p><label>Preço combinado com o lojista ($)<input id="precoesp" type="number" inputmode="decimal" min="0" step="any"></label><button id="compraesp">Comprar</button></div></details>
-<details><summary>O Juiz me mandou um link</summary><p>Serve para habilidade ensinada ou arma achada com um NPC. Toque no link ou cole ele aqui.</p><input id="ensino" placeholder="Cole o link do Juiz" aria-label="Link do Juiz" autocomplete="off"><button id="aprender" class="sec">Usar o link</button></details>
-<button id="limpo">Baixar PDF limpo (para a sessão)</button><button id="pdf" class="sec">Baixar ficha oficial em PDF</button><p id="msg" role="status"></p></section>
+<details><summary>O Juiz me mandou um link</summary><p>Serve para habilidade ensinada ou arma achada com um NPC. Toque no link ou cole ele aqui.</p><input id="ensino" placeholder="Cole o link do Juiz" aria-label="Link do Juiz" autocomplete="off"><button id="aprender" class="sec">Usar o link</button></details></details>
+<details id="menu-evolucao" class="quadro"><summary>Evolução</summary>
+<div id="premio"></div>
+<div id="evo"></div>
+<details id="permanentes"><summary>Mudanças permanentes</summary><p>Para sequelas e pontos perdidos ou ganhos em duelo. Valem para sempre e já entram nas contas da ficha.</p>
+<div id="permlista"></div><select id="permalvo" aria-label="O que mudou"></select><input id="permmotivo" maxlength="60" placeholder="Motivo (opcional)" aria-label="Motivo da mudança" autocomplete="off">
+<div class="dupla igual"><button id="permmenos" class="sec">− Perdeu 1</button><button id="permmais" class="sec">+ Ganhou 1</button></div><p id="permaviso" class="p" role="status"></p></details></details>
+<button id="limpo">Baixar PDF para a sessão</button><button id="pdf" class="sec">Baixar ficha oficial em PDF</button><p id="msg" role="status"></p></section>
 <p id="aviso" role="status"></p>
 <div id="guardar" class="dupla igual"><button id="salvar">Salvar personagem</button><button id="link" class="sec">Compartilhar por link</button></div>
+<p id="trava" hidden>A criação está bloqueada porque o personagem está na Mesa do Juiz. Para corrigir um erro, peça ao Juiz para tocar em "Liberar a criação", em "Ajustar ou tirar" no cartão do personagem.</p>
 <div id="acoes" class="dupla"><button id="volta" class="sec" hidden>Etapa anterior</button><button id="prox">Continuar</button></div>
 </main>
 <script src="pdf-lib.min.js" async></script>
-<script src="nuvem.js"></script><script src="trilhas-dados.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="sacramento.js"></script><script src="pdf-limpo.js"></script><script src="evolucao.js"></script><script src="ficha-pronta.js"></script><script src="salvar.js"></script><script src="offline.js"></script></body></html>
+<script src="nuvem.js"></script><script src="trilhas-dados.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="janelas.js"></script><script src="sacramento.js"></script><script src="pdf-limpo.js"></script><script src="evolucao.js"></script><script src="ficha-pronta.js"></script><script src="salvar.js"></script><script src="offline.js"></script></body></html>

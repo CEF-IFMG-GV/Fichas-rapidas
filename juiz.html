@@ -2,13 +2,13 @@
 <header class="cena"><div class="palco" aria-hidden="true"><div><i class="ceu"></i><i class="ceu noturno"></i><i class="sol"></i><i class="lua"></i><svg class="nuvens" viewBox="0 0 1200 420"><path d="M250 178q90-14 190 0-110 8-190 0zM760 150q80-12 170 0-95 8-170 0zM480 214q50-8 110 0-60 6-110 0z"/></svg><i class="voo"><svg viewBox="0 0 90 40"><path d="M2 12q9-9 15 2 7-11 16-2M40 26q8-8 13 2 6-10 14-2M58 8q7-7 11 1 5-8 12-1"/></svg></i><i class="morros"></i><i class="mato"><svg viewBox="0 0 60 60"><path fill="#5f3a1a" d="M13 24C16 14 25 13 32 11 42 10 47 17 48 25 52 33 47 38 45 43 38 50 31 47 25 48 16 48 14 41 12 36 9 31 12 28 13 24z"/><path stroke="#8a5826" stroke-width="2.2" d="M48 39Q33.9 47.9 24.5 45Q15 42.1 12.1 34.6Q9.3 27.1 14 21.1Q18.7 15.1 27.7 15.1Q36.7 15.1 42.6 20.4Q48.5 25.6 39 37.8Q29.6 50 25.6 44.4Q21.5 38.8 20.1 30.7Q18.6 22.5 19.8 15.8Q21.1 9 25.9 12.2Q30.7 15.4 34.4 24.1Q38.1 32.8 37.6 40.7Q37.2 48.6 25.3 44.9Q13.4 41.1 15.3 33.1Q17.2 25.1 23 19.3Q28.8 13.6 35.6 12Q42.3 10.5 43.4 17Q44.4 23.6 41.6 31.6Q38.8 39.5 31.6 42.6"/><path stroke="#c08a45" stroke-width="2" d="M15.1 30.3Q13.8 14.1 20.9 12.5Q28 11 35.5 14.4Q43.1 17.9 44.7 26.1Q46.2 34.3 43.3 41.1Q40.3 47.9 32 46.8Q23.7 45.6 26.8 33.6Q29.9 21.5 34.4 16.6Q38.9 11.8 40.7 14.1Q42.4 16.5 39 24.9Q35.5 33.4 30.5 41.4Q25.6 49.4 22 50.2Q18.5 51.1 19.9 44.2Q21.3 37.3 28.5 29.3Q35.8 21.4 41.1 24Q46.5 26.7 45.9 31.1Q45.2 35.5 38.6 39.5Q32.1 43.6 22.9 43.5Q13.7 43.5 11.5 38.8Q9.2 34.2 13.8 29.5"/><path stroke="#c08a45" stroke-width="1.6" d="M38 14Q46 8 53 11M44 19Q50 15 54 17M17 41Q11 47 6 45M24 46Q24 52 20 54"/></svg></i></div></div><div><a class="voltar" href="index.html">Início</a><button id="tema"></button></div><h1>Mesa do Juiz</h1></header>
 <main class="juiz">
 <div id="nuvem" role="status"></div>
-<nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#sessao">Sessão</a><a class="b sec" href="#campanha">Campanha</a></nav>
+<nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#sessao">Sessão</a><a class="b sec" href="#campanha">Campanha</a><button id="abrir-regras" class="sec">Regras</button></nav>
 <div class="barra"><p class="p" id="vez"></p><p id="aviso" role="status"></p><div class="dupla"><button id="avancar"></button><button id="desfazer" class="sec">Desfazer</button></div></div>
 <div id="combate-tela">
 <div class="lado-a"><p id="vazio">Coloque os personagens dos jogadores e os NPCs. Depois é só sortear as cartas de Iniciativa.</p>
 <button id="sortear" class="sec">Sortear as cartas de todos</button>
-<div id="rodada" hidden><h2 id="rodada-n"></h2><button id="rodada-fim" class="sec">Encerrar a rodada e devolver as Ações</button></div>
-<div id="ordem"></div></div>
+<div id="ordem"></div>
+<div id="rodada" hidden><button id="rodada-fim" class="sec">Encerrar a rodada</button><small>Todos recuperam as Ações. A rodada também vira sozinha quando todos agem.</small></div></div>
 <div class="lado-b"><details id="agrupar" class="cat"><summary>Agrupar NPCs</summary><p>O grupo usa uma carta de Iniciativa só e age junto. Cada um continua com a própria Vida. Para separar, abra "Ajustar ou tirar" no grupo.</p><div id="agrupar-lista"></div><input id="agrupar-nome" maxlength="30" placeholder="Nome do grupo (opcional)" aria-label="Nome do grupo" autocomplete="off"><button id="agrupar-ok" class="sec">Agrupar os marcados</button></details>
 <details id="addpj" class="cat"><summary>Adicionar personagem de jogador</summary>
 <div id="salvos"></div>
@@ -24,16 +24,28 @@
 <div id="varios" hidden><label class="marca"><input id="emgrupo" type="checkbox" checked> Em um grupo só (uma carta para todos)</label><details><summary>Dar nome a cada um</summary><p>Quem ficar em branco usa o nome que aparece no campo.</p><div id="npcnomes"></div></details></div>
 <label class="marca"><input id="especial" type="checkbox"> NPC Especial (vilão ou aliado importante)</label>
 <label>Arma<select id="arma"></select></label>
+<label>Proteção<select id="npcprot"></select></label>
 <input id="npcnota" maxlength="200" placeholder="Habilidades ou anotação (opcional)" aria-label="Habilidades ou anotação">
 <p class="p" id="previa"></p><button id="addnpcb">Adicionar NPC</button><button id="guardar" class="sec">Só guardar para depois</button></details>
-<section><h2>Cartas de Sina</h2><p>Cada personagem fica com no máximo 2. Quando um deles usa uma, o Juiz ganha uma para os NPCs.</p><div id="sina"></div></section></div>
+<section><h2>Cartas de Sina</h2><p>Servem para refazer um teste, reanimar ou trocar carta no Duelo. Cada personagem fica com no máximo 2. Em "Usar", o Juiz ganha uma para os NPCs. O − só corrige, sem usar.</p><div id="sina"></div></section>
+<details id="duelo" class="cat"><summary>Duelo</summary>
+<div id="duelo-preparo"><p>Cada um recebe 2 cartas e a mesa tem 5. Vence a melhor jogada de pôquer.</p>
+<select id="duelista0" aria-label="Primeiro duelista"></select><input id="outro0" maxlength="30" placeholder="Nome" aria-label="Nome do primeiro duelista" hidden>
+<select id="duelista1" aria-label="Segundo duelista"></select><input id="outro1" maxlength="30" placeholder="Nome" aria-label="Nome do segundo duelista" hidden>
+<button id="duelo-comecar">Dar as cartas</button></div>
+<div id="duelo-andando"><h3>Cartas da mesa</h3><div id="duelo-mesa" class="mao"></div>
+<div id="duelo-apostas"><p>Usando um baralho de verdade? Toque em uma carta para trocar.</p><div id="duelo-maos"></div>
+<h3>Aposta</h3><p>Os dois apostam o mesmo. Quem não cobrir a aposta do outro está desistindo.</p><div id="duelo-valores" class="grade"></div>
+<label class="marca"><input id="duelo-tudo" type="checkbox"> All-in: toda a Vida dos dois</label><p class="p" id="duelo-nota"></p>
+<button id="duelo-revelar">Revelar as cartas</button><div id="duelo-desistir" class="dupla"></div></div>
+<div id="duelo-fim"></div><button id="duelo-acabar" class="sec">Encerrar o duelo</button></div></details></div>
 <div class="lado-c"><button id="encerrar" class="sec">Encerrar combate</button><p id="notaenc">Tira os NPCs, as cartas de Iniciativa e as penalidades. Os personagens ficam com a Vida, a Dor e as Cartas de Sina que têm.</p></div>
 </div>
 <div id="sessao-tela" hidden>
 <p id="sem-pj">Para somar crimes e XP, coloque os personagens dos jogadores na mesa, na aba Combate.</p>
 <section id="sec-crimes"><h2>Recompensas</h2><p>Marque os crimes que cada personagem cometeu em público. O valor pela cabeça continua de uma sessão para a outra.</p><div id="crimes"></div><p class="p" id="bando"></p></section>
-<section id="sec-ensinar"><h2>Gatilho furioso</h2><p>Ninguém escolhe esta habilidade ao subir de nível. Quando um NPC ensinar, libere aqui e mande o link para o jogador. Cada link só serve para aquele personagem.</p><div id="ensinar"></div></section>
-<section id="sec-achados"><h2>Armas especiais achadas</h2><p>Só um NPC Especial pode ter arma especial. No cartão dele, na aba Combate, diga quem ficou com a arma. O link para o jogador aparece aqui.</p><p id="sem-achado">Nenhuma para mandar.</p><div id="achados"></div></section>
+<details id="sec-links" class="pj"><summary>Links para os jogadores<span id="links-q"></span></summary><h3>Gatilho furioso</h3><p>Ninguém escolhe esta habilidade ao subir de nível. Quando um NPC ensinar, libere aqui e mande o link para o jogador. Cada link só serve para aquele personagem.</p><div id="ensinar"></div>
+<h3>Armas especiais achadas</h3><p>Só um NPC Especial pode ter arma especial. No cartão dele, na aba Combate, diga quem ficou com a arma. O link para o jogador aparece aqui.</p><p id="sem-achado">Nenhuma para mandar.</p><div id="achados"></div></details>
 <section><h2>Anotações</h2><p>Ficam salvas enquanto você escreve.</p><div id="notas"></div></section>
 <section><h2>NPCs guardados</h2><p id="sem-npc">Nenhum ainda. Na aba Combate, abra "Adicionar NPC" e toque em "Só guardar para depois", ou guarde um NPC que já está na mesa em "Ajustar ou tirar".</p><div id="npcs"></div></section>
 <section id="sec-xp"><h2>Fim da sessão</h2><p>Cada "sim" e cada Carta de Sina que sobrou valem 1 XP.</p><div id="xp"></div>
@@ -52,18 +64,8 @@
 <div id="fase-andando"><div id="fase-cartas"></div>
 <div id="fase-puxar"><button id="fase-carta"></button><select id="fase-mao" aria-label="Carta puxada na Fase de Bando"></select></div>
 <div id="fase-servicos"><h3>Serviços da Base</h3><p id="fase-aviso"></p><div id="fase-pjs"></div><h3>Dias na Base</h3><p>Cada dia cura 2 de Vida e toda a Dor. A Fase acaba sozinha no terceiro dia, já somando os bônus. Dá para fazer até 3 Fases seguidas, ou 9 dias.</p><p class="p" id="fase-dias"></p><button id="fase-dia">Passou 1 dia na Base</button><p class="p" id="fase-luta">Encerre o combate antes de continuar a Fase.</p><button id="fase-acabar" class="sec">Acabar a Fase antes do terceiro dia</button><p>Soma a Vida extra dos bônus. Os bônus de combate aparecem no cartão de cada PJ na aba Combate.</p></div></div></section>
-<section><h2>Duelo</h2>
-<div id="duelo-preparo"><p>Cada um recebe 2 cartas e a mesa tem 5. Vence a melhor jogada de pôquer.</p>
-<select id="duelista0" aria-label="Primeiro duelista"></select><input id="outro0" maxlength="30" placeholder="Nome" aria-label="Nome do primeiro duelista" hidden>
-<select id="duelista1" aria-label="Segundo duelista"></select><input id="outro1" maxlength="30" placeholder="Nome" aria-label="Nome do segundo duelista" hidden>
-<button id="duelo-comecar">Dar as cartas</button></div>
-<div id="duelo-andando"><h3>Cartas da mesa</h3><div id="duelo-mesa" class="mao"></div>
-<div id="duelo-apostas"><p>Usando um baralho de verdade? Toque em uma carta para trocar.</p><div id="duelo-maos"></div>
-<h3>Aposta</h3><p>Os dois apostam o mesmo. Quem não cobrir a aposta do outro está desistindo.</p><div id="duelo-valores" class="grade"></div>
-<label class="marca"><input id="duelo-tudo" type="checkbox"> All-in: toda a Vida dos dois</label><p class="p" id="duelo-nota"></p>
-<button id="duelo-revelar">Revelar as cartas</button><div id="duelo-desistir" class="dupla"></div></div>
-<div id="duelo-fim"></div><button id="duelo-acabar" class="sec">Encerrar o duelo</button></div></section>
-<section><h2>Consulta rápida</h2>
+</div>
+<dialog id="regras" aria-labelledby="regras-titulo"><h2 id="regras-titulo">Regras</h2>
 <details class="cat"><summary>Testes</summary><p>1d6 + Antecedente. Sucesso com 6 ou mais (o NA padrão).</p><p><b>Forçar a rolagem:</b> uma vez por teste, com NA 5. Algo ruim acontece mesmo se der certo.</p><p><b>Resistência:</b> quando o PJ reage a algo, use 1d6 + Atributo.</p><p><b>Teste Contra:</b> os dois rolam e o maior vence.</p><p><b>Sorte:</b> par é sim, ímpar é não. Com cartas, preta é sim e vermelha é não.</p></details>
 <details class="cat"><summary>Ações de Combate</summary><p><b>Atirar ou lutar:</b> 1 Ação. 1d6 + Violência contra a Defesa do alvo. Tirar 1 no dado é sempre falha.</p><p><b>Tudo ou Nada:</b> uma rolagem só para todos os tiros. Acertou, +1 de dano em cada um. Errou, todos erram.</p><p><b>Mirar:</b> 2 Ações para +1 em Violência, com no máximo 1 Movimento no turno.</p><p><b>Laçar:</b> Montaria contra a Velocidade do alvo, até 6 m e sem cobertura. Para se soltar, Suor ou Roubo.</p><p><b>Bomba:</b> 1 Movimento e 1 Ação, Violência NA 7. Com 1 no dado, explode na mão.</p></details>
 <details class="cat"><summary>Movimento e cobertura</summary><p>1 Movimento anda 3 m, entra em cobertura ou sai dela.</p><p><b>Cobertura:</b> parcial dá +1 de Defesa e completa dá +2, mas atirar da completa tem −1.</p><p><b>Surpresa:</b> a Defesa cai para 3.</p><p><b>Fugir:</b> gasta tudo e faz um teste de Suor, ou de Montaria se estiver a cavalo.</p></details>
@@ -73,9 +75,9 @@
 <details class="cat"><summary>Queda e fogo</summary><p><b>Queda:</b> cair do cavalo tira 1 de Dor, do segundo andar 2, e rolar morro abaixo 3. De um penhasco, não há Dor que aguente.</p><p><b>Fogo, por rodada:</b> pequeno (tocha, óleo quente) 1 de Dor, médio (fogueira, forno) 2 e sala em chamas 3. Se riscar todos os círculos de Dor no fogo, faz também um Teste de Físico para não desmaiar.</p></details>
 <details class="cat"><summary>Afogamento e forca</summary><p><b>Afogamento:</b> em águas revoltas, Teste de Suor para continuar nadando. Se falhar, segura a respiração por um número de rodadas igual a Físico + 1. Depois disso, perde 3 de Vida por rodada.</p><p><b>Forca:</b> puxem a Iniciativa. Perde 3 de Vida quando a corda estica e mais 2 a cada rodada com a corda no pescoço. Se a Vida zerar, morre na hora, sem Teste de Morte.</p></details>
 <details class="cat"><summary>Veneno</summary><p>Teste de Físico contra o NA do veneno. Passou, quase não tem efeito. Falhou, o veneno age.</p><p><b>Tratar:</b> Teste de Medicina contra o mesmo NA. Sem tratamento, sai do corpo em 1d6 dias, se a pessoa aguentar até lá.</p><p><b>Veneno de cobra (NA 7):</b> −1 Movimento (mínimo 0) e 1 de Vida por rodada. Paralisa os músculos.</p><p><b>Mistura de toxinas (NA 6):</b> precisa ir ao banheiro na hora e perde 1 de Vida por rodada.</p><p><b>Cicuta selvagem (NA 7):</b> −1 Ação de Combate (mínimo 0) e 1 de Vida por rodada. Causa espasmos.</p><p><b>Sonífero (NA 7):</b> −1 em Testes de Atenção e Violência. Dorme em 2 rodadas.</p><p><b>Cogumelos alucinógenos (NA 7):</b> −1 em Testes de Violência, e 1 e 2 no dado contam para a falha crítica.</p><p><b>Veneno de aranha (NA 7):</b> 2 de Dor por rodada. Arde e paralisa os músculos.</p></details>
-<details class="cat"><summary>Bebedeira</summary><p>Teste de Resistência em Físico, com NA +1 por dose. Quem passa fica até o dia seguinte com +1 carta na Iniciativa, −1 em Violência e +1 Movimento. Quem falha desmaia.</p><button class="sec" data-sorteio="bebedeira">Sortear o que aconteceu</button></details></section>
-</div>
+<details class="cat"><summary>Bebedeira</summary><p>Teste de Resistência em Físico, com NA +1 por dose. Quem passa fica até o dia seguinte com +1 carta na Iniciativa, −1 em Violência e +1 Movimento. Quem falha desmaia.</p><button class="sec" data-sorteio="bebedeira">Sortear o que aconteceu</button></details>
+<div class="pe"><p id="regras-saida" class="p" role="status"></p><button id="regras-fechar">Fechar</button></div></dialog>
 <dialog id="ficha" aria-labelledby="ficha-nome"><h2 id="ficha-nome"></h2><div id="ficha-corpo"></div><button id="ficha-fechar">Fechar</button></dialog>
 <dialog id="fim-fase" aria-labelledby="fim-fase-titulo"><h2 id="fim-fase-titulo"></h2><p id="fim-fase-texto"></p><button id="fim-fase-outra">Começar outra Fase</button><button id="fim-fase-estrada" class="sec">Voltar para a estrada</button><button id="fim-fase-fechar" class="sec">Fechar</button></dialog>
 </main>
-<script src="nuvem.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="trilhas-dados.js"></script><script src="juiz.js"></script><script src="ver-ficha.js"></script><script src="sessao.js"></script><script src="campanha.js"></script><script src="offline.js"></script></body></html>
+<script src="nuvem.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="trilhas-dados.js"></script><script src="janelas.js"></script><script src="juiz.js"></script><script src="ver-ficha.js"></script><script src="sessao.js"></script><script src="campanha.js"></script><script src="offline.js"></script></body></html>

@@ -12,7 +12,12 @@ function marcar(mudanca,texto=''){
   if(foco)[...$('fim').querySelectorAll('[aria-label]')].find(x=>x.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
 // marcou em outro aparelho, ou o Juiz marcou: mostra aqui também
-nuvem.aoPuxarMarcas=()=>{if($('fim').children.length)desenhaPronta()};
+nuvem.aoPuxarMarcas=()=>{
+  if(!$('fim').children.length)return;
+  // entrou ou saiu da Mesa do Juiz: a criação bloqueia ou libera
+  if(nuvem.mesaDe(atual).travada!==travada)desenha();else desenhaPronta();
+};
+addEventListener('storage',e=>{if(e.key==='sacramento-juiz')nuvem.aoPuxarMarcas()});
 const contarBalas=q=>q+(q===1?' bala':' balas');
 // põe na arma o que houver guardado. Devolve quantas balas ainda faltam, ou null se nada mudou
 function recarregarArma(gastas,tipo,por){
@@ -74,9 +79,9 @@ function usarItem(){
   if(curou)marcar({[o]:tem-curou});
   $('gastaraviso').textContent+=curou?` Curou ${curou} de ${oque}.`:' Não havia o que curar.';
 }
-function gastarItem(venda){
-  const x=escolhidoGastar();if(!x)return;
-  const [lista,g]=x,i=lista.findLastIndex(y=>y.nome===g.nome&&y.preco===g.preco),k=lista.slice(0,i).filter(y=>y.nome===g.nome).length;
+// tira uma unidade da ficha, com o que o personagem recebeu por ela
+function tirarDaFicha([lista,g],venda){
+  const i=lista.findLastIndex(y=>y.nome===g.nome&&y.preco===g.preco),k=lista.slice(0,i).filter(y=>y.nome===g.nome).length;
   const salvo=mudarNaSessao(()=>{
     lista.splice(i,1);ganho=(centavos(ganho)-centavos(g.preco)+centavos(venda||0))/100;
     // proteção nova do mesmo tipo começa inteira
@@ -84,6 +89,11 @@ function gastarItem(venda){
   });
   const tiros=lista===armas&&usoAtual().tiros[g.nome];
   if(tiros)marcar({tiros:{...usoAtual().tiros,[g.nome]:tiros.filter((_,j)=>j!==k)}});
+  return salvo;
+}
+function gastarItem(venda){
+  const x=escolhidoGastar();if(!x)return;
+  const g=x[1],salvo=tirarDaFicha(x,venda);
   $('gastaraviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.${salvo?'':' Falta salvar o personagem.'}`;
 }
 $('gastaritem').onchange=()=>{sugerirVenda();$('gastaraviso').textContent=''};
@@ -125,15 +135,35 @@ function mudarParaSempre(q){
 }
 $('permalvo').onchange=()=>{$('permaviso').textContent='';desenhaPerm()};
 $('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarParaSempre(1);
+// Ataque: com o personagem em combate na Mesa do Juiz, escolhe o alvo e o dano vai para lá. Sem isso, mostra o que rolar e o dano
+function atacarFicha(x,atirou){
+  const e=efetivo(),luta=nuvem.mesaDe(atual).luta,ref=atual,nome=x.nome,fogo=!!atirou,bomba=ehBomba(nome);
+  const alvos=t=>(luta?.alvos||[]).filter(y=>!!y.npc===t).map(y=>({v:y.c+'|'+y.n,nome:y.n}));
+  abrirAtaque({
+    titulo:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
+    conta:()=>contaAtaque(nome,x.dano,{viol:e.n[7],fis:e.a[0],nivel:e.nivel,habs:e.habs}),
+    nota:luta?`Gasta 1 Ação. Pela Mesa do Juiz, ${luta.acoes[0]===1?'resta 1':'restam '+luta.acoes[0]} de ${luta.acoes[1]}. O dano vai direto para lá.`:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
+    solto:()=>fogo?'Atirei':bomba?'Usei':'',
+    feito:r=>{
+      if(ref!==atual)return;
+      if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id:novoId(),luta:luta.id,ref,c,n:n.join('|'),arma:nome,vida:r.vida,dor:r.dor,acertou:r.acertou})}
+      const alvo=r.alvo.split('|').slice(1).join('|');
+      if(fogo)atirou();
+      if(bomba)tirarDaFicha([armas,x],null);
+      if(luta)$('uso-aviso').textContent=r.acertou?`Mandado para o Juiz: ${[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boolean).join(' e ')||'nenhum dano'} em ${alvo}.`:'Mandado para o Juiz: errou, e gastou 1 Ação.';
+    }
+  });
+}
 function desenhaPronta(){
   const e=efetivo(),c=calc(),u=usoAtual(),caixa=$('fim');
   const el=(tag,texto,classe)=>{const x=document.createElement(tag);if(texto!=null)x.textContent=texto;if(classe)x.className=classe;return x};
   const limite=(v,max)=>Math.min(max,Math.max(0,Math.floor(+v)||0));
   const dano=limite(u.dano,c.vida),dor=limite(u.dor,5),vidaMont=6+mont[1],danoMont=limite(u.montaria,vidaMont);
   // rótulo, círculos e os botões − e +
+  // desenho cheio é o que resta. Só na Dor o cheio é o que já riscou
   function medidor(rotulo,texto,total,riscados,classe,menos,mais,podeMenos,podeMais){
     const l=el('div',null,'medida'),t=el('div'),p=el('div',null,'pips '+classe);
-    p.setAttribute('aria-hidden','true');for(let i=0;i<total;i++)p.append(el('i',null,i<riscados?'x':''));
+    p.setAttribute('aria-hidden','true');for(let i=0;i<total;i++)p.append(el('i',null,i<(classe==='dor'?riscados:total-riscados)?'x':''));
     t.append(el('b',texto),p);
     const b=(sinal,acao,pode)=>{const x=botao(sinal,acao,'sec');x.disabled=!pode;x.setAttribute('aria-label',`${sinal==='+'?'Somar 1 a':'Tirar 1 de'} ${rotulo}`);return x};
     l.append(t,b('−',menos,podeMenos),b('+',mais,podeMais));return l;
@@ -143,7 +173,7 @@ function desenhaPronta(){
   const titulo=el('div',null,'cartaz');titulo.append(el('h2',$('nome').value.trim()||'Sem nome'),el('p','Nível '+e.nivel));
 
   const bloco=()=>$('fim').querySelector('.quadro'),circulo=(classe,i)=>bloco().querySelectorAll(`.${classe} i`)[i];
-  const ferir=q=>{marcar({dano:limite(dano+q,c.vida)},dano+q>=c.vida?'Caiu! Faça o Teste de Morte com o Juiz.':'');animar(circulo('vida',q>0?dano:dano-1),'pulo');if(q>0)animar(bloco(),'tremer')};
+  const ferir=q=>{marcar({dano:limite(dano+q,c.vida)},dano+q>=c.vida?'Caiu! Faça o Teste de Morte com o Juiz.':'');animar(circulo('vida',c.vida-(q>0?dano+1:dano)),'pulo');if(q>0)animar(bloco(),'tremer')};
   const doer=()=>{dor<5?marcar({dor:dor+1}):marcar({dor:0,dano:limite(dano+1,c.vida)},`Riscou os 6 de Dor: perdeu 1 de Vida e a Dor zerou. Veja a penalidade com o Juiz.${dano+1>=c.vida?' Caiu! Faça o Teste de Morte.':''}`);if(dor<5)animar(circulo('dor',dor),'pulo');else animar(bloco(),'tremer')};
   const aviso=el('p',null,'p');aviso.id='uso-aviso';aviso.setAttribute('role','status');
   const numeros=el('div',null,'numeros');
@@ -153,8 +183,12 @@ function desenhaPronta(){
     medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>marcar({dor:dor-1}),doer,dor>0,dano<c.vida),aviso);
   // o Juiz marcou por último: o jogador atualiza com um toque
   const j=nuvem.doJuiz(atual),jDano=limite(j?.dano,c.vida),jDor=limite(j?.dor,5);
-  if(j&&j.v>(u.v||0)&&(jDano!==dano||jDor!==dor))combate.append(el('p',`O Juiz marcou: Vida ${c.vida-jDano} de ${c.vida}, Dor ${jDor} de 6.`,'p'),
-    botao('Atualizar com o que o Juiz marcou',()=>marcar({dano:jDano,dor:jDor},jDano>=c.vida?'Caiu! Faça o Teste de Morte com o Juiz.':'Vida e Dor atualizadas.')));
+  const veste=protecao(),segurou=j&&veste&&j.prot===veste.item?limite(j.gp,veste.limite):0,gastou=segurou>(veste?.gasto||0);
+  if(j&&j.v>(u.v||0)&&(jDano!==dano||jDor!==dor||gastou))combate.append(el('p',`O Juiz marcou: Vida ${c.vida-jDano} de ${c.vida}, Dor ${jDor} de 6.${gastou?` A proteção segurou, e ainda aguenta ${veste.limite-segurou}.`:''}`,'p'),
+    botao('Atualizar com o que o Juiz marcou',()=>{
+      if(gastou)mudarNaSessao(()=>{prot={nome:veste.item,gastos:{...prot?.gastos,[veste.item]:segurou}}});
+      marcar({dano:jDano,dor:jDor},jDano>=c.vida?'Caiu! Faça o Teste de Morte com o Juiz.':'Vida e Dor atualizadas.');
+    }));
   if(dano||dor||danoMont)combate.append(botao('Limpar Vida e Dor',()=>{if(confirm('A Vida volta ao máximo e a Dor zera. As balas ficam como estão. Limpar?'))marcar({dano:0,dor:0,montaria:0})},'sec'));
   const protecoes=minhasProtecoes(itens),vestida=protecao();
   // muda a proteção guardada na ficha
@@ -166,7 +200,7 @@ function desenhaPronta(){
     s.value=vestida?.item||'';s.onchange=()=>vestir({nome:s.value});quadroProt.append(s);
     if(vestida){
       const x=vestida,resta=x.limite-x.gasto,segurar=q=>vestir({gastos:{...prot?.gastos,[x.item]:x.gasto+q}},q>0&&resta===1?'A proteção quebrou! Tire ou conserte: ela não segura mais dano, mas ainda atrapalha.':'');
-      quadroProt.append(medidor('Proteção',resta?`Aguenta: ${resta} de ${x.limite}`:'Quebrada',x.limite,x.gasto,'vida',()=>segurar(1),()=>segurar(-1),resta>0,x.gasto>0),
+      quadroProt.append(medidor('Proteção',resta?`Aguenta: ${resta} de ${x.limite}`:'Quebrada',x.limite,x.gasto,'escudo',()=>segurar(1),()=>segurar(-1),resta>0,x.gasto>0),
         el('p',resta?`Cada tiro ou golpe tira ${x.reduz} a menos de você. Marque aqui o que ela segurou. Não vale para explosão.`:'Não segura mais dano. Tire ou mande consertar.'),
         el('p',`Já descontado na ficha: ${x.pena} (mínimo 1).`));
       if(x.gasto)quadroProt.append(botao('Foi consertada',()=>vestir({gastos:{...prot?.gastos,[x.item]:0}},'Proteção consertada.'),'sec'));
@@ -182,26 +216,29 @@ function desenhaPronta(){
       const p=el('div',null,'pips bala');p.setAttribute('role','img');p.setAttribute('aria-label',`${qual}: ${cabe-gastas} de ${cabe} balas`);
       for(let i=0;i<cabe;i++)p.append(el('i',null,i<cabe-gastas?'x':''));
       const desenho=()=>$('fim').querySelectorAll('.arma')[n];
-      const b=el('div',null,'dupla igual'),atirar=botao('Atirar',()=>{por(gastas+1);disparo(desenho().querySelectorAll('.bala i')[cabe-gastas-1]);animar(desenho(),'coice')},'sec'),
+      const b=el('div',null,'dupla igual'),atirar=botao('Atirar',()=>atacarFicha(x,()=>{por(gastas+1);disparo(desenho().querySelectorAll('.bala i')[cabe-gastas-1]);animar(desenho(),'coice')}),'sec'),
         recarregar=botao('Recarregar',()=>{const pos=recarregarArma(gastas,municaoDe(x.nome),por);if(pos==null)return;desenho().querySelectorAll('.bala i').forEach((x,i)=>{if(i>=cabe-gastas&&i<cabe-pos)animar(x,'pulo',(i-cabe+gastas)*70)})},'sec');
       atirar.disabled=gastas>=cabe;recarregar.disabled=!gastas;
       atirar.setAttribute('aria-label','Atirar com '+qual);recarregar.setAttribute('aria-label','Recarregar '+qual);
       b.append(atirar,recarregar);d.append(p,b,el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(x.nome)))} de ${municaoDe(x.nome)}.`),el('small',textoRecarga(x.nome)));
     }
+    else{const b=botao(ehBomba(x.nome)?'Usar':'Atacar',()=>atacarFicha(x),'sec');b.setAttribute('aria-label',`${b.textContent} com ${x.nome}`);d.append(b)}
     if(PODER_ARMA[x.nome])d.append(el('small',PODER_ARMA[x.nome],'poder'));
     return d;
   });
+  const soco=el('div',null,'arma'),forte=contaAtaque(DESARMADO,'1 Dor',{fis:e.a[0],habs:e.habs}).modos[0].dor;
+  soco.append(el('b','Desarmado'),el('small',`Dano ${forte} Dor`),botao(DESARMADO,()=>atacarFicha({nome:DESARMADO,dano:'1 Dor'}),'sec'));
   const listaHabs=[...new Set(e.habs)].map(h=>{const d=el('p'),v=e.habs.filter(x=>x===h).length;d.append(el('b',v>1?`${h} (${v} vezes)`:h),el('br'),HAB.find(x=>x[0]===h)[1]);return d});
   if(e.habs.includes('Sorte dos covardes')&&(e.a[2]>1||e.n[7]>2))listaHabs.push(el('p','Atenção: Sorte dos covardes deixou de funcionar (Intelecto acima de 1 ou Violência acima de 2).','p'));
   const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
-  const partes=[titulo,combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...(listaArmas.length?listaArmas:[el('p','Nenhuma arma.')])),
+  const partes=[titulo,combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco),
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
     quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
       medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0)),
     quadro('Mochila',el('p',guardados.length?guardados.join(', ')+'.':'Vazia.'),el('p',`${espTxt(ocupado())==='—'?0:espTxt(ocupado())} de 10 linhas ocupadas.`))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html';partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
-  if(atrDemais().length)partes.splice(1,0,el('p',`Atenção: na criação, cada Atributo vai até ${MAX_ATR}. Volte aos Atributos e corrija ${atrDemais().join(' e ')}.`,'p'));
+  if(atrDemais().length)partes.splice(1,0,el('p',`Atenção: na criação, cada Atributo vai até ${MAX_ATR}. Toque em "Editar a criação", no fim da ficha, e corrija ${atrDemais().join(' e ')}.`,'p'));
   caixa.replaceChildren(...partes);
 }

@@ -26,18 +26,21 @@ let notas={};
 function lerNotas(){notas={};try{const d=JSON.parse(localStorage.getItem(CHAVE_NOTAS));if(d&&typeof d==='object'&&!Array.isArray(d))notas=d}catch(e){}}
 lerNotas();
 // a mesa mudou em outro aparelho ou aba. O "Desfazer" recomeça, para não voltar por cima do que veio
-nuvem.aoPuxarMesa=()=>{lerMesa();lerNotas();passado.length=0;abertosSessao.add('nota'+mesa.sessao);desenha()};
+nuvem.aoPuxarMesa=()=>{lerMesa();garantirLuta();lerNotas();passado.length=0;abertosSessao.add('nota'+mesa.sessao);desenha()};
 nuvem.aoMudarGrupo=()=>{desenhaSalvos();desenhaMarcas();atualizarFicha()};
-addEventListener('storage',e=>{if(e.key===CHAVE_JUIZ||e.key===CHAVE_NOTAS)nuvem.aoPuxarMesa()});
+// combate começado antes de existir o ataque pela ficha
+function garantirLuta(){if(mesa.rodada&&!mesa.luta){mesa.luta=novoId();salvar()}}
+// a ficha pode estar aberta em outra aba deste aparelho
+addEventListener('storage',e=>{if(e.key===CHAVE_JUIZ||e.key===CHAVE_NOTAS)nuvem.aoPuxarMesa();if(e.key==='sacramento-ataques')receberAtaques(nuvem.ataques())});
 function anotar(s,texto){
   notas[s]={data:notas[s]?.data||new Date().toLocaleDateString('pt-BR'),texto};
   if(!texto.trim())delete notas[s];
   try{localStorage.setItem(CHAVE_NOTAS,JSON.stringify(notas));nuvem.mudou()}catch(e){$('aviso').textContent='Este navegador não deixou salvar as anotações. Copie o texto antes de sair.'}
 }
 
-function guardarNpc({nome,ndc,esp,vida,acoes,defesa=5,arma,nota,q,nomes,fichas,soltos}){
+function guardarNpc({nome,ndc,esp,vida,acoes,defesa=5,arma,prot='',nota,q,nomes,fichas,soltos}){
   mudar(()=>{
-    const x={id:novoId(),nome,ndc,esp,vida,acoes,defesa,arma,nota,q,nomes,fichas,soltos},i=mesa.npcs.findIndex(y=>y.nome.toLowerCase()===nome.toLowerCase());
+    const x={id:novoId(),nome,ndc,esp,vida,acoes,defesa,arma,prot,nota,q,nomes,fichas,soltos},i=mesa.npcs.findIndex(y=>y.nome.toLowerCase()===nome.toLowerCase());
     if(i<0){mesa.npcs.push(x);return nome+' foi guardado.'}
     mesa.npcs[i]={...x,id:mesa.npcs[i].id};return nome+' já estava guardado e foi atualizado.';
   });
@@ -129,7 +132,7 @@ function desenhaNota(s){
   t.oninput=()=>anotar(s,t.value);
   d.append(t);return d;
 }
-const resumoNpc=x=>x.fichas?`Grupo de ${x.q}: ${x.nomes.join(', ')}`:`${x.esp?'Especial, ':''}NdC ${x.ndc}, Vida ${x.vida}, ${plural(x.acoes,'Ação','Ações')}${x.q>1?x.soltos?`, ${x.q} separados`:`, grupo de ${x.q}`:''}${x.arma?`. ${x.arma}`:''}${x.nota?`. ${x.nota}`:''}`;
+const resumoNpc=x=>x.fichas?`Grupo de ${x.q}: ${x.nomes.join(', ')}`:`${x.esp?'Especial, ':''}NdC ${x.ndc}, Vida ${x.vida}, ${plural(x.acoes,'Ação','Ações')}${x.q>1?x.soltos?`, ${x.q} separados`:`, grupo de ${x.q}`:''}${x.arma?`. ${x.arma}`:''}${x.prot?`. Veste ${lerProtecao(x.prot)?.nome}`:''}${x.nota?`. ${x.nota}`:''}`;
 function desenhaNpc(x){
   const l=el('div',null,'l'),t=el('div');t.append(el('b',x.nome),el('small',resumoNpc(x)));
   const por=botao('Pôr no combate',()=>porNpc(x),'por'),tirar=botao('✕',()=>mudar(()=>{mesa.npcs=mesa.npcs.filter(y=>y.id!==x.id);return x.nome+' foi apagado dos guardados.'}),'sec');
@@ -143,11 +146,12 @@ function desenhaSessao(){
   ['combate','sessao','campanha'].forEach(t=>$(t+'-tela').hidden=t!==tela);
   document.querySelector('.barra').classList.toggle('so-aviso',tela!=='combate');
   document.querySelectorAll('.abas a').forEach(x=>x.hash==='#'+tela?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
-  $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=$('sec-ensinar').hidden=!l.length;
+  $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=$('sec-links').hidden=!l.length;
   $('crimes').replaceChildren(...l.map(desenhaCrimes));
   $('ensinar').replaceChildren(...l.map(desenhaEnsino));
   const achados=l.flatMap(c=>(c.achados||[]).map(x=>desenhaAchado(c,x)));
-  $('sec-achados').hidden=!l.length;$('sem-achado').hidden=!!achados.length;
+  const mandar=achados.length+l.filter(c=>c.ensinou).length;$('links-q').textContent=mandar?`${mandar} para mandar`:'';
+  $('sem-achado').hidden=!!achados.length;
   $('achados').replaceChildren(...achados);
   $('bando').textContent=l.length>1?`O bando todo vale ${din(l.reduce((t,c)=>t+cabeca(c),0))}.`:'';
   $('notas').replaceChildren(...[...new Set([mesa.sessao,...Object.keys(notas).map(Number)])].sort((x,y)=>y-x).map(desenhaNota));
@@ -157,12 +161,12 @@ function desenhaSessao(){
   $('xp').replaceChildren(...l.map(desenhaXp));
   $('fim-sessao').textContent=`Encerrar a sessão ${mesa.sessao}`;
 }
-$('fim-sessao').onclick=()=>mudar(()=>{
+$('fim-sessao').onclick=()=>perguntar(`Encerrar a sessão ${mesa.sessao}?`,'Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. Confira antes as respostas de cada personagem.','Encerrar a sessão',()=>mudar(()=>{
   const s=mesa.sessao;
   pjs().forEach(c=>{c.ultimo=xpGanho(c);c.xp=xpTotal(c)+c.ultimo;delete c.respostas;delete c.sobraram});
   mesa.lista.forEach(c=>c.sina=0);mesa.sina=0;
   mesa.sessao++;abertosSessao.add('nota'+mesa.sessao);
   return`Sessão ${s} encerrada. Veja abaixo quem já pode subir de nível.`;
-});
+}));
 addEventListener('hashchange',()=>{desenha();scrollTo(0,0)});
 abertosSessao.add('nota'+mesa.sessao);

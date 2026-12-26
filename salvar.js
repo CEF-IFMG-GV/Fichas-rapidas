@@ -36,10 +36,13 @@ function carregar(d){
   trilhaLida=conferirTrilha(d.trilha);
   atual=/^[a-z0-9]{6,20}$/.test(d.id)?d.id:novoId();
   etapa=int(d.etapa,6);
-  semLista=false;document.body.classList.remove('escolhendo');
+  semLista=false;document.body.classList.remove('escolhendo');naLoja=null;
   desenha();
-  marca=semSalvar();guardarRascunho();
+  marca=semSalvar();guardarRascunho();lembrarAberta();
 }
+// a última ficha salva que esteve aberta volta sozinha se a página recarregar
+const ABERTA='sacramento-aberta';
+function lembrarAberta(){try{if(ler().some(x=>x.id===atual))localStorage.setItem(ABERTA,atual);else localStorage.removeItem(ABERTA)}catch(e){}}
 // o que ainda não foi salvo fica guardado, para não se perder ao sair da página
 const RASCUNHO='sacramento-rascunho';
 function guardarRascunho(){
@@ -107,7 +110,7 @@ $('salvar').onclick=()=>{
   if(!$('nome').value.trim())return avisar('Dê um nome ao personagem antes de salvar.');
   puxarDoJuiz();
   const l=ler().filter(x=>x.id!==atual);l.push(estado());
-  if(gravar(l)){marca=semSalvar();guardarRascunho();mostrarLista();avisar(nuvem.conta()?'Personagem salvo.':'Personagem salvo neste aparelho.')}
+  if(gravar(l)){marca=semSalvar();guardarRascunho();lembrarAberta();mostrarLista();avisar(nuvem.conta()?'Personagem salvo.':'Personagem salvo neste aparelho.')}
 };
 $('novo').onclick=()=>{
   if(!confirm('Começar outro? O que não foi salvo será perdido.'))return;
@@ -167,7 +170,7 @@ function receber(texto,abrir){
   else if(abrir)carregar(p);
   mostrarLista();
   const cheio=atual===d.id&&(qtdArmas()>3||ocupado()>10.001);
-  avisar(ja?`${nome} já recebeu esta arma: ${x.nome}.`:`${nome} ficou com: ${x.nome}!${p?' Já está salvo na ficha.':' Toque em "Salvar personagem" para guardar.'}${cheio?' Passou do limite de armas ou da mochila: tire algo em "Armas e itens".':''}`);
+  avisar(ja?`${nome} já recebeu esta arma: ${x.nome}.`:`${nome} ficou com: ${x.nome}!${p?' Já está salvo na ficha.':' Toque em "Salvar personagem" para guardar.'}${cheio?' Passou do limite de armas ou da mochila: use ou venda algo em "Itens e dinheiro".':''}`);
   return true;
 }
 const usarLink=(t,abrir)=>t.includes('#achado=')?receber(t,abrir):aprender(t,abrir);
@@ -211,8 +214,16 @@ function abrirSalvo(){
   if(!p||r?.id===id||(r&&!confirm(`${r.nome||'Outro personagem'} tem mudanças sem salvar. Abrir ${p.nome||'este'} e perder essas mudanças?`)))return false;
   carregar(p);return true;
 }
+// ao recarregar, volta a ficha que estava aberta
+function abrirUltima(){
+  let id;try{id=localStorage.getItem(ABERTA)}catch(e){}
+  const p=id&&ler().find(x=>x.id===id);if(!p)return false;
+  carregar(p);return true;
+}
 mostrarLista();
-if(!abrirLink(true)&&!abrirSalvo()&&!voltarAoRascunho()){
+// a página inicial pede a lista, e não a última ficha
+if(location.hash==='#lista'){history.replaceState(null,'',location.pathname);try{localStorage.removeItem(ABERTA)}catch(e){}}
+if(!abrirLink(true)&&!abrirSalvo()&&!voltarAoRascunho()&&!abrirUltima()){
   // quem já tem personagem começa pela lista, não por um novo
   if(ler().length)mostrarEscolha();
   desenha();

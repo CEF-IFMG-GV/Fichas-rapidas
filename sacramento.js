@@ -16,7 +16,7 @@ const a=[0,0,0,0],n=ANT.map(()=>0);
 // na criação; subir de nível pode passar disso
 const MAX_ATR=2;
 const atrDemais=()=>ATR.filter((_,i)=>a[i]>MAX_ATR).map(x=>x[0]);
-let etapa=0;
+let etapa=0,travada=false;
 const ETAPAS=['Nome','Atributos','Antecedentes','Habilidades','Montaria','Armas e itens','Ficha pronta'];
 const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
@@ -50,11 +50,17 @@ function desenha(){
   desenhaEvolucao();
   desenhaEquip();
   desenhaEspeciais();
-  document.querySelectorAll('section').forEach((s,i)=>s.hidden=i!==etapa);
-  $('volta').hidden=!etapa;
-  $('prox').hidden=etapa===6;
   $('aviso').textContent='';
   const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3||sobraGrana()<0];
+  // na Mesa do Juiz, a criação fica bloqueada. Ficha incompleta continua aberta, para dar para terminar
+  travada=nuvem.mesaDe(atual).travada&&!falta.slice(0,5).some(Boolean);
+  if(travada)etapa=6;
+  if(etapa!==6)naLoja=null;
+  document.querySelectorAll('section').forEach((s,i)=>s.hidden=i!==(naLoja?5:etapa));
+  document.body.classList.toggle('na-loja',!!naLoja);
+  $('volta').hidden=!etapa||(travada&&!naLoja);$('volta').textContent=naLoja?'Voltar para a ficha':etapa===6?'Editar a criação':'Etapa anterior';
+  $('trava').hidden=!travada||!!naLoja;
+  $('prox').hidden=etapa===6;
   $('prox').disabled=falta[etapa]||false;
   desenhaPassos(falta);
   guardarRascunho();
@@ -62,7 +68,7 @@ function desenha(){
 // barras do alto: mostram onde está e levam a qualquer etapa já liberada
 function desenhaPassos(falta){
   const pronta=etapa===6,ate=falta.indexOf(true);
-  $('passos').hidden=pronta;$('acoes').classList.toggle('solta',pronta);$('link').hidden=!pronta;$('salvar').className=pronta?'':'sec';
+  $('passos').hidden=pronta;$('acoes').classList.toggle('solta',pronta&&!naLoja);$('link').hidden=!pronta;$('salvar').className=pronta?'':'sec';
   $('passo-nome').textContent=`Etapa ${etapa+1} de 7: ${ETAPAS[etapa]}`;
   $('passo-barras').replaceChildren(...ETAPAS.map((nome,i)=>{
     const b=document.createElement('button');b.type='button';b.className=i<etapa?'feita':i===etapa?'aqui':'';
@@ -77,7 +83,12 @@ function irPara(i){
 }
 $('nome').oninput=desenha;
 $('prox').onclick=()=>irPara(etapa+1);
-$('volta').onclick=()=>irPara(etapa-1);
+$('volta').onclick=()=>{
+  if(naLoja){naLoja=null;desenha();$('menu-itens').scrollIntoView();return}
+  if(etapa<6)return irPara(etapa-1);
+  perguntar('Editar a criação?','Isto muda a ficha original: atributos, antecedentes, habilidades, montaria e a compra inicial. Para comprar, usar ou vender algo durante a campanha, use "Itens e dinheiro".','Editar a criação',()=>irPara(5));
+};
+$('loja-abrir').onclick=()=>{naLoja=[];desenha();scrollTo(0,0)};
 
 // A ficha oficial só tem 6 círculos de Vida impressos: copia o desenho deles para cada Vida a mais
 async function circulosDeVida(doc,vida){
