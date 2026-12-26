@@ -76,7 +76,7 @@ function desenhaEvolucao(){
     });
   }
   const falta=(r.atr&&nova.atr==null)||(r.atr&&nova.atr===2&&nova.ant2==null)||(r.ant&&nova.ant==null)||(r.hab&&!nova.hab);
-  const ok=botao(`Confirmar nível ${prox}`,()=>{evo.push(nova);nova=null;desenha();avisar('Nível atualizado. Toque em "Salvar personagem" para guardar.')});
+  const ok=botao(`Confirmar nível ${prox}`,()=>{evo.push(nova);nova=null;desenha();selo('Nível '+prox);avisar('Nível atualizado. Toque em "Salvar personagem" para guardar.')});
   ok.disabled=!!falta;
   caixa.append(ok,botao('Cancelar',()=>{nova=null;desenha()},'sec'));
 }

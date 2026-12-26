@@ -32,8 +32,9 @@ function linhas(caixa,itens,valores,sobra,max){
     const [menos,mais]=d.querySelectorAll('button');
     menos.disabled=!valores[i];
     mais.disabled=sobra<1||valores[i]>=max;
-    menos.onclick=()=>{valores[i]--;desenha()};
-    mais.onclick=()=>{valores[i]++;desenha()};
+    const conta=()=>animar($(caixa).children[i]?.querySelector('output'),'pulo');
+    menos.onclick=()=>{valores[i]--;desenha();conta()};
+    mais.onclick=()=>{valores[i]++;desenha();conta()};
     $(caixa).append(d);
   });
 }
@@ -69,7 +70,11 @@ function desenhaPassos(falta){
     b.disabled=ate>=0&&i>ate;b.onclick=()=>irPara(i);return b;
   }));
 }
-function irPara(i){etapa=i;desenha();scrollTo(0,0)}
+function irPara(i){
+  const ida=i>etapa;etapa=i;desenha();scrollTo(0,0);
+  animar(document.querySelectorAll('section')[i],ida?'vemDaDireita':'vemDaEsquerda');
+  animar(document.querySelector('#passo-barras .aqui'),'cresce');
+}
 $('nome').oninput=desenha;
 $('prox').onclick=()=>irPara(etapa+1);
 $('volta').onclick=()=>irPara(etapa-1);

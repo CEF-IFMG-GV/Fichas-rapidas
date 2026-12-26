@@ -159,7 +159,7 @@ function cartoes(caixa,{vezes,bloqueio,cheio,escolher}){
     b.disabled=!!presa||(!v&&cheio);
     p.textContent=desc+(nome==='Parrudeza'?'. Pode ser escolhida mais de uma vez.':'');
     p.hidden=!abertas.has(chave);
-    b.onclick=()=>escolher(nome,v);
+    b.onclick=()=>{escolher(nome,v);animar($(caixa)?.children[k],'pulinho')};
     i.onclick=()=>{p.hidden=!p.hidden;i.setAttribute('aria-expanded',!p.hidden);p.hidden?abertas.delete(chave):abertas.add(chave)};
     $(caixa).append(d);
   });
@@ -215,7 +215,7 @@ function prepararEquip(){
     grupo.itens.forEach(x=>{
       const r=linhaContador(x.nome,x.info);
       r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
-      contadores.push(()=>{const q=x.lista.filter(x.igual).length;r.qtd.textContent=q;r.menos.disabled=!q;r.mais.disabled=!!x.trava});
+      contadores.push(()=>{const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!q;r.mais.disabled=!!x.trava});
       d.append(r.l);x.linha=r.l;
     });
     grupo.el=d;$('catalogo').append(d);

@@ -32,9 +32,30 @@ function salvar(){try{localStorage.setItem(CHAVE_JUIZ,JSON.stringify(mesa));semS
 // toda mudança passa por aqui, para poder ser desfeita. acao devolve a mensagem
 function mudar(acao){
   passado.push(JSON.stringify(mesa));if(passado.length>40)passado.shift();
-  const texto=acao()||'';
-  salvar();desenha();
+  const antes=retrato(),texto=acao()||'';
+  salvar();desenha();animarMesa(antes);
   $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
+}
+
+// Animações: compara a mesa de antes com a de agora e mexe só no que mudou
+const fimDoDuelo=u=>!!u&&(!!u.fim||u.desistiu!=null);
+const retrato=()=>({vez:mesa.vez,duelo:!!mesa.duelo,fim:fimDoDuelo(mesa.duelo),c:new Map(mesa.lista.map(c=>[c.id,{carta:c.carta,dano:c.membros.map(m=>m.dano)}]))});
+function animarMesa(antes){
+  let q=0;
+  document.querySelectorAll('#ordem .comb').forEach(d=>{
+    const c=mesa.lista.find(x=>x.id===d.dataset.id),a=antes.c.get(d.dataset.id);
+    if(!a)return animar(d,'vemDaDireita');
+    if(c.carta&&c.carta!==a.carta)animar(d.querySelector('.naipe'),'vira',70*q++);
+    const membros=d.querySelectorAll('.membro');
+    c.membros.forEach((m,i)=>{
+      if(m.dano===a.dano[i]||c.membros.length!==a.dano.length)return;
+      if(m.dano>a.dano[i])animar(membros[i]||d,'tremer');
+      animar(membros[i]?.querySelectorAll('.vida i')[Math.max(m.dano,a.dano[i])-1],'pulo');
+    });
+    if(mesa.vez===c.id&&antes.vez!==c.id)animar(d,'vemDaDireita');
+  });
+  const fim=fimDoDuelo(mesa.duelo);
+  if(mesa.duelo&&!antes.duelo||fim&&!antes.fim)document.querySelectorAll(fim?'#duelo-andando .naipe':'#duelo-mesa .naipe').forEach((x,i)=>animar(x,'vira',110*i));
 }
 
 const novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
