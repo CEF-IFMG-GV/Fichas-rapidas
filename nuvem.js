@@ -228,6 +228,9 @@ const nuvem=(()=>{
     const l=Array.isArray(m?.lista)?m.lista:[],meus=l.filter(c=>c.tipo==='pj'&&ids.includes(c.ref)),r={};
     const trava=meus.filter(c=>!c.livre).map(c=>c.ref).sort();
     if(trava.length)r.trava=trava;
+    // um NPC ensinou Gatilho furioso: a ficha mostra o botão para aprender
+    const ensina=meus.filter(c=>c.ensinou).map(c=>c.ref).sort();
+    if(ensina.length)r.ensina=ensina;
     if(m?.rodada&&m.luta&&meus.length){
       r.luta=m.luta;r.vistos=(m.vistos||[]).filter(x=>ataques.includes(x));
       r.pj=Object.fromEntries(meus.map(c=>{const x=c.membros[0];const mov=c.mov+(c.descarte==='K'?1:0);return[c.ref,{sit:x.sit||0,mov:[Math.max(0,mov-(x.movs||0)),mov],par:x.par||0,penas:(x.penas||[]).map(p=>[p.i,p.valendo?1:0])}]}));
@@ -396,7 +399,7 @@ const nuvem=(()=>{
     mesaDe:id=>{
       const la=lerJson(LUTA)||{},aqui=daMesa(lerJson(MESA),[id],lista(ATAQUES).map(x=>x.id)),x=la.luta&&la.acoes?.[id]?la:aqui.luta?aqui:null;
       const i=la.ini?.eu?.[id]?la.ini:aqui.ini;
-      return{ini:i&&{luta:i.luta,rodada:i.rodada,ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],par:x.pj?.[id]?.par||0,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id)}};
+      return{ini:i&&{luta:i.luta,rodada:i.rodada,ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],par:x.pj?.[id]?.par||0,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id)}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};

@@ -320,6 +320,11 @@ function desenhaPronta(){
     quadro('Mochila',el('p',guardados.length?guardados.join(', ')+'.':'Vazia.'),el('p',`${espTxt(ocupado())==='—'?0:espTxt(ocupado())} de 10 linhas ocupadas.`))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
+  // o Juiz liberou: um toque põe a habilidade na ficha
+  if(nuvem.mesaDe(atual).ensina&&!todasHabs().includes(SO_NPC))partes.splice(1,0,quadro(`Um NPC ensinou ${SO_NPC}`,el('p',HAB.find(x=>x[0]===SO_NPC)[1]),botao('Atualizar a ficha',()=>{
+    const salvo=mudarNaSessao(()=>{if(!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)});
+    $('uso-aviso').textContent=`Você aprendeu ${SO_NPC}!${salvo?'':' Toque em "Salvar personagem" para guardar.'}`;selo('Aprendeu!');
+  })));
   if(atrDemais().length)partes.splice(1,0,el('p',`Atenção: na criação, cada Atributo vai até ${MAX_ATR}. Toque em "Editar a criação", no fim da ficha, e corrija ${atrDemais().join(' e ')}.`,'p'));
   caixa.replaceChildren(...partes);desenhaCombate();
 }
