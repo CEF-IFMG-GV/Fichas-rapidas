@@ -222,6 +222,22 @@ const nuvem=(()=>{
   const CARTAS='A K Q J 10 9 8 7 6 5 4 3 2'.split(' '),valor=c=>14-CARTAS.indexOf(c.carta.replace(/[♠♥♦♣]/,''));
   const ordem=l=>[...l].sort((x,y)=>
     x.seqDesc-y.seqDesc||!x.carta-!y.carta||(x.carta?valor(y)-valor(x):0)||(x.tipo!==y.tipo?(x.tipo==='npc'?-1:1):0)||y.desempate-x.desempate);
+  // letras do boneco no mapa: duas letras, ou uma letra e o número, sem repetir
+  function siglas(nomes){
+    const usadas=new Set();
+    return nomes.map(nome=>{
+      const num=nome.match(/\d+$/)?.[0]||'',letras=[...nome.replace(/\d+$/,'').replace(/[^\p{L}\p{N}]/gu,'')],a=(letras[0]||'?').toUpperCase();
+      const tentar=[...(num?[a+num]:[]),...letras.slice(1).map(x=>a+x.toLowerCase()+num),...Array.from({length:99},(_,i)=>a+(i+1))];
+      const t=tentar.find(x=>!usadas.has(x))||a;usadas.add(t);return t;
+    });
+  }
+  // o mapa de combate para as fichas. o: um número por quadro (12 por linha), b: os bonecos que estão nele. Surpresa de NPC não vai
+  function mapaDaMesa(m,l,ids){
+    const n=[10,14,20].includes(m.mapa?.linhas)?m.mapa.linhas:14,obj=m.mapa?.obj||{},todos=l.flatMap(c=>c.membros.map(x=>({c,x}))),s=siglas(todos.map(o=>o.x.nome));
+    const b=todos.flatMap(({c,x},i)=>Array.isArray(x.em)&&x.em[1]<n?[{p:x.em,s:s[i],n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(x.sit&&(c.tipo==='pj'||x.sit<3)&&{sit:x.sit}),...(m.vez===c.id&&{vez:1}),...(x.morto&&{fora:1}),...(ids.includes(c.ref)&&{ref:c.ref})}]:[]);
+    if(!b.length)return null;
+    return{n,o:Array.from({length:12*n},(_,i)=>({parcial:1,completa:2,parede:3})[obj[i%12+','+Math.floor(i/12)]]||0).join(''),b};
+  }
   // o que as fichas de uma pessoa precisam saber da Mesa: quais estão nela, com a criação bloqueada, e em quem dá para bater. Só nomes
   // ataques: os ids que essa pessoa mandou, para a ficha dela saber quais já chegaram
   function daMesa(m,ids,ataques=[]){
@@ -236,6 +252,7 @@ const nuvem=(()=>{
       r.pj=Object.fromEntries(meus.map(c=>{const x=c.membros[0];const mov=c.mov+(c.descarte==='K'?1:0);return[c.ref,{sit:x.sit||0,mov:[Math.max(0,mov-(x.movs||0)),mov],penas:(x.penas||[]).map(p=>[p.i,p.valendo?1:0])}]}));
       r.alvos=l.flatMap(c=>c.membros.filter(x=>!x.morto).map(x=>({c:c.id,n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(ids.includes(c.ref)&&{ref:c.ref})})));
       r.acoes=Object.fromEntries(meus.map(c=>{const max=c.acoes+(c.descarte==='Q'?1:0);return[c.ref,[Math.max(0,max-(c.membros[0].gastas||0)),max]]}));
+      const mapa=mapaDaMesa(m,l,ids);if(mapa)r.mapa=mapa;
     }
     // Iniciativa: a ordem aparece quando as cartas começam a sair. pode = na hora das cartas ou no turno de quem descarta (pág. 78 e 79)
     if(meus.length&&(m.rodada||l.some(c=>c.carta)))r.ini={luta:m.luta||'',rodada:m.rodada,
@@ -393,13 +410,13 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={conta,entrar,ordem,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+  const api={conta,entrar,ordem,siglas,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
     doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?{...lerMarca(m),prot:String(m.prot||''),gp:Math.max(0,Math.floor(+m.gp)||0)}:null},
     // a Mesa pode estar na internet ou neste mesmo aparelho
     mesaDe:id=>{
       const la=lerJson(LUTA)||{},aqui=daMesa(lerJson(MESA),[id],lista(ATAQUES).map(x=>x.id)),x=la.luta&&la.acoes?.[id]?la:aqui.luta?aqui:null;
       const i=la.ini?.eu?.[id]?la.ini:aqui.ini;
-      return{ini:i&&{luta:i.luta,rodada:i.rodada,ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id)}};
+      return{ini:i&&{luta:i.luta,rodada:i.rodada,ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};

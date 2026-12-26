@@ -52,6 +52,26 @@ function listaOrdem(){
   });
   corpo.append(ol,tecla('Fechar',()=>d.close(),'sec'));
 }
+// o mapa que o Juiz montou, só para ver. Quem está fora do mapa não aparece
+const LUGARES=['','parcial','completa','parede'];
+function verMapa(){
+  const m=nuvem.mesaDe(atual).luta?.mapa,aberta=document.getElementById('mapa-combate');
+  if(!m)return aberta?.close();
+  const rola=aberta?.open?aberta.scrollTop:0,{d,corpo}=janela('mapa-combate','Mapa do combate'),mapa=peca('div'),eu=m.b.find(y=>y.eu),lista=peca('div',null,'quem-lista');
+  mapa.id='mapa';mapa.className='so-ver';mapa.style.setProperty('--linhas',m.n);mapa.setAttribute('aria-hidden','true');
+  [...m.o].forEach((t,i)=>{if(LUGARES[t])mapa.append(desenhaLugar(i%COLUNAS,Math.floor(i/COLUNAS),LUGARES[t],m.n))});
+  [...m.b].sort((x,y)=>(y.fora||0)-(x.fora||0)).forEach(y=>{
+    const b=noQuadro(peca('span',y.s,`boneco ${y.npc?'npc':'jogador'}${y.eu?' escolhido':''}${y.vez?' vez':''}${y.fora?' caido':''}`),...y.p,m.n);
+    if(y.sit&&!y.fora)b.append(peca('small',['','+1','+2','!'][y.sit]));mapa.append(b);
+  });
+  m.b.forEach(y=>{
+    const l=peca('div',null,'quem-mapa'),t=peca('span',null,'quem');
+    t.append(peca('b',y.n+(y.eu?' (você)':'')),peca('small',[y.fora?'Fora de combate':y.sit?SITUACAO[y.sit].split(' (')[0]:'',eu&&!y.eu&&!y.fora?'a '+metros(quadrosEntre(eu.p,y.p)):''].filter(Boolean).join(', ')));
+    l.append(peca('span',y.s,'boneco '+(y.npc?'npc':'jogador')),t);lista.append(l);
+  });
+  corpo.append(mapa,peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Quem move os bonecos é o Juiz.'),lista,tecla('Fechar',()=>d.close(),'sec'));
+  d.scrollTop=rola;
+}
 let visto=null; // {ficha, luta, rodada, vez}: para avisar só quando muda
 function desenhaCombate(){
   const x=combateAtual(),faixa=$('combate-faixa'),linha=$('combate-linha');
@@ -63,9 +83,10 @@ function desenhaCombate(){
     if(texto){selo(texto);try{navigator.vibrate?.(texto==='Sua vez!'?[120,80,120]:200)}catch(e){}}
   }
   visto=agora;
+  if(document.getElementById('mapa-combate')?.open)verMapa();
   if(!x){document.getElementById('ordem-combate')?.close();return}
   faixa.classList.toggle('minha-vez',agora.vez);
-  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)));
+  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)),...(nuvem.mesaDe(atual).luta?.mapa?[tecla('Ver o mapa',verMapa,'sec')]:[]));
   linha.style.setProperty('--q',x.ordem.length);
   linha.setAttribute('aria-label','Ver a ordem do combate. '+textoVez(x));
   linha.replaceChildren(...x.ordem.map(y=>peca('i',y.d?'fim':letraDe(y.k)||'?',[y.vez&&'vez',y.eu&&'eu',(y.ja||y.fora)&&'ja'].filter(Boolean).join(' '))));

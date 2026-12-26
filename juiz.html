@@ -2,7 +2,7 @@
 <header class="cena"><div class="palco" aria-hidden="true"><div><i class="ceu"></i><i class="ceu noturno"></i><i class="sol"></i><i class="lua"></i><svg class="nuvens" viewBox="0 0 1200 420"><path d="M250 178q90-14 190 0-110 8-190 0zM760 150q80-12 170 0-95 8-170 0zM480 214q50-8 110 0-60 6-110 0z"/></svg><i class="voo"><svg viewBox="0 0 90 40"><path d="M2 12q9-9 15 2 7-11 16-2M40 26q8-8 13 2 6-10 14-2M58 8q7-7 11 1 5-8 12-1"/></svg></i><i class="morros"></i><i class="mato"><svg viewBox="0 0 60 60"><path fill="#5f3a1a" d="M13 24C16 14 25 13 32 11 42 10 47 17 48 25 52 33 47 38 45 43 38 50 31 47 25 48 16 48 14 41 12 36 9 31 12 28 13 24z"/><path stroke="#8a5826" stroke-width="2.2" d="M48 39Q33.9 47.9 24.5 45Q15 42.1 12.1 34.6Q9.3 27.1 14 21.1Q18.7 15.1 27.7 15.1Q36.7 15.1 42.6 20.4Q48.5 25.6 39 37.8Q29.6 50 25.6 44.4Q21.5 38.8 20.1 30.7Q18.6 22.5 19.8 15.8Q21.1 9 25.9 12.2Q30.7 15.4 34.4 24.1Q38.1 32.8 37.6 40.7Q37.2 48.6 25.3 44.9Q13.4 41.1 15.3 33.1Q17.2 25.1 23 19.3Q28.8 13.6 35.6 12Q42.3 10.5 43.4 17Q44.4 23.6 41.6 31.6Q38.8 39.5 31.6 42.6"/><path stroke="#c08a45" stroke-width="2" d="M15.1 30.3Q13.8 14.1 20.9 12.5Q28 11 35.5 14.4Q43.1 17.9 44.7 26.1Q46.2 34.3 43.3 41.1Q40.3 47.9 32 46.8Q23.7 45.6 26.8 33.6Q29.9 21.5 34.4 16.6Q38.9 11.8 40.7 14.1Q42.4 16.5 39 24.9Q35.5 33.4 30.5 41.4Q25.6 49.4 22 50.2Q18.5 51.1 19.9 44.2Q21.3 37.3 28.5 29.3Q35.8 21.4 41.1 24Q46.5 26.7 45.9 31.1Q45.2 35.5 38.6 39.5Q32.1 43.6 22.9 43.5Q13.7 43.5 11.5 38.8Q9.2 34.2 13.8 29.5"/><path stroke="#c08a45" stroke-width="1.6" d="M38 14Q46 8 53 11M44 19Q50 15 54 17M17 41Q11 47 6 45M24 46Q24 52 20 54"/></svg></i></div></div><div><a class="voltar" href="index.html">Início</a><button id="tema"></button></div><h1>Mesa do Juiz</h1></header>
 <main class="juiz">
 <div id="nuvem" role="status"></div>
-<nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#sessao">Sessão</a><a class="b sec" href="#campanha">Campanha</a><button id="abrir-regras" class="sec">Regras</button></nav>
+<nav class="abas" aria-label="Partes da mesa"><a class="b sec" href="#combate">Combate</a><a class="b sec" href="#mapa">Mapa</a><a class="b sec" href="#sessao">Sessão</a><a class="b sec" href="#campanha">Campanha</a><button id="abrir-regras" class="sec">Regras</button></nav>
 <div class="barra"><p class="p" id="vez"></p><p id="aviso" role="status"></p><div class="dupla"><button id="avancar"></button><button id="desfazer" class="sec">Desfazer</button></div></div>
 <div id="combate-tela">
 <div class="lado-a"><p id="vazio">Coloque os personagens dos jogadores e os NPCs. Depois é só sortear as cartas de Iniciativa.</p>
@@ -40,6 +40,15 @@
 <button id="duelo-revelar">Revelar as cartas</button><div id="duelo-desistir" class="dupla"></div></div>
 <div id="duelo-fim"></div><button id="duelo-acabar" class="sec">Encerrar o duelo</button></div></details></div>
 <div class="lado-c"><button id="encerrar" class="sec">Encerrar combate</button><p id="notaenc">Tira os NPCs, as cartas de Iniciativa e as penalidades. Os personagens ficam com a Vida, a Dor e as Cartas de Sina que têm.</p></div>
+</div>
+<div id="mapa-tela" hidden>
+<div class="mapa-alto"><p id="mapa-vazio">Coloque os personagens e os NPCs na aba Combate. Eles aparecem aqui para você pôr no mapa. O cenário já dá para montar.</p>
+<div id="mapa-fora"></div>
+<details id="mapa-montar" class="cat"><summary>Montar o cenário</summary><p>Escolha e toque nos quadros do mapa, ou passe o dedo. Tocar de novo apaga.</p><div id="mapa-pinceis"></div></details></div>
+<div class="mapa-meio"><div id="mapa" role="group" aria-label="Mapa de combate"></div>
+<small>Cada quadro tem 1,5 m. Com 1 Movimento dá para andar 2 quadros (3 m), entrar em cobertura ou sair dela.</small>
+<div id="mapa-ajustes" class="dupla igual" hidden><select id="mapa-tamanho" aria-label="Tamanho do mapa"></select><button id="mapa-limpar" class="sec">Limpar o mapa</button></div></div>
+<div class="mapa-baixo"><div id="mapa-quem"></div><div id="mapa-lista"></div></div>
 </div>
 <div id="sessao-tela" hidden>
 <p id="sem-pj">Para somar crimes e XP, coloque os personagens dos jogadores na mesa, na aba Combate.</p>
@@ -81,4 +90,4 @@
 <dialog id="ficha" aria-labelledby="ficha-nome"><h2 id="ficha-nome"></h2><div id="ficha-corpo"></div><button id="ficha-fechar">Fechar</button></dialog>
 <dialog id="fim-fase" aria-labelledby="fim-fase-titulo"><h2 id="fim-fase-titulo"></h2><p id="fim-fase-texto"></p><button id="fim-fase-outra">Começar outra Fase</button><button id="fim-fase-estrada" class="sec">Voltar para a estrada</button><button id="fim-fase-fechar" class="sec">Fechar</button></dialog>
 </main>
-<script src="nuvem.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="trilhas-dados.js"></script><script src="janelas.js"></script><script src="juiz.js"></script><script src="ver-ficha.js"></script><script src="sessao.js"></script><script src="campanha.js"></script><script src="offline.js"></script></body></html>
+<script src="nuvem.js"></script><script src="catalogo.js"></script><script src="equipamento.js"></script><script src="evolucao.js"></script><script src="trilhas-dados.js"></script><script src="janelas.js"></script><script src="juiz.js"></script><script src="ver-ficha.js"></script><script src="mapa-comum.js"></script><script src="mapa.js"></script><script src="sessao.js"></script><script src="campanha.js"></script><script src="offline.js"></script></body></html>

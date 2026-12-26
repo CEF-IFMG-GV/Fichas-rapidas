@@ -151,11 +151,11 @@ function desenhaNpc(x){
   l.append(t,por,tirar);return l;
 }
 function desenhaSessao(){
-  const tela=naSessao()?'sessao':abertaCampanha()?'campanha':'combate',l=pjs();
+  const tela=naSessao()?'sessao':abertaCampanha()?'campanha':noMapa()?'mapa':'combate',l=pjs();
   // lê direto da tela: o evento toggle chega atrasado e o cartão fecharia sozinho
   document.querySelectorAll('[data-chave]').forEach(d=>d.open?abertosSessao.add(d.dataset.chave):abertosSessao.delete(d.dataset.chave));
-  ['combate','sessao','campanha'].forEach(t=>$(t+'-tela').hidden=t!==tela);
-  document.querySelector('.barra').classList.toggle('so-aviso',tela!=='combate');
+  ['combate','mapa','sessao','campanha'].forEach(t=>$(t+'-tela').hidden=t!==tela);
+  document.querySelector('.barra').classList.toggle('so-aviso',!['combate','mapa'].includes(tela));document.querySelector('.barra').classList.toggle('no-mapa',tela==='mapa');
   document.querySelectorAll('.abas a').forEach(x=>x.hash==='#'+tela?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=$('sec-links').hidden=!l.length;
   trocar($('crimes'),l.map(desenhaCrimes));

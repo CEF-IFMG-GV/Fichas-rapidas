@@ -1,4 +1,4 @@
-// Mesa do Juiz: combate. Fica salvo neste aparelho e, se o Juiz entrou na mesa, também lá (nuvem.js). A aba Sessão está em sessao.js e a Campanha em campanha.js.
+// Mesa do Juiz: combate. Fica salvo neste aparelho e, se o Juiz entrou na mesa, também lá (nuvem.js). A aba Mapa está em mapa.js, a Sessão em sessao.js e a Campanha em campanha.js.
 // As contas da ficha vêm de equipamento.js e evolucao.js, que leem a, n, habs e evo.
 const $=id=>document.getElementById(id);
 const a=[0,0,0,0],n=[0,0,0,0,0,0,0,0];
@@ -38,7 +38,7 @@ const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
 // Estado. rodada 0 = preparação
 const CHAVE_JUIZ='sacramento-juiz';
-const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,
+const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,mapa:{linhas:14,obj:{}},
   base:{nome:'',caixa:0,npcs:[],prazo:0,sina:0,saidas:0,seguidas:0,fase:null}});
 let mesa=novo();
 function lerMesa(){mesa=novo();try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}}
@@ -722,7 +722,7 @@ function desenha(){
   trocar($('ordem'),l.map(desenhaCombatente));
   $('aviso').textContent='';
   desenhaAgrupar();desenhaNomes();
-  desenhaMarcas();desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();
+  desenhaMarcas();desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();desenhaMapa();
   manterAcesa(mesa.rodada>0);
   if(foco&&!emUso)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
@@ -805,7 +805,7 @@ $('encerrar').onclick=()=>perguntar('Encerrar o combate?','Os NPCs saem da mesa,
     // a Vida extra do descarte acaba com o combate, mas não mata ninguém
     if(!caiu)c.membros.forEach(m=>Object.assign(m,{dano:Math.min(m.dano,c.vida-1),teste:false,livrou:false,so6:false}));
     c.lembretes=(c.lembretes||[]).filter(l=>!l.combate);
-    c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0}));
+    c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0,em:null}));
   });
   Object.assign(mesa,{rodada:0,vez:null,seq:0});abertos.clear();
   return'Combate encerrado.';
