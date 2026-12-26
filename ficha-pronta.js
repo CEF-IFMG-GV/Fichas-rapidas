@@ -49,7 +49,7 @@ function sortearPena(){
 // ataques desta luta que saíram desta ficha. ja: a Mesa recebeu. Mesa em versão antiga não diz, então não se sabe
 function meusAtaques(luta){
   if(!luta?.vistos)return[];
-  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte&&!x.cobre).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
+  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte&&!x.cobre&&!x.vai).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
 }
 // "Revólver, 3 ataques: 2 acertos em Zé (2 de Vida) e 1 erro"
 function textoMeuAtaque(x){
@@ -188,6 +188,7 @@ $('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarPa
 function resta(luta){
   const r={acoes:luta.acoes[0],mov:luta.mov[0],habs:todasHabs()};
   meusAtaques(luta).filter(x=>!x.ja).forEach(x=>desempacotar(x).gastos.forEach(g=>gastarUm(r,g)));
+  r.mov-=passoIndo(luta)?.custo||0;
   r.acoes=Math.max(0,r.acoes);r.mov=Math.max(0,r.mov);return r;
 }
 // por que não dá para atacar agora, ou '' se dá

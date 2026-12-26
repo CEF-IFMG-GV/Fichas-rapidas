@@ -44,9 +44,11 @@
 <div id="mapa-tela" hidden>
 <div class="mapa-alto"><p id="mapa-vazio">Coloque os personagens e os NPCs na aba Combate. Eles aparecem aqui para você pôr no mapa. O cenário já dá para montar.</p>
 <div id="mapa-fora"></div>
-<details id="mapa-montar" class="cat"><summary>Montar o cenário</summary><p>Escolha e toque nos quadros do mapa, ou passe o dedo. Tocar de novo apaga.</p><div id="mapa-pinceis"></div></details></div>
+<details id="mapa-montar" class="cat"><summary>Montar o cenário</summary><p>Escolha e toque nos quadros do mapa, ou passe o dedo. Tocar de novo apaga.</p><div id="mapa-pinceis"></div></details>
+<details id="mapa-salvos" class="cat"><summary>Mapas salvos</summary><p id="mapa-aberto"></p><div id="mapa-guardados"></div>
+<input id="mapa-nome" maxlength="40" placeholder="Nome do mapa" aria-label="Nome do mapa" autocomplete="off"><div class="dupla igual"><button id="mapa-salvar"></button><button id="mapa-outro" class="sec">Salvar como outro</button></div></details></div>
 <div class="mapa-meio"><div id="mapa" role="group" aria-label="Mapa de combate"></div>
-<small>Cada quadro tem 1,5 m. Com 1 Movimento dá para andar 2 quadros (3 m), entrar em cobertura ou sair dela.</small>
+<small>Cada quadro tem 1,5 m. Com 1 Movimento dá para andar 2 quadros (3 m), entrar em cobertura ou sair dela. No combate, o mapa desconta sozinho.</small>
 <div id="mapa-ajustes" class="dupla igual" hidden><select id="mapa-tamanho" aria-label="Tamanho do mapa"></select><button id="mapa-limpar" class="sec">Limpar o mapa</button></div></div>
 <div class="mapa-baixo"><div id="mapa-quem"></div><div id="mapa-lista"></div></div>
 </div>
@@ -59,7 +61,7 @@
 <section><h2>NPCs guardados</h2><p id="sem-npc">Nenhum ainda. Na aba Combate, abra "Adicionar NPC" e toque em "Só guardar para depois", ou guarde um NPC que já está na mesa em "Ajustar ou tirar".</p><div id="npcs"></div></section>
 <section id="sec-xp"><h2>Fim da sessão</h2><p>Cada "sim" e cada Carta de Sina que sobrou valem 1 XP.</p><div id="xp"></div>
 <button id="fim-sessao"></button><p>Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. As anotações e os crimes ficam.</p></section>
-<section><h2>Backup da Mesa</h2><p>Guarda em um arquivo os personagens da mesa, os NPCs, a Base, o XP e as anotações.</p><button id="mesa-backup" class="sec">Fazer backup da Mesa</button><label class="b sec" for="mesa-arquivo">Restaurar backup da Mesa</label><input id="mesa-arquivo" type="file" accept=".json,application/json" class="oculto"></section>
+<section><h2>Backup da Mesa</h2><p>Guarda em um arquivo os personagens da mesa, os NPCs, os mapas, a Base, o XP e as anotações.</p><button id="mesa-backup" class="sec">Fazer backup da Mesa</button><label class="b sec" for="mesa-arquivo">Restaurar backup da Mesa</label><input id="mesa-arquivo" type="file" accept=".json,application/json" class="oculto"></section>
 </div>
 <div id="campanha-tela" hidden>
 <section><h2>Base do bando</h2>

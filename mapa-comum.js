@@ -3,6 +3,19 @@ const CENARIO={parcial:['Cobertura parcial','+1'],completa:['Cobertura completa'
 // no quadro que serve dos dois jeitos, cada um escolhe quanto do corpo fica atrás
 const POSTURAS={1:'Metade do corpo: +1',2:'Corpo todo: +2'};
 const quadrosEntre=(p,q)=>Math.max(Math.abs(p[0]-q[0]),Math.abs(p[1]-q[1]));
+const ehCobertura=t=>!!t&&t!=='parede';
+// Quantos quadros até cada lugar pelo caminho mais curto, dando a volta nas paredes. Na diagonal, não passa entre duas. Sem caminho, undefined
+function caminhos(p,t,parede){
+  const longe=new Map([[p.join(),0]]),fila=[p],livre=(x,y)=>x>=0&&x<t[0]&&y>=0&&y<t[1]&&!parede(x,y);
+  for(const[x,y]of fila)for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){
+    const k=(x+i)+','+(y+j);
+    if(longe.has(k)||!livre(x+i,y+j)||i&&j&&!livre(x+i,y)&&!livre(x,y+j))continue;
+    longe.set(k,longe.get(x+','+y)+1);fila.push([x+i,y+j]);
+  }
+  return(x,y)=>longe.get(x+','+y);
+}
+// 1 Movimento anda 2 quadros, entra em cobertura ou sai dela. sobra: o quadro já pago de um passo anterior na mesma rodada
+const custoDoPasso=(q,sobra,cobertura)=>Math.ceil(Math.max(0,q-sobra)/2)+cobertura;
 const metros=q=>(q*1.5).toLocaleString('pt-BR')+' m';
 // t é o tamanho do mapa: [colunas, linhas]
 const noQuadro=(e,x,y,t)=>{e.style.left=x*100/t[0]+'%';e.style.top=y*100/t[1]+'%';return e};

@@ -31,14 +31,14 @@ function gastarMov(c,m,q){m.movs=Math.min(movMax(c),Math.max(0,Math.min(movMax(c
 // um ataque gasta 1 Ação ou, com Punhos do Oriente e Gatilho furioso, 1 Movimento (pagarCom e planoGatilho, em janelas.js)
 const pagarAtaque=(c,m,gasto)=>usouMov(gasto)?gastarMov(c,m,1):gastarAcoes(c,m,1);
 const recursosDe=(c,m)=>({acoes:acoesDe(c,m),mov:c.tipo==='pj'?movDe(c,m):0,habs:c.habs});
-const devolverAcoes=()=>mesa.lista.forEach(c=>c.membros.forEach(m=>{m.gastas=m.movs=0}));
+const devolverAcoes=()=>mesa.lista.forEach(c=>c.membros.forEach(m=>{m.gastas=m.movs=m.sobra=0}));
 const semProibida=f=>!f.esp&&armaEspecial(f.arma)?{...f,arma:''}:f;
 const HAB_ESPECIAL=[1,1,2,2,4,5];
 const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
 // Estado. rodada 0 = preparação
 const CHAVE_JUIZ='sacramento-juiz';
-const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,mapa:{colunas:12,linhas:14,obj:{}},
+const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,mapa:{colunas:12,linhas:14,obj:{}},mapas:[],
   base:{nome:'',caixa:0,npcs:[],prazo:0,sina:0,saidas:0,seguidas:0,fase:null}});
 let mesa=novo();
 function lerMesa(){mesa=novo();try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}}
@@ -334,6 +334,7 @@ function receberAtaques(l){
       // o jogador descartou a carta de letra pela ficha dele
       if(x.descarte)return c.carta===x.descarte&&!c.descarte&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
       if(x.cobre)return coberturaDaFicha(c,+x.cobre);
+      if(x.vai)return passoDaFicha(c,x.vai);
       // riscou os 6 de Dor na ficha: a penalidade já foi sorteada lá
       if(x.pena!=null){if(!PENAS[x.pena]||+x.pena===IMOBILIZADO)return'';porPena(c.membros[0],+x.pena);return`${c.nome} riscou os 6 de Dor na ficha e sofre ${PENAS[x.pena][0]} (${PENAS[x.pena][1]}).`}
       const foraDaVez=mesa.vez!==c.id;

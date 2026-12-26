@@ -35,19 +35,47 @@ function perguntarPostura({c,m}){
   const{d,corpo}=janela('cobertura',`${m.nome}: qual cobertura?`);
   corpo.append(peca('p','Metade do corpo é cobertura parcial. O corpo todo é cobertura completa, com −1 para atirar.'),...botoesPostura(c,m,()=>d.close()));
 }
+// Desconta o que o boneco andou: Movimentos do jogador ou Ações do NPC. m.sobra é o quadro que ficou pago quando ele andou só 1 dos 2 do Movimento
+function descontarPasso({c,m},q,cobertura){
+  const npc=c.tipo==='npc',falta=q-(m.sobra||0),custo=custoDoPasso(q,m.sobra||0,cobertura),tinha=npc?acoesDe(c,m):movDe(c,m),max=npc?acoesMax(c,m):movMax(c);
+  const nome=k=>npc?plural(k,'Ação','Ações'):plural(k,'Movimento','Movimentos');
+  (npc?gastarAcoes:gastarMov)(c,m,custo);
+  m.sobra=custo>tinha?0:falta>0?falta%2:-falta;
+  if(!custo)return'já estava pago no passo anterior.';
+  if(custo>tinha)return`precisava de ${nome(custo)} e só tinha ${tinha}. Se não valeu, toque em Desfazer.`;
+  return`gastou ${nome(custo)}, ${tinha-custo===1?'resta':'restam'} ${tinha-custo} de ${max}.`;
+}
+const caminhoDe=p=>caminhos(p,tamanhoMapa(),(x,y)=>tipoEm(x,y)==='parede');
+// põe o boneco no quadro e, no combate, desconta. Devolve a mensagem
+function andar(o,x,y){
+  const antes=lugar(o.m),cobria=antes&&ehCobertura(tipoEm(...antes)),cobre=ehCobertura(tipoEm(x,y));
+  o.m.em=[x,y];cobrir(o.m);
+  const onde=!cobre?'':tipoEm(x,y)==='escolha'?' em cobertura':` em ${CENARIO[tipoEm(x,y)][0].toLowerCase()}`;
+  if(!antes)return`${o.m.nome} está no mapa${onde}.`;
+  if(!mesa.rodada||o.m.morto)return'';
+  // o Juiz pode pôr alguém onde não há caminho: vale a distância em linha reta
+  const q=caminhoDe(antes)(x,y)??quadrosEntre(antes,[x,y]);
+  return`${o.m.nome} andou ${metros(q)}${cobria?', saiu da cobertura':''}${cobre?` e ficou${onde}`:''}: ${descontarPasso(o,q,(cobria?1:0)+(cobre?1:0))}`;
+}
+// o jogador andou pela ficha dele: confere tudo de novo, porque a mesa pode ter mudado no caminho
+function passoDaFicha(c,vai){
+  const m=c.membros[0],o={c,m,k:c.id+':0'},p=lugar(m),nao=t=>`${m.nome} tentou andar pela ficha, mas ${t}.`;
+  if(!p||m.morto||!Array.isArray(vai)||vai.length!==2||!vai.every(Number.isInteger)||!dentroDe(vai,tamanhoMapa())||p.join()===vai.join())return'';
+  if(mesa.vez!==c.id)return nao(`agora é a vez de ${mesa.lista.find(x=>x.id===mesa.vez)?.nome||'outra pessoa'}`);
+  if(m.dano>=vidaMax(c,m))return nao('está sem Vida');
+  if(m.penas.some(x=>x.i===IMOBILIZADO))return nao('está imobilizado');
+  const la=ocupante(...vai,o.k),q=caminhoDe(p)(...vai);
+  if(la)return nao(`${la.m.nome} já está nesse quadro`);
+  if(q==null)return nao('não há caminho até lá');
+  if(custoDoPasso(q,m.sobra||0,ehCobertura(tipoEm(...p))+ehCobertura(tipoEm(...vai)))>movDe(c,m))return nao('não tinha Movimentos para isso');
+  return andar(o,...vai);
+}
 function porNoMapa(o,x,y){
   if(tipoEm(x,y)==='parede')return void($('aviso').textContent='Aí tem uma parede.');
   const la=ocupante(x,y,o.k);if(la)return void($('aviso').textContent=`${la.m.nome} já está nesse quadro.`);
-  const antes=lugar(o.m),cobria=antes&&COBRE[tipoEm(...antes)],cobre=COBRE[tipoEm(x,y)];
+  const antes=lugar(o.m);
   if(antes&&antes[0]===x&&antes[1]===y)return;
-  mudar(()=>{
-    o.m.em=[x,y];cobrir(o.m);
-    const onde=!cobre?'':tipoEm(x,y)==='escolha'?' em cobertura':` em ${CENARIO[tipoEm(x,y)][0].toLowerCase()}`;
-    if(!antes)return`${o.m.nome} está no mapa${onde}.`;
-    if(!mesa.rodada)return'';
-    const q=quadrosEntre(antes,[x,y]),custo=Math.ceil(q/2)+(cobria?1:0)+(cobre?1:0);
-    return`${o.m.nome} andou ${metros(q)}${cobria?', saiu da cobertura':''}${cobre?` e ficou${onde}`:''}: ${o.c.tipo==='npc'?plural(custo,'Ação','Ações'):plural(custo,'Movimento','Movimentos')}. O mapa não desconta sozinho.`;
-  });
+  mudar(()=>andar(o,x,y));
   // o jogador com a ficha na mesa escolhe por lá. O Juiz ainda pode trocar abaixo do mapa
   if(podeEscolher(o.m)&&o.m.sit!==3&&!o.m.morto&&!escolheNaFicha(o.c))perguntarPostura(o);
 }
@@ -66,6 +94,68 @@ function colocarTodos(){
     return sobrou?'Não coube todo mundo. Escolha um mapa maior em "Montar o cenário".':'Todos no mapa. Arraste cada um para o lugar certo.';
   });
 }
+
+// Mapas salvos: mesa.mapas guarda só o cenário, com um número por quadro (o lugar em QUADROS), na mesma ordem que nuvem.js manda para as fichas.
+// mesa.mapa.salvo é o id do que está aberto. Salvar só troca o que está aberto; nome repetido ganha um número
+const QUADROS=['','parcial','completa','parede','escolha'];
+const mapasSalvos=()=>Array.isArray(mesa.mapas)?mesa.mapas.filter(x=>x&&typeof x.id==='string'&&typeof x.nome==='string'&&typeof x.o==='string'&&Object.hasOwn(TAMANHOS,x.colunas+'x'+x.linhas)):[];
+const mapaAberto=()=>mapasSalvos().find(x=>x.id===mesa.mapa?.salvo);
+function cenarioAgora(){const[colunas,linhas]=tamanhoMapa();return{colunas,linhas,o:Array.from({length:colunas*linhas},(_,i)=>QUADROS.indexOf(tipoEm(i%colunas,Math.floor(i/colunas)))).join('')}}
+const mesmoCenario=(x,y)=>x.colunas===y.colunas&&x.linhas===y.linhas&&x.o===y.o;
+const temCenario=x=>/[1-4]/.test(x.o);
+const tirarTodos=()=>todosMapa().forEach(o=>{o.m.em=null;cobrir(o.m)});
+function nomeLivre(nome,menos){
+  const usado=t=>mapasSalvos().some(x=>x!==menos&&x.nome.toLowerCase()===t.toLowerCase());
+  if(!usado(nome))return nome;
+  const raiz=nome.replace(/ \d+$/,'');let i=2;while(usado(`${raiz} ${i}`))i++;
+  return`${raiz} ${i}`;
+}
+function salvarMapa(outro){
+  const x=cenarioAgora(),aberto=outro?null:mapaAberto();
+  if(!temCenario(x))return void($('aviso').textContent='O mapa está vazio. Monte o cenário antes de salvar.');
+  const nome=nomeLivre($('mapa-nome').value.trim()||aberto?.nome||'Mapa',aberto);
+  mudar(()=>{
+    const novo={id:aberto?.id||novoId(),nome,...x};
+    mesa.mapas=aberto?mapasSalvos().map(y=>y.id===novo.id?novo:y):[...mapasSalvos(),novo];
+    mesa.mapa={...mesa.mapa,salvo:novo.id};
+    return`${nome} foi salvo.`;
+  });
+}
+function abrirMapa(x){
+  const agora=cenarioAgora(),perde=temCenario(agora)&&!mapasSalvos().some(y=>mesmoCenario(y,agora)),bonecos=todosMapa().some(o=>lugar(o.m));
+  const abrir=()=>mudar(()=>{
+    mesa.mapa={colunas:x.colunas,linhas:x.linhas,obj:Object.fromEntries([...x.o].flatMap((t,i)=>QUADROS[t]?[[i%x.colunas+','+Math.floor(i/x.colunas),QUADROS[t]]]:[])),salvo:x.id};
+    tirarTodos();return`${x.nome} está aberto.`;
+  });
+  if(!perde&&!bonecos)return abrir();
+  perguntar(`Abrir ${x.nome}?`,[perde&&'O cenário de agora tem mudanças que não foram salvas e vai sumir.',bonecos&&'Os bonecos saem do mapa, para você colocar no novo. Ninguém sai do combate.'].filter(Boolean).join(' '),'Abrir',abrir);
+}
+const CORES=[,'#cfa05c','#8a5826','#2d2826','#b98a4e'];
+function miniatura(x){
+  const c=el('canvas',null,'mini'),g=c.getContext('2d');c.width=x.colunas;c.height=x.linhas;c.setAttribute('aria-hidden','true');
+  [...x.o].forEach((t,i)=>{if(CORES[t]){g.fillStyle=CORES[t];g.fillRect(i%x.colunas,Math.floor(i/x.colunas),1,1)}});
+  return c;
+}
+function desenhaGuardado(x,agora){
+  const l=el('div',null,'l'),t=el('div'),igual=x.id===mesa.mapa?.salvo&&mesmoCenario(x,agora);
+  t.append(el('b',x.nome),el('small',TAMANHOS[x.colunas+'x'+x.linhas]));
+  const abre=botao(igual?'Aberto':'Abrir',()=>abrirMapa(x),'por'),tira=botao('✕',()=>perguntar(`Apagar ${x.nome}?`,'Ele sai dos mapas salvos. O cenário que está na tela não muda.','Apagar',()=>mudar(()=>{mesa.mapas=mapasSalvos().filter(y=>y.id!==x.id);return x.nome+' foi apagado dos mapas salvos.'})),'sec');
+  abre.disabled=igual;abre.setAttribute('aria-label',`${igual?'Aberto:':'Abrir'} ${x.nome}`);tira.setAttribute('aria-label',`Apagar o mapa ${x.nome}`);
+  l.append(miniatura(x),t,abre,tira);return l;
+}
+let nomeNaTela='';
+function desenhaGuardados(){
+  const l=mapasSalvos(),aberto=mapaAberto(),agora=cenarioAgora(),mudou=!!aberto&&!mesmoCenario(aberto,agora);
+  $('mapa-salvos').querySelector('summary').textContent=l.length?`Mapas salvos (${l.length})`:'Mapas salvos';
+  $('mapa-aberto').textContent=aberto?`${aberto.nome} está aberto${mudou?', com mudanças que ainda não foram salvas':''}.`:'Salve o cenário montado para abrir de novo depois. Os bonecos não vão junto.';
+  $('mapa-guardados').replaceChildren(...l.map(x=>desenhaGuardado(x,agora)));
+  // só troca o nome escrito quando muda o mapa aberto, para não apagar o que o Juiz está digitando
+  const chave=aberto?aberto.id+aberto.nome:'';if(chave!==nomeNaTela){nomeNaTela=chave;$('mapa-nome').value=aberto?.nome||''}
+  $('mapa-salvar').textContent=aberto?'Salvar mudanças':'Salvar este mapa';$('mapa-outro').hidden=!aberto;
+}
+$('mapa-salvar').onclick=()=>salvarMapa(false);
+$('mapa-outro').onclick=()=>salvarMapa(true);
+$('mapa-nome').onkeydown=e=>{if(e.key==='Enter')salvarMapa(false)};
 
 // Tela
 const marcador=(o,s)=>el('span',s.get(o.k),'boneco '+(o.c.tipo==='npc'?'npc':'jogador'));
@@ -117,6 +207,7 @@ function desenhaMapa(){
   $('mapa-quem').hidden=$('mapa-lista').hidden=montar;
   trocar($('mapa-quem'),o?[desenhaEscolhido(o)]:dentro.length?[el('p','Arraste um boneco, ou toque nele e depois no quadro para onde ele vai.')]:[]);
   $('mapa-lista').replaceChildren(...(dentro.length?grupo('No mapa',dentro):[]));
+  desenhaGuardados();
 }
 
 // Toque: arrastar o boneco, tocar no boneco e no quadro, ou pintar o cenário
@@ -181,10 +272,11 @@ $('mapa-montar').ontoggle=()=>desenhaMapa();
 Object.entries(TAMANHOS).forEach(([k,t])=>$('mapa-tamanho').add(new Option(t,k)));
 $('mapa-tamanho').onchange=()=>mudar(()=>{
   const[colunas,linhas]=$('mapa-tamanho').value.split('x').map(Number),cabe=p=>dentroDe(p,[colunas,linhas]),sai=todosMapa().filter(o=>lugar(o.m)&&!cabe(lugar(o.m)));
-  mesa.mapa={colunas,linhas,obj:Object.fromEntries(Object.entries(objMapa()).filter(([k])=>cabe(k.split(',').map(Number))))};
+  mesa.mapa={...mesa.mapa,colunas,linhas,obj:Object.fromEntries(Object.entries(objMapa()).filter(([k])=>cabe(k.split(',').map(Number))))};
   sai.forEach(o=>{o.m.em=null;cobrir(o.m)});
   return sai.length?`O mapa ficou menor e ${sai.map(o=>o.m.nome).join(', ')} ${sai.length>1?'saíram':'saiu'} dele.`:'';
 });
-$('mapa-limpar').onclick=()=>perguntar('Limpar o mapa?','O cenário some e todos os bonecos saem do mapa. Ninguém sai do combate.','Limpar',()=>mudar(()=>{
-  mesa.mapa={...mesa.mapa,obj:{}};todosMapa().forEach(o=>{o.m.em=null;cobrir(o.m)});return'Mapa limpo.';
+$('mapa-limpar').onclick=()=>perguntar('Limpar o mapa?','O cenário some e todos os bonecos saem do mapa. Ninguém sai do combate, e os mapas salvos continuam guardados.','Limpar',()=>mudar(()=>{
+  // o que vier depois é outro mapa: não pode cair em cima do que estava aberto
+  mesa.mapa={...mesa.mapa,obj:{},salvo:''};tirarTodos();return'Mapa limpo.';
 }));

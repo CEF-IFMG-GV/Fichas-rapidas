@@ -52,7 +52,7 @@ function listaOrdem(){
   });
   corpo.append(ol,tecla('Fechar',()=>d.close(),'sec'));
 }
-// o mapa que o Juiz montou, só para ver. Quem está fora do mapa não aparece
+// O mapa que o Juiz montou. Na vez dele, o jogador move o próprio boneco: toca no quadro, confere quanto gasta e confirma. Quem está fora do mapa não aparece
 const LUGARES=['','parcial','completa','parede','escolha'];
 const possoEscolher=m=>{const y=m?.b.find(y=>y.eu);return!!y&&!y.fora&&y.sit!==3&&LUGARES[m.o[y.p[1]*m.t[0]+y.p[0]]]==='escolha'};
 function escolherCobertura(luta,sit){
@@ -61,23 +61,71 @@ function escolherCobertura(luta,sit){
   b.append(...[1,2].map(i=>{const x=tecla(POSTURAS[i],()=>{nuvem.atacar({id:novoId(),luta:luta.id,ref,cobre:i});desenhaPronta()},qual===i?'':'sec');x.setAttribute('aria-pressed',qual===i);return x}));
   d.append(peca('b','Qual cobertura você pega?'),b,peca('small',indo?'Mandando para a Mesa do Juiz.':'Com o corpo todo, você tem −1 para atirar.'));return d;
 }
+// o passo mandado que a Mesa ainda não recebeu
+const passoIndo=luta=>nuvem.ataques().find(x=>x.ref===atual&&x.luta===luta.id&&x.vai&&!(luta.vistos||[]).includes(x.id));
+let destino=null; // quadro tocado, esperando a confirmação
+// {nao: por que não dá para andar} ou {custo(x,y): Movimentos até o quadro, ou null se não dá, livre: os quadros que dá para alcançar}
+function meuPasso(luta){
+  const m=luta.mapa,eu=m.b.find(y=>y.eu),vez=combateAtual()?.ordem.find(y=>y.vez);
+  if(!eu)return{nao:'O seu boneco ainda não está no mapa. Quem coloca é o Juiz.'};
+  if(eu.fora)return{nao:'Você está fora de combate.'};
+  if(luta.sobra==null)return{nao:'Para você se mover por aqui, o Juiz precisa atualizar a página da Mesa.'};
+  if(passoIndo(luta))return{nao:'Mandando para a Mesa do Juiz. Chega sozinho quando houver internet e a Mesa dele estiver aberta.'};
+  if(!vez?.eu)return{nao:vez?`É a vez de ${vez.n}. Você se move na sua.`:'Você se move na sua vez.'};
+  if(luta.penas.some(p=>p[0]===IMOBILIZADO))return{nao:PRESO};
+  if(entre(usoAtual().dano,99)>=calcCombate().vida)return{nao:'Você está sem Vida e não pode se mover.'};
+  const tipo=(x,y)=>LUGARES[m.o[y*m.t[0]+x]],longe=caminhos(eu.p,m.t,(x,y)=>tipo(x,y)==='parede'),tem=resta(luta).mov;
+  const custo=(x,y)=>{
+    const q=longe(x,y);if(!q||m.b.some(b=>!b.fora&&b.p[0]===x&&b.p[1]===y))return null;
+    const c=custoDoPasso(q,luta.sobra,ehCobertura(tipo(...eu.p))+ehCobertura(tipo(x,y)));return c>tem?null:c;
+  };
+  const livre=[...m.o].map((_,i)=>[i%m.t[0],Math.floor(i/m.t[0])]).filter(p=>custo(...p)!=null);
+  return livre.length?{custo,livre,tem,longe,tipo}:{nao:'Você não tem mais Movimentos nesta rodada.'};
+}
+function mandarPasso(){
+  const luta=nuvem.mesaDe(atual).luta,p=luta?.mapa&&meuPasso(luta),custo=destino&&p?.custo?.(...destino);
+  if(custo!=null)nuvem.atacar({id:novoId(),luta:luta.id,ref:atual,vai:destino,custo});
+  destino=null;desenhaPronta();
+}
+function blocoPasso(p){
+  const d=peca('div',null,'meu-passo');d.setAttribute('role','status');
+  if(p.nao){d.append(peca('p',p.nao));return d}
+  if(!destino){d.append(peca('p',`Sua vez: toque em um quadro marcado para ir até lá. ${p.tem===1?'Resta':'Restam'} ${quantos(p.tem,'Movimento','Movimentos')}.`));return d}
+  const custo=p.custo(...destino),t=p.tipo(...destino),b=peca('div',null,'dupla igual');
+  b.append(tecla(ehCobertura(t)?'Ir e usar a cobertura':'Ir para lá',mandarPasso),tecla('Cancelar',()=>{destino=null;verMapa()},'sec'));
+  d.append(peca('p',`${metros(p.longe(...destino))}${ehCobertura(t)?`, com ${CENARIO[t][0].toLowerCase()}`:''}: ${custo?`gasta ${quantos(custo,'Movimento','Movimentos')} de ${p.tem}`:'não gasta nada, já estava pago'}.`),b);
+  return d;
+}
 function verMapa(){
   const luta=nuvem.mesaDe(atual).luta,m=luta?.mapa,aberta=document.getElementById('mapa-combate');
   if(!m)return aberta?.close();
-  const rola=aberta?.open?aberta.scrollTop:0,{d,corpo}=janela('mapa-combate','Mapa do combate'),mapa=peca('div'),eu=m.b.find(y=>y.eu),lista=peca('div',null,'quem-lista');
-  mapa.id='mapa';mapa.className='so-ver';medirMapa(mapa,m.t);mapa.setAttribute('aria-hidden','true');
+  const rola=aberta?.open?aberta.scrollTop:0,focado=document.activeElement?.id==='mapa',{d,corpo}=janela('mapa-combate','Mapa do combate'),mapa=peca('div'),eu=m.b.find(y=>y.eu),lista=peca('div',null,'quem-lista');
+  const passo=meuPasso(luta),indo=passoIndo(luta);if(!passo.custo||destino&&passo.custo(...destino)==null)destino=null;
+  mapa.id='mapa';mapa.className='so-ver';medirMapa(mapa,m.t);mapa.setAttribute('role','group');mapa.setAttribute('aria-label','Mapa do combate');
   [...m.o].forEach((t,i)=>{if(LUGARES[t])mapa.append(desenhaLugar(i%m.t[0],Math.floor(i/m.t[0]),LUGARES[t],m.t))});
   [...m.b].sort((x,y)=>(y.fora||0)-(x.fora||0)).forEach(y=>{
     const b=noQuadro(peca('span',y.s,`boneco ${y.npc?'npc':'jogador'}${y.eu?' escolhido':''}${y.vez?' vez':''}${y.fora?' caido':''}`),...y.p,m.t);
     if(y.sit&&!y.fora)b.append(peca('small',['','+1','+2','!'][y.sit]));mapa.append(b);
   });
+  const vou=destino||indo?.vai;if(vou&&eu)mapa.append(noQuadro(peca('i',eu.s,'boneco jogador indo'),...vou,m.t));
+  if(passo.custo){
+    mapa.classList.add('minha-vez');mapa.tabIndex=0;
+    mapa.append(...passo.livre.map(p=>noQuadro(peca('i',null,ehCobertura(passo.tipo(...p))?'alcance coberto':'alcance'),...p,m.t)));
+    const marcar=(x,y)=>{if(passo.custo(x,y)==null)return;destino=[x,y];verMapa()};
+    mapa.onclick=e=>{const r=mapa.getBoundingClientRect();marcar(Math.floor((e.clientX-r.left-mapa.clientLeft)/mapa.clientWidth*m.t[0]),Math.floor((e.clientY-r.top-mapa.clientTop)/mapa.clientHeight*m.t[1]))};
+    // pelo teclado: setas escolhem o quadro e Enter confirma
+    mapa.onkeydown=e=>{
+      const s={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],p=destino||eu.p;
+      if(s){e.preventDefault();marcar(p[0]+s[0],p[1]+s[1])}else if(e.key==='Enter'&&destino)mandarPasso();
+    };
+  }
   m.b.forEach(y=>{
     const l=peca('div',null,'quem-mapa'),t=peca('span',null,'quem');
     t.append(peca('b',y.n+(y.eu?' (você)':'')),peca('small',[y.fora?'Fora de combate':y.sit?SITUACAO[y.sit].split(' (')[0]:'',eu&&!y.eu&&!y.fora?'a '+metros(quadrosEntre(eu.p,y.p)):''].filter(Boolean).join(', ')));
     l.append(peca('span',y.s,'boneco '+(y.npc?'npc':'jogador')),t);lista.append(l);
   });
-  corpo.append(mapa,...(possoEscolher(m)?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. Quem move os bonecos é o Juiz.'),lista,tecla('Fechar',()=>d.close(),'sec'));
-  d.scrollTop=rola;
+  corpo.append(mapa,blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 2 quadros, entra em cobertura ou sai dela.'),lista,tecla('Fechar',()=>d.close(),'sec'));
+  d.scrollTop=rola;if(focado)mapa.focus({preventScroll:true});
 }
 let visto=null; // {ficha, luta, rodada, vez}: para avisar só quando muda
 function desenhaCombate(){
@@ -93,7 +141,7 @@ function desenhaCombate(){
   if(document.getElementById('mapa-combate')?.open)verMapa();
   if(!x){document.getElementById('ordem-combate')?.close();return}
   faixa.classList.toggle('minha-vez',agora.vez);
-  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)),...(nuvem.mesaDe(atual).luta?.mapa?[tecla(possoEscolher(nuvem.mesaDe(atual).luta.mapa)?'Ver o mapa e escolher a cobertura':'Ver o mapa',verMapa,'sec')]:[]));
+  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)),...(nuvem.mesaDe(atual).luta?.mapa?[tecla(agora.vez?'Abrir o mapa e se mover':possoEscolher(nuvem.mesaDe(atual).luta.mapa)?'Ver o mapa e escolher a cobertura':'Ver o mapa',verMapa,'sec')]:[]));
   linha.style.setProperty('--q',x.ordem.length);
   linha.setAttribute('aria-label','Ver a ordem do combate. '+textoVez(x));
   linha.replaceChildren(...x.ordem.map(y=>peca('i',y.d?'fim':letraDe(y.k)||'?',[y.vez&&'vez',y.eu&&'eu',(y.ja||y.fora)&&'ja'].filter(Boolean).join(' '))));
