@@ -333,6 +333,7 @@ function receberAtaques(l){
       if(!c)return'';
       // o jogador descartou a carta de letra pela ficha dele
       if(x.descarte)return c.carta===x.descarte&&!c.descarte&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
+      if(x.cobre)return coberturaDaFicha(c,+x.cobre);
       // riscou os 6 de Dor na ficha: a penalidade já foi sorteada lá
       if(x.pena!=null){if(!PENAS[x.pena]||+x.pena===IMOBILIZADO)return'';porPena(c.membros[0],+x.pena);return`${c.nome} riscou os 6 de Dor na ficha e sofre ${PENAS[x.pena][0]} (${PENAS[x.pena][1]}).`}
       const foraDaVez=mesa.vez!==c.id;

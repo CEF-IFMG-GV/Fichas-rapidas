@@ -49,7 +49,7 @@ function sortearPena(){
 // ataques desta luta que saíram desta ficha. ja: a Mesa recebeu. Mesa em versão antiga não diz, então não se sabe
 function meusAtaques(luta){
   if(!luta?.vistos)return[];
-  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
+  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte&&!x.cobre).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
 }
 // "Revólver, 3 ataques: 2 acertos em Zé (2 de Vida) e 1 erro"
 function textoMeuAtaque(x){
