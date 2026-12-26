@@ -1,7 +1,8 @@
 // Mapa de combate da Mesa do Juiz (pág. 88): quadros de 1,5 m, bonecos simples e lugares com cobertura.
 // O desenho que a ficha também usa está em mapa-comum.js. O cenário fica em mesa.mapa.obj ("coluna,linha": tipo) e o lugar de cada um em m.em, [coluna, linha].
 const TAMANHOS={10:'Curto: 18 por 15 m',14:'Médio: 18 por 21 m',20:'Comprido: 18 por 30 m'};
-const COBRE={parcial:1,completa:2};
+// no pilar o Juiz escolhe. Enquanto não escolhe, vale a parcial
+const COBRE={parcial:1,completa:2,pilar:1},POSTURAS={1:'Metade do corpo atrás',2:'Todo atrás'};
 const noMapa=()=>location.hash==='#mapa';
 // backup restaurado e outro aparelho vêm de fora: confere antes de usar
 const linhasMapa=()=>TAMANHOS[mesa.mapa?.linhas]?+mesa.mapa.linhas:14;
@@ -15,7 +16,19 @@ let escolhido='',pincel='parcial',vezNoMapa=null,gesto=null,ignorarToque=0;
 const montando=()=>$('mapa-montar').open;
 
 // a cobertura do quadro vai para a Defesa. Quem foi pego de surpresa continua assim até o Juiz mudar
-function cobrir(m){const p=lugar(m);if(m.sit!==3)m.sit=p?COBRE[tipoEm(...p)]||0:0}
+function cobrir(m,escolhida){
+  const p=lugar(m),t=p?tipoEm(...p):'';
+  if(m.sit!==3)m.sit=t==='pilar'&&escolhida?m.sit||1:COBRE[t]||0;
+}
+const noPilar=m=>{const p=lugar(m);return!!p&&tipoEm(...p)==='pilar'};
+const botoesPostura=(c,m,depois)=>[1,2].map(i=>{
+  const b=botao(`${POSTURAS[i]}: +${i}`,()=>{depois?.();mudar(()=>{m.sit=i;return`${m.nome} está ${i===1?'com metade do corpo':'todo'} atrás do pilar: Defesa ${defesa(c,m)}${i===2?' e −1 para atirar':''}.`})},m.sit===i?'':'sec');
+  b.setAttribute('aria-pressed',m.sit===i);return b;
+});
+function perguntarPostura({c,m}){
+  const{d,corpo}=janela('pilar',`${m.nome} atrás do pilar`);
+  corpo.append(peca('p','Metade do corpo é cobertura parcial. Todo atrás é cobertura completa, com −1 para atirar.'),...botoesPostura(c,m,()=>d.close()));
+}
 function porNoMapa(o,x,y){
   if(tipoEm(x,y)==='parede')return void($('aviso').textContent='Aí tem uma parede.');
   const la=ocupante(x,y,o.k);if(la)return void($('aviso').textContent=`${la.m.nome} já está nesse quadro.`);
@@ -23,12 +36,13 @@ function porNoMapa(o,x,y){
   if(antes&&antes[0]===x&&antes[1]===y)return;
   mudar(()=>{
     o.m.em=[x,y];cobrir(o.m);
-    const onde=cobre?` em ${CENARIO[tipoEm(x,y)][0].toLowerCase()}`:'';
+    const onde=!cobre?'':tipoEm(x,y)==='pilar'?' atrás do pilar':` em ${CENARIO[tipoEm(x,y)][0].toLowerCase()}`;
     if(!antes)return`${o.m.nome} está no mapa${onde}.`;
     if(!mesa.rodada)return'';
     const q=quadrosEntre(antes,[x,y]),custo=Math.ceil(q/2)+(cobria?1:0)+(cobre?1:0);
     return`${o.m.nome} andou ${metros(q)}${cobria?', saiu da cobertura':''}${cobre?` e ficou${onde}`:''}: ${o.c.tipo==='npc'?plural(custo,'Ação','Ações'):plural(custo,'Movimento','Movimentos')}. O mapa não desconta sozinho.`;
   });
+  if(noPilar(o.m)&&o.m.sit!==3&&!o.m.morto)perguntarPostura(o);
 }
 function colocarTodos(){
   const colunas=[5,7,3,9,1,11,6,4,8,2,10,0],n=linhasMapa();
@@ -62,6 +76,7 @@ function desenhaEscolhido(o){
   d.append(el('h3',m.nome),el('p',resumoMembro(c,m)));
   if(!p)return d.append(el('p','Toque no quadro do mapa onde ele fica.','p')),d;
   if(!m.morto){
+    if(noPilar(m)){const b=el('div',null,'dupla igual');b.append(...botoesPostura(c,m));d.append(b)}
     const s=el('select');s.setAttribute('aria-label','Situação de '+m.nome+' no mapa');
     SITUACAO.forEach((t,i)=>s.add(new Option(`Defesa ${defesa(c,m,i)}: ${t}`,i)));
     s.value=m.sit;s.onchange=()=>mudar(()=>{m.sit=+s.value});d.append(s);
@@ -127,7 +142,7 @@ $('mapa').onpointerup=$('mapa').onpointercancel=e=>{
     return mudar(()=>{
       const obj={...objMapa()};g.feitos.forEach(k=>{if(g.t)obj[k]=g.t;else delete obj[k]});
       mesa.mapa={linhas:linhasMapa(),obj};
-      todosMapa().forEach(o=>{if(g.feitos.has(lugar(o.m)?.join()))cobrir(o.m)});
+      todosMapa().forEach(o=>{if(g.feitos.has(lugar(o.m)?.join()))cobrir(o.m,true)});
     });
   }
   if(desistiu)return desenhaMapa();

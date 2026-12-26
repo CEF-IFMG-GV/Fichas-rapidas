@@ -53,7 +53,7 @@ function listaOrdem(){
   corpo.append(ol,tecla('Fechar',()=>d.close(),'sec'));
 }
 // o mapa que o Juiz montou, só para ver. Quem está fora do mapa não aparece
-const LUGARES=['','parcial','completa','parede'];
+const LUGARES=['','parcial','completa','parede','pilar'];
 function verMapa(){
   const m=nuvem.mesaDe(atual).luta?.mapa,aberta=document.getElementById('mapa-combate');
   if(!m)return aberta?.close();
@@ -69,7 +69,7 @@ function verMapa(){
     t.append(peca('b',y.n+(y.eu?' (você)':'')),peca('small',[y.fora?'Fora de combate':y.sit?SITUACAO[y.sit].split(' (')[0]:'',eu&&!y.eu&&!y.fora?'a '+metros(quadrosEntre(eu.p,y.p)):''].filter(Boolean).join(', ')));
     l.append(peca('span',y.s,'boneco '+(y.npc?'npc':'jogador')),t);lista.append(l);
   });
-  corpo.append(mapa,peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Quem move os bonecos é o Juiz.'),lista,tecla('Fechar',()=>d.close(),'sec'));
+  corpo.append(mapa,peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. No pilar dá para ficar dos dois jeitos. Quem move os bonecos é o Juiz.'),lista,tecla('Fechar',()=>d.close(),'sec'));
   d.scrollTop=rola;
 }
 let visto=null; // {ficha, luta, rodada, vez}: para avisar só quando muda

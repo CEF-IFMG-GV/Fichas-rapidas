@@ -236,7 +236,7 @@ const nuvem=(()=>{
     const n=[10,14,20].includes(m.mapa?.linhas)?m.mapa.linhas:14,obj=m.mapa?.obj||{},todos=l.flatMap(c=>c.membros.map(x=>({c,x}))),s=siglas(todos.map(o=>o.x.nome));
     const b=todos.flatMap(({c,x},i)=>Array.isArray(x.em)&&x.em[1]<n?[{p:x.em,s:s[i],n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(x.sit&&(c.tipo==='pj'||x.sit<3)&&{sit:x.sit}),...(m.vez===c.id&&{vez:1}),...(x.morto&&{fora:1}),...(ids.includes(c.ref)&&{ref:c.ref})}]:[]);
     if(!b.length)return null;
-    return{n,o:Array.from({length:12*n},(_,i)=>({parcial:1,completa:2,parede:3})[obj[i%12+','+Math.floor(i/12)]]||0).join(''),b};
+    return{n,o:Array.from({length:12*n},(_,i)=>({parcial:1,completa:2,parede:3,pilar:4})[obj[i%12+','+Math.floor(i/12)]]||0).join(''),b};
   }
   // o que as fichas de uma pessoa precisam saber da Mesa: quais estão nela, com a criação bloqueada, e em quem dá para bater. Só nomes
   // ataques: os ids que essa pessoa mandou, para a ficha dela saber quais já chegaram
