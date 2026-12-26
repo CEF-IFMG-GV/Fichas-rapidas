@@ -1,0 +1,301 @@
+// nome|explicação do "i", da ficha e do PDF da sessão|resumo para o campo pequeno da ficha oficial
+const HAB=`Armas da natureza|Quando você luta com armas rústicas (faca de pedra, lança de madeira, machadinha), o ataque tira +1 de Vida do inimigo para cada ponto que você tem em Físico. Exemplo: com Físico 2, tira 2 de Vida a mais.|Com armas rústicas, +1 de dano por ponto de Físico
+Ataque sacana|Quando você pega o inimigo de surpresa com uma faca, navalha ou outra lâmina escondida, o golpe tira mais Vida: +1 no nível 1, +2 no nível 3 e +3 no nível 6.|Dano extra em ataque surpresa com lâmina escondida
+Briga de bar|Você usa como arma o que estiver por perto, como uma garrafa ou uma cadeira. Objetos pequenos e médios causam 3 de Dor. Objetos grandes tiram 1 de Vida, mas são difíceis de manejar: tire 1 do resultado do seu Teste de Violência para acertar.|Transforma cadeiras e garrafas em armas
+Coldre de sabão|Na Iniciativa, que decide a ordem de quem age no combate, você puxa 2 cartas em vez de 1 e escolhe com qual fica, a maior ou a menor.|Na iniciativa, puxa 2 cartas e escolhe uma
+Dedo quente|Ao atirar com revólver, some +1 ao resultado do Teste de Violência. Se o alvo estiver sem cobertura, o tiro também tira mais Vida: +1 no nível 1, +2 no nível 3 e +3 no nível 6.|Melhor com revólver: +1 em Violência
+Fúria dos aflitos|Em combate, sua Defesa diminui 1 (de 5 para 4, por exemplo), então fica mais fácil acertar você. Em troca, seus ataques corpo a corpo causam +3 de Dor.|Defesa −1, mais dano corpo a corpo
+Gatilho furioso|Com um revólver, você dá 2 tiros gastando 1 Ação de Combate e 1 Movimento. Pode repetir no mesmo turno enquanto tiver Ações, Movimentos e balas. Depois precisa gastar Ações de Combate para recarregar.|Dois tiros de revólver numa ação, gastando 1 Movimento
+Livramento|Quando você perde toda a Vida, cai no chão, mas recupera 2 de Vida e continua vivo, sem fazer o Teste de Morte. Se cair de novo no mesmo combate, faz o Teste de Morte normalmente.|Volta a ficar de pé uma vez ao cair no combate
+Marretada|Seus socos e chutes, sem arma nenhuma, causam +1 de Dor para cada ponto que você tem em Físico. Exemplo: com Físico 2, são 2 de Dor a mais.|Desarmado, +1 de dano por ponto de Físico
+Parrudeza|Você ganha +2 de Vida. Pode ser escolhida mais de uma vez, e cada vez dá mais 2.|+2 de Vida (pode repetir)
+Punhos do Oriente|Você pode trocar Movimentos por socos e chutes. Cada Movimento gasto vale como 1 Ação de Combate, mas só para dar um ataque desarmado.|Ataca desarmado usando Movimentos
+Quebra-ossos|Você aplica um golpe de luta livre, como um agarrão, arremesso ou suplex. Custa 1 Movimento e 1 Ação de Combate. Faça um Teste de Violência: se igualar ou passar a Defesa do inimigo, escolha um efeito. Imobilizar: ele não pode usar Movimentos nem Ações de Combate, só tentar se soltar com um Teste de Suor ou Roubo. Machucar: causa 1 de Vida e 1 de Dor no nível 1, 1 de Vida e 2 de Dor no nível 3, e 2 de Vida e 3 de Dor no nível 6.|Golpes de luta livre
+Sorte dos covardes|No começo do combate, puxe uma carta do baralho. O naipe dá um bônus até o fim do combate: ♣ paus, +2 Ações de Combate; ♥ copas, +2 de Vida; ♠ espadas, +2 Movimentos; ♦ ouros, +1 nos Testes de Violência. Só funciona enquanto você tiver no máximo 1 em Intelecto e 2 em Violência.|Bônus por carta no combate. Exige Intelecto até 1 e Violência até 2
+Valei-me|Você monta explosivos com o que tiver à mão, como garrafa, pano e bebida. Role 1D6 e some seus pontos em Tradição: precisa dar 7 ou mais. No meio do combate, cada explosivo também gasta 2 Ações de Combate e 1 Movimento. Ele tira 2 de Vida no nível 1, 3 no nível 3 e 4 no nível 6.|Improvisa explosivos
+Zói de gavião|Ao atirar com fuzil ou arco longo, some +1 ao resultado do Teste de Violência. Se você estiver em uma posição vantajosa, o tiro também tira mais Vida: +1 no nível 1, +2 no nível 3 e +3 no nível 6.|Melhor com fuzil ou arco longo: +1 em Violência
+Ás na manga|Em testes que envolvem jogos de cartas, role 2D6 em vez de 1D6 e use só o maior. Depois some seus pontos no Antecedente do teste.|2D6, fica o melhor, em jogos de cartas
+Boca na botija|Em Testes de Atenção, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Atenção. Além disso, sua Defesa não cai para 3 quando você é pego de surpresa.|2D6, fica o melhor, em Atenção
+Canção da emoção|Uma vez por sessão, você toca e canta para dar um bônus aos companheiros. Custa 2 Ações de Combate para cada pessoa que vai receber. Cada nível libera um bônus: +1 Movimento no nível 1, +1 Ação de Combate no nível 3, +1 em Violência no nível 4 e +3 de Vida temporária no nível 6. Você escolhe um dos que já liberou. Para dar mais um, gaste outras 2 Ações por pessoa.|Música que dá bônus aos parceiros
+Chamego|Para laçar alguém ou alguma coisa, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Montaria. Quem tentar se soltar do seu laço tira 1 do resultado do teste.|Mestre do laço: 2D6, fica o melhor
+Cuspe e cola|Você cura uma pessoa no meio do combate. Precisa estar colado nela e gastar 2 Ações de Combate para cada 1 de Vida que curar. Pode usar 1 vez por combate no nível 1, 2 vezes no nível 3 e 4 vezes no nível 6.|Cura no combate: 2 Ações por 1 de Vida
+Fogo no céu|Em testes com explosivos, role 2D6 em vez de 1D6, use só o maior e some seus pontos no Antecedente do teste. Além disso, uma falha crítica não faz a bomba explodir em você.|2D6, fica o melhor, com explosivos
+Fumaça na água|Em Testes de Roubo, como furtar, se esconder ou andar em silêncio, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Roubo.|2D6, fica o melhor, em Roubo
+Galope certeiro|Em Testes de Montaria no seu próprio cavalo, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Montaria. Em um animal que você não conhece, role 1D6 normalmente, mas sem a penalidade por ele ser estranho a você.|2D6, fica o melhor, na sua montaria
+Não vai doer nadinha|Em Testes de Medicina, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Medicina. Quando você cura alguém, a pessoa recupera Vida a mais: +1 no nível 1, +2 no nível 3 e +4 no nível 6.|2D6 em Medicina e cura extra
+Natural da natureza|Em Testes de Suor, como nadar, escalar ou saltar, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Suor. Além disso, você acha plantas comestíveis, ervas medicinais e abrigo na natureza sem precisar de teste.|2D6, fica o melhor, em Suor
+Sabiá imperatriz|Em Testes de Negócios, como convencer, seduzir ou negociar, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Negócios.|2D6, fica o melhor, em Negócios
+Sabugos e peçonhas|Você faz venenos mais fortes. Quem estiver envenenado sofre 1 de Dor a cada ação que fizer: se atirar duas vezes, sofre 2 de Dor. Só para quando o veneno for curado, a pessoa resistir a ele ou ficar inconsciente.|Venenos mais fortes
+Salve-se quem puder|Em qualquer teste para fugir ou escapar, role 2D6 em vez de 1D6, use só o maior e some seus pontos no Antecedente do teste. Durante a fuga você também ganha +1 Movimento, que só serve para fugir.|2D6, fica o melhor, para fugir
+Sorrisão, chapéu na mão|Você compra itens comuns 25% mais barato e vende 25% mais caro que o preço da tabela. Exemplo: um item de $20 sai por $15 na compra e rende $25 na venda. Não vale para itens especiais ou raros.|Compra 25% mais barato e vende 25% mais caro
+Zói de coruja|Em Testes de Tradição para lembrar de um conhecimento, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Tradição.|2D6, fica o melhor, para lembrar em Tradição`.split('\n').map(l=>l.split('|'));
+// forte demais para ser escolhida: só um NPC ensina, quando o Juiz libera (sessao.js)
+const SO_NPC='Gatilho furioso';
+const habs=['',''],mont=[0,0],armas=[],itens=[];
+let ganho=0; // dinheiro que entrou (ou saiu) depois da criação
+const centavos=v=>Math.round(v*100);
+const gasto=()=>[...armas,...itens].reduce((s,x)=>s+centavos(x.preco),0)/100;
+const sobraGrana=()=>(centavos(200)+centavos(ganho)-centavos(gasto()))/100;
+const din=v=>'$'+(Number.isInteger(v)?v:v.toFixed(2).replace('.',','));
+function espTxt(e){
+  if(!e)return'—';
+  if(Math.abs(e-Math.round(e))<.001)return String(Math.round(e));
+  if(Math.abs(e*2-Math.round(e*2))<.001)return(Math.floor(e)||'')+'½';
+  for(const d of[3,20]){const k=Math.round(e*d);if(Math.abs(k/d-e)<.001)return k+'/'+d}
+  return e.toFixed(2).replace('.',',');
+}
+// junta unidades iguais: [{...item, qtd, total}]
+function agrupar(lista,chave=x=>x.nome+'|'+x.preco+'|'+x.esp){
+  const m=new Map();
+  lista.forEach(x=>{const k=chave(x),g=m.get(k)||{...x,qtd:0,total:0};g.qtd++;g.total+=x.esp||0;m.set(k,g)});
+  return[...m.values()];
+}
+const comQtd=x=>(x.qtd>1?x.qtd+'x ':'')+x.nome;
+function linhaContador(nome,info){
+  const l=document.createElement('div');l.className='l';
+  l.innerHTML='<div><b></b><small></small></div><button>−</button><output>0</output><button>+</button>';
+  l.querySelector('b').textContent=nome;l.querySelector('small').textContent=info;
+  const [menos,mais]=l.querySelectorAll('button');
+  menos.setAttribute('aria-label','Tirar '+nome);mais.setAttribute('aria-label','Comprar '+nome);
+  return{l,menos,mais,qtd:l.querySelector('output')};
+}
+// preço da tabela do livro, ou null se o item foi escrito à mão
+const semVestir=nome=>nome.replace(/ \(vestindo\)$/,'');
+const tabela=nome=>(ARMAS.find(x=>x.nome===nome)||CATALOGO.find(x=>x.nome===semVestir(nome)))?.preco??null;
+const SORRISAO='Sorrisão, chapéu na mão';
+const comDesconto=(nome,preco)=>ESPECIAIS.includes(nome)?preco:centavos(preco*.75)/100;
+const precoHoje=(nome,preco)=>todasHabs().includes(SORRISAO)?comDesconto(nome,preco):preco;
+// ganhou ou perdeu a Sorrisão na criação: refaz a conta do que já tinha comprado pela tabela
+function refazerPrecos(){
+  [...armas,...itens].forEach(x=>{const t=tabela(x.nome);if(t!=null&&(x.preco===t||x.preco===comDesconto(x.nome,t)))x.preco=precoHoje(x.nome,t)});
+}
+// Proteções (pág. 59): só uma vestida por vez. prot guarda a escolha e o dano que cada uma já segurou: {nome, gastos:{nome: dano}}
+let prot=null;
+function lerProtecao(nome){
+  const m=String(nome||'').match(/^Proteção: (.+) \(reduz (\d), limite (\d); (.+)\)$/);
+  return m&&{item:m[0],nome:m[1],reduz:+m[2],limite:+m[3],pena:m[4],acao:+(m[4].match(/-(\d) Aç/)?.[1]||0),mov:+(m[4].match(/-(\d) Mov/)?.[1]||0)};
+}
+const minhasProtecoes=lista=>[...new Set(lista.map(x=>x?.nome))].map(lerProtecao).filter(Boolean);
+// sem escolha feita, vale a primeira que ele tem
+function protecao(lista=itens,p=prot){
+  const l=minhasProtecoes(lista),x=p?.nome===''?null:l.find(y=>y.item===p?.nome)||l[0];
+  return x?{...x,gasto:Math.min(x.limite,Math.max(0,Math.floor(+p?.gastos?.[x.item])||0))}:null;
+}
+// a penalidade vale até tirar, mesmo quebrada, e nunca deixa menos de 1
+const penalizar=(v,pena)=>pena?Math.max(1,v-pena):v;
+// só passa o que dá para conferir, porque o dado pode vir de um link
+function conferirProt(p){
+  if(!p||typeof p!=='object'||typeof p.nome!=='string')return null;
+  const gastos={};Object.entries(p.gastos||{}).slice(0,10).forEach(([k,v])=>{if(lerProtecao(k)&&+v>0)gastos[k]=Math.min(9,Math.floor(+v))});
+  return{nome:p.nome===''||lerProtecao(p.nome)?p.nome:'',gastos};
+}
+const tirar=(lista,serve)=>{for(let i=lista.length-1;i>=0;i--)if(serve(lista[i])){lista.splice(i,1);return desenha()}};
+const contadores=[]; // atualizam os números nas listas do catálogo
+// até 3 armas, de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
+const BRANCAS=['Faca','Faca de caça','Navalha','Sabre','Lança','Machadinha','Machado de lenha','Martelo de mão'];
+const NO_COLDRE=['Revólver','Garrucha','Pistola automática','Magnum de cano alongado','Mauser C69','Derringer','Espingarda de cano serrado'];
+const NA_BANDOLEIRA=['Fuzil','Espingarda','Carabina de repetição'];
+const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Explosivos (TNT/dinamite)':.5,'Explosivos (TNT)':.5,'Dinamite (unidade)':.5};
+const tipoArma=x=>/^(Explosivos|Dinamite)/.test(x.nome)?'explosivo':BRANCAS.includes(x.nome)?'branca':'arma';
+const qtdArmas=()=>armas.filter(x=>tipoArma(x)!=='explosivo').length;
+function alocar(lista=armas){
+  const tem=nome=>itens.filter(x=>x.nome.toLowerCase()===nome).length;
+  const livre={coldre:tem('coldre')+tem('coldre de revólver')+tem('coldre de ombro'),bandoleira:Math.min(2,tem('bandoleira')),bainha:tem('bainha')};
+  return lista.map(x=>{
+    const onde=NO_COLDRE.includes(x.nome)?'coldre':NA_BANDOLEIRA.includes(x.nome)?'bandoleira':BRANCAS.includes(x.nome)?'bainha':'';
+    if(onde&&livre[onde]>0){livre[onde]--;return{...x,onde,esp:0}}
+    return{...x,onde:'',esp:ESP_ARMA[x.nome]??1};
+  });
+}
+// que munição cada arma de fogo usa. A caixa aberta diz no nome quantas balas sobraram
+const MUNICAO={'Fuzil':'fuzil','Carabina de repetição':'fuzil','Espingarda':'espingarda','Espingarda de cano serrado':'espingarda'};
+const municaoDe=arma=>MUNICAO[arma]||'revólver';
+// sem coldre nem bandoleira, pegar a munição custa mais (pág. 55)
+function textoRecarga(arma){
+  const q=RECARGA[arma],perto=itens.some(x=>/^(coldre|bandoleira)/i.test(x.nome));
+  return`Recarregar gasta ${q} ${q>1?'Ações':'Ação'} de Combate${perto?'':', e mais 2 para pegar a munição, porque ele não tem coldre nem bandoleira'}.`;
+}
+const lerCaixa=nome=>{const m=nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)$/);return m&&{tipo:m[1],balas:+m[2]}};
+const caixaAberta=nome=>!!lerCaixa(nome)&&tabela(nome)==null;
+const balasGuardadas=tipo=>itens.reduce((s,x)=>{const c=lerCaixa(x.nome);return s+(c?.tipo===tipo?c.balas:0)},0);
+// tira balas das caixas, primeiro das já abertas. O preço da caixa cai junto e o dinheiro não volta
+function gastarBalas(tipo,q){
+  let falta=q;
+  while(falta>0){
+    const [x]=itens.filter(x=>lerCaixa(x.nome)?.tipo===tipo&&lerCaixa(x.nome).balas>0).sort((x,y)=>lerCaixa(x.nome).balas-lerCaixa(y.nome).balas);
+    if(!x)break;
+    const tinha=lerCaixa(x.nome).balas,usa=Math.min(falta,tinha),resta=tinha-usa,novo=centavos(x.preco*resta/tinha)/100;
+    ganho=(centavos(ganho)-centavos(x.preco)+centavos(novo))/100;falta-=usa;
+    if(resta)Object.assign(x,{nome:`Munição de ${tipo} (${resta})`,preco:novo});else itens.splice(itens.indexOf(x),1);
+  }
+  return q-falta;
+}
+// munição vai primeiro para o cinturão (36 de revólver) ou bandoleira (24 de fuzil/espingarda)
+function alocarItens(){
+  const tem=(...nomes)=>itens.filter(x=>nomes.includes(x.nome.toLowerCase())).length;
+  const cintos=tem('cinturão de bala'),bands=Math.min(2,tem('bandoleira'));
+  let cinto=36*cintos,band=24*bands;
+  return itens.map(x=>{
+    const m=x.nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)/);
+    if(!m)return{...x,onde:''};
+    const balas=+m[2];
+    if(m[1]==='revólver'){if(cinto>=balas){cinto-=balas;return{...x,esp:0,onde:'no cinturão'}}}
+    else if(band>=balas){band-=balas;return{...x,esp:0,onde:'na bandoleira'}}
+    // ficou na mochila: diz o motivo
+    const rev=m[1]==='revólver';
+    return{...x,onde:'',motivo:(rev?cintos:bands)?(rev?'cinturão cheio':'bandoleira cheia'):(rev?'sem cinturão de balas':'sem bandoleira')};
+  });
+}
+const somaEsp=l=>l.reduce((s,x)=>s+x.esp,0);
+const ocupado=()=>somaEsp(alocarItens())+somaEsp(alocar());
+const balasTxt=nome=>BALAS[nome]?`, carregada com ${BALAS[nome]} ${BALAS[nome]>1?'balas':'bala'}`:'';
+const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.esp?'na mochila, '+espTxt(x.esp)+' linha':'sem espaço';
+const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
+
+function listar(id,lista){
+  $(id).innerHTML='';
+  const ehArma=lista===armas,postas=ehArma?alocar():[];
+  agrupar(lista,ehArma?x=>x.nome:undefined).forEach(g=>{
+    const igual=x=>x.nome===g.nome&&(ehArma||(x.preco===g.preco&&x.esp===g.esp));
+    let info;
+    if(ehArma)info=`Dano ${g.dano}${balasTxt(g.nome)}, ${[...new Set(postas.filter(igual).map(ondeTxt))].join('; ')}. ${ESPECIAIS.includes(g.nome)&&!g.preco?'Achado com um NPC':din(g.preco)+' cada'}`;
+    else{
+      const meus=alocarItens().filter((x,i)=>igual(itens[i])),total=somaEsp(meus);
+      const onde=[...new Set(meus.map(x=>x.onde||(x.motivo?'na mochila ('+x.motivo+')':'')).filter(Boolean))].join(', ');
+      info=`${din(g.preco)} cada${onde?', '+onde:''}${total?', '+espTxt(total)+' linha(s) na mochila':''}`;
+    }
+    const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
+    r.menos.onclick=()=>tirar(lista,igual);
+    r.mais.onclick=()=>{const x=[...lista].reverse().find(igual),t=tabela(x.nome);comprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
+    // caixa de munição já aberta: não se compra outra pela metade
+    r.mais.disabled=!ehArma&&caixaAberta(g.nome);
+    $(id).append(r.l);
+  });
+}
+// Depois da criação: dinheiro das sessões e armas especiais, só nas cidades do livro
+function desenhaEspeciais(){
+  const excesso=ocupado()>10.001||qtdArmas()>3;
+  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${+ocupado().toFixed(2)} de 10 linhas.${excesso?' Passou do limite: toque em "Etapa anterior" e tire algo.':''}`;
+  if(document.activeElement!==$('dinheiro'))$('dinheiro').value=sobraGrana();
+  const cidade=$('cidade').value,x=ARMAS.find(x=>x.nome===$('armaesp').value);
+  $('loja').hidden=!CIDADES.includes(cidade);
+  $('semloja').hidden=!cidade||!$('loja').hidden;
+  const min=PRECO_MIN[x.nome];
+  $('infoesp').textContent=`Dano ${x.dano}${balasTxt(x.nome)}. ${min<x.preco?`De ${din(min)} a ${din(x.preco)}`:din(x.preco)}.`;
+}
+function prepararEspeciais(){
+  CIDADES.forEach(c=>$('cidade').add(new Option(c)));$('cidade').add(new Option('Outro lugar'));
+  ESPECIAIS.forEach(e=>$('armaesp').add(new Option(e)));
+  const precoCheio=()=>{$('precoesp').value=ARMAS.find(x=>x.nome===$('armaesp').value).preco};
+  precoCheio();
+  $('cidade').onchange=desenhaEspeciais;
+  $('armaesp').onchange=()=>{precoCheio();desenhaEspeciais()};
+  $('dinheiro').onchange=()=>{
+    const v=$('dinheiro').value;
+    if(v!==''&&+v>=0)ganho=(centavos(Math.min(+v,1e6))-centavos(200)+centavos(gasto()))/100;
+    $('dinheiro').blur();desenha();
+    avisar('Dinheiro atualizado. Toque em "Salvar personagem" para guardar.');
+  };
+  $('compraesp').onclick=()=>{
+    const x=ARMAS.find(x=>x.nome===$('armaesp').value),min=PRECO_MIN[x.nome],preco=+$('precoesp').value;
+    if(!CIDADES.includes($('cidade').value))return;
+    if(!(preco>=min&&preco<=x.preco))return alert(min<x.preco?`O preço combinado vai de ${din(min)} a ${din(x.preco)}.`:`O preço é ${din(min)}.`);
+    if(comprar(armas,{...x,preco},true))avisar(`${x.nome}: comprado em ${$('cidade').value} por ${din(preco)}. Toque em "Salvar personagem" para guardar.`);
+  };
+}
+const abertas=new Set(); // explicações abertas
+function cartoes(caixa,{vezes,bloqueio,cheio,escolher}){
+  $(caixa).innerHTML='';
+  HAB.forEach(([nome,desc],k)=>{
+    const v=vezes(nome),presa=bloqueio(nome),chave=caixa+k;
+    const d=document.createElement('div');d.className='hab'+(v?' sel':'');
+    d.innerHTML=`<button class="nome" aria-pressed="${!!v}"></button><button class="info" aria-label="O que faz ${nome}" aria-expanded="${abertas.has(chave)}">i</button><p></p>`;
+    const [b,i]=d.querySelectorAll('button'),p=d.querySelector('p');
+    b.textContent=nome+(v>1?` (${v} vezes)`:v?' ✓':'')+(presa?` (${presa})`:'');
+    b.disabled=!!presa||(!v&&cheio);
+    p.textContent=desc;
+    p.hidden=!abertas.has(chave);
+    b.onclick=()=>{escolher(nome,v);animar($(caixa)?.children[k],'pulinho')};
+    i.onclick=()=>{p.hidden=!p.hidden;i.setAttribute('aria-expanded',!p.hidden);p.hidden?abertas.delete(chave):abertas.add(chave)};
+    $(caixa).append(d);
+  });
+}
+function desenhaHabs(){
+  if(a[2]>1)habs.forEach((h,i)=>{if(h==='Sorte dos covardes')habs[i]=''});
+  const cheias=habs.filter(Boolean).length;
+  $('ph').textContent=`Escolhidas: ${cheias} de 2${cheias===2?'. Para trocar, toque em uma das escolhidas.':''}`;
+  cartoes('habs',{
+    vezes:nome=>habs.filter(h=>h===nome).length,
+    bloqueio:nome=>nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
+    cheio:cheias>=2,
+    escolher:(nome,v)=>{
+      // Parrudeza: toque repete; no limite, toque remove
+      if(v&&!(nome==='Parrudeza'&&cheias<2))habs.forEach((h,x)=>{if(h===nome)habs[x]=''});
+      else habs[habs.indexOf('')]=nome;
+      if(nome===SORRISAO)refazerPrecos();
+      desenha();
+    }
+  });
+}
+function desenhaEquip(){
+  desenhaHabs();
+  linhas('mont',[['Potência','Força e velocidade do animal'],['Resistência','Cada ponto: +1 de Vida da montaria']],mont,3-soma(mont),3);
+  $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
+  listar('larmas',armas);listar('litens',itens);contadores.forEach(f=>f());
+  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${+ocupado().toFixed(2)} de 10 linhas. Armas: ${qtdArmas()} de 3.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}${qtdArmas()>3?' Remova armas até ficar com 3.':''}`;
+  if(sobraGrana()<0)$('grana').textContent+=' O dinheiro não dá: remova algo.';
+  $('desconto').hidden=!todasHabs().includes(SORRISAO);
+  $('comprado').textContent='';
+}
+function comprar(lista,x,naCidade){
+  if(centavos(x.preco)>centavos(sobraGrana()))return alert('Dinheiro insuficiente.');
+  if(!naCidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return alert(`Item especial: só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha, em "Dinheiro e itens especiais".`);
+  if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return alert('Você já tem 3 armas, que é o máximo.');
+  const antes=ocupado();
+  lista.push(x);
+  if(ocupado()>10.001&&ocupado()>antes){lista.pop();return alert('Não há espaço na mochila.')}
+  desenha();
+  $('comprado').textContent='Comprado: '+x.nome;
+  return true;
+}
+const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function prepararEquip(){
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:()=>ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}, ${x.dano}`:`${din(precoHoje(x.nome,x.preco))}, ${x.dano}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x,preco:precoHoje(x.nome,x.preco)})}))}];
+  CATALOGO.forEach(({g,nome,preco,esp})=>{
+    if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
+    grupos[grupos.length-1].itens.push({nome,info:()=>din(precoHoje(nome,preco))+(esp?`, ${espTxt(esp)} linha`:''),lista:itens,igual:y=>(y.preco===preco||y.preco===comDesconto(nome,preco))&&semVestir(y.nome)===nome,comprar:()=>{
+      const vestido=g==='Roupas'&&$('vestir').checked;
+      comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
+    }});
+  });
+  grupos.forEach(grupo=>{
+    const d=document.createElement('details');d.className='cat';
+    const s=document.createElement('summary');s.textContent=`${grupo.g} (${grupo.itens.length})`;d.append(s);
+    grupo.itens.forEach(x=>{
+      const r=linhaContador(x.nome,''),info=r.l.querySelector('small');
+      r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
+      contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!q;r.mais.disabled=!!x.trava});
+      d.append(r.l);x.linha=r.l;
+    });
+    grupo.el=d;$('catalogo').append(d);
+  });
+  let antes=null; // listas que estavam abertas antes da pesquisa
+  $('busca').oninput=()=>{
+    const q=semAcento($('busca').value.trim());
+    if(q&&!antes)antes=grupos.map(g=>g.el.open);
+    let total=0;
+    grupos.forEach((g,i)=>{
+      let achou=0;
+      g.itens.forEach(x=>{x.linha.hidden=!semAcento(x.nome).includes(q);if(!x.linha.hidden)achou++});
+      total+=achou;g.el.hidden=!achou;
+      if(q)g.el.open=true;else if(antes)g.el.open=antes[i];
+    });
+    if(!q)antes=null;
+    $('nada').hidden=!!total;
+  };
+  $('additem').onclick=()=>{
+    const nome=$('item').value.trim();
+    if(!nome)return;
+    if(comprar(itens,{nome,preco:Math.max(0,+$('preco').value||0),esp:+$('esp').value}))$('item').value=$('preco').value='';
+  };
+}
