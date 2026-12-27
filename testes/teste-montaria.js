@@ -32,8 +32,8 @@ const pdf=p=>p.evaluate(async()=>{
  await quadro(p).getByText('Ficou sem a montaria').click();await p.click('#pergunta button >> nth=0');
  assert.match(await quadro(p).textContent(),/Nenhuma/);assert.equal((await salva(p)).semMont,true);assert(await p.isVisible('#trava'));assert.equal(await p.evaluate(()=>machucado('montaria')),0);
  await quadro(p).scrollIntoViewIfNeeded();await foto(p,'pronta-sem');
- await quadro(p).getByText('Conseguiu uma montaria').click();await p.fill('#pergunta input','Pingo');await p.selectOption('#pergunta select','');assert(await p.isDisabled('#pergunta button >> nth=0'));
- await p.selectOption('#pergunta select','0');await foto(p,'nova');await p.click('#pergunta button >> nth=0');
+ await quadro(p).getByText('Conseguiu uma montaria').click();await p.fill('#pergunta input','Pingo');await p.selectOption('[aria-label="Pontos da montaria"]','');assert(await p.isDisabled('#pergunta button >> nth=0'));
+ await p.selectOption('[aria-label="Pontos da montaria"]','0');assert(await p.isDisabled('#pergunta button >> nth=0'));await p.selectOption('[aria-label="Como conseguiu"]','g');await foto(p,'nova');await p.click('#pergunta button >> nth=0');
  assert.match(await quadro(p).textContent(),/Pingo. Potência 3, Resistência 0.*Vida: 6 de 6/s);const s=await salva(p);assert.equal(s.semMont,undefined);assert.deepEqual(s.mont,[3,0]);assert.equal(s.mnome,'Pingo');
  await foto(p,'pronta-com');
 }
@@ -58,10 +58,38 @@ const pdf=p=>p.evaluate(async()=>{
  // desfazer devolve a mesma montaria, com o nome e os pontos
  await J.click('#desfazer');await A_('Raio. Potência 1, Resistência 2');await J.waitForSelector('.montaria button');
  // tirou de novo, o jogador conseguiu outra: recarregar a ficha não tira a nova, e o Juiz pode tirar essa também
- await tirar();await A_('Nenhuma');await quadro(A).getByText('Conseguiu uma montaria').click();await A.fill('#pergunta input','Pingo');await A.click('#pergunta button >> nth=0');await A_('Pingo');
+ await tirar();await A_('Nenhuma');await quadro(A).getByText('Conseguiu uma montaria').click();await A.fill('#pergunta input','Pingo');await A.selectOption('[aria-label="Como conseguiu"]','g');await A.click('#pergunta button >> nth=0');await A_('Pingo');
  await J.waitForSelector('.montaria button');await A.reload();await A.waitForTimeout(1500);await A_('Pingo');
  await tirar();await A_('Nenhuma');
  // desfazer só o último pedido traz a nova, e o pedido antigo não tira ela outra vez
  await J.waitForFunction(()=>document.querySelector('.montaria').textContent==='');await J.click('#desfazer');await A_('Pingo');await A.waitForTimeout(1500);await A.reload();await A.waitForTimeout(800);await A_('Pingo');
+}
+{ // comprando: tira o dinheiro e não deixa gastar o que não tem
+ const p=await ap([{...h,semMont:true,ganho:100},{...h,id:'heroi22222',semMont:true,itens:[{nome:'Cavalo',preco:150,esp:0}]}]);await p.goto(U+'sacramento.html#abre=heroi11111');
+ const abre=async()=>{await quadro(p).getByText('Conseguiu uma montaria').click();await p.selectOption('[aria-label="Como conseguiu"]','c')},sim=p.locator('#pergunta button >> nth=0');
+ await abre();assert.equal(await p.inputValue('#pergunta input[type=number]'),'250');assert.match(await p.textContent('#pergunta'),/Ele tem \$300 e fica com \$50/);await foto(p,'compra');
+ await p.fill('#pergunta input[type=number]','301');assert(await sim.isDisabled());assert.match(await p.textContent('#pergunta'),/não dá/);await p.fill('#pergunta input[type=number]','');assert(await sim.isDisabled());
+ await p.fill('#pergunta input[type=number]','120.5');await sim.click();assert.equal(await p.evaluate(()=>sobraGrana()),179.5);assert.match(await quadro(p).textContent(),/Raio/);assert.equal(await p.evaluate(()=>nuvem.ataques().length),0);
+ // já tinha pago pelo cavalo na loja
+ await p.goto(U+'manifest.webmanifest');await p.goto(U+'sacramento.html#abre=heroi22222');await abre();assert.equal(await p.inputValue('#pergunta input[type=number]'),'0');await sim.click();assert.equal(await p.evaluate(()=>sobraGrana()),50);
+}
+{ // roubando: o Juiz recebe a pergunta, em outro aparelho e fora do combate
+ const J=await ap(),A=await ap(),COD='R'+Date.now().toString(36).toUpperCase().slice(-7);
+ for(const[p,n,j]of[[J,'Lucas',true],[A,'Ana',false]]){await p.goto(U+'entrar.html');await p.evaluate(a=>nuvem.entrar(a),{codigo:COD,nome:n,pin:'9999',juiz:j,criar:true})}
+ await A.goto(U+'sacramento.html');await A.evaluate(x=>{carregar(x);gravarFicha()},{...h,semMont:true});
+ await J.goto(U+'juiz.html');await J.waitForFunction(()=>nuvem.grupo().length===1);await J.evaluate(()=>nuvem.grupo().forEach(g=>porPj(lerPersonagem(g.p))));await A.waitForFunction(()=>nuvem.mesaDe(atual).travada);
+ const rouba=async n=>{await quadro(A).getByText('Conseguiu uma montaria').click();await A.fill('#pergunta input','Raio '+n);await A.selectOption('[aria-label="Como conseguiu"]','r');assert.match(await A.textContent('#pergunta'),/O Juiz recebe um aviso/);if(n===1)await foto(A,'roubo-ficha');await A.click('#pergunta button >> nth=0')};
+ const solta=async()=>{await quadro(A).getByText('Ficou sem a montaria').click();await A.click('#pergunta button >> nth=0')},crimes=()=>J.evaluate(()=>cabeca(mesa.lista[0])),aberta=()=>J.waitForSelector('#roubo[open]'),fechada=()=>J.waitForFunction(()=>!document.querySelector('#roubo[open]'));
+ await rouba(1);assert.equal(await A.evaluate(()=>sobraGrana()),200);await aberta();assert.match(await J.textContent('#roubo'),/Rosa roubou uma montaria.*Raio 1 já está na ficha/);assert.equal(await crimes(),0);await foto(J,'roubo-juiz');
+ await J.click('#roubo button >> nth=0');assert.equal(await crimes(),250);assert.match(await J.textContent('#aviso'),/\$250 pela cabeça/);
+ // desfazer pergunta de novo, e recarregar a Mesa não perde nem repete
+ await J.click('#desfazer');await aberta();assert.equal(await crimes(),0);await J.reload();await aberta();await J.click('#roubo button >> nth=1');assert.equal(await crimes(),0);await J.waitForTimeout(1500);await J.reload();await J.waitForTimeout(1200);await fechada();assert.equal(await J.locator('text=Alguém viu o roubo').count(),0);
+ // com outra janela aberta, espera. Decidir depois deixa o botão no cartão
+ await solta();await J.evaluate(()=>informar('Outra janela',''));await rouba(2);await J.waitForFunction(()=>mesa.lista[0].roubos?.length);await J.waitForTimeout(900);await fechada();await J.click('#pergunta button');await aberta();
+ await J.click('#roubo button >> nth=2');await J.waitForTimeout(900);await fechada();await foto(J,'roubo-depois');await J.click('text=Alguém viu o roubo da montaria?');await J.click('#roubo button >> nth=0');assert.equal(await crimes(),250);
+}
+{ // sem conta: a ficha e a Mesa no mesmo aparelho, com a Mesa fechada na hora do roubo
+ const p=await ap([{...h,semMont:true}]);await p.goto(U+'juiz.html');await p.evaluate(()=>porPj(lerPersonagem(nuvem.fichas()[0])));await p.goto(U+'sacramento.html#abre=heroi11111');
+ await quadro(p).getByText('Conseguiu uma montaria').click();await p.selectOption('[aria-label="Como conseguiu"]','r');await p.click('#pergunta button >> nth=0');await p.goto(U+'juiz.html');await p.waitForSelector('#roubo[open]');
 }
 assert.deepEqual(errs,[]);await b.close()})().catch(e=>{console.error(e);process.exit(1)});

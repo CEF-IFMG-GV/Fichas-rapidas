@@ -49,7 +49,7 @@ function sortearPena(){
 // ataques desta luta que saíram desta ficha. ja: a Mesa recebeu. Mesa em versão antiga não diz, então não se sabe
 function meusAtaques(luta){
   if(!luta?.vistos)return[];
-  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte&&!x.cobre&&!x.vai&&!x.gasta&&!x.livra).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
+  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte&&!x.cobre&&!x.vai&&!x.gasta&&!x.livra&&!x.rouba).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
 }
 // "Revólver, 3 ataques: 2 acertos em Zé (2 de Vida) e 1 erro"
 function textoMeuAtaque(x){
@@ -384,15 +384,34 @@ function escolherArma(){
 }
 // a montaria pode chegar ou ir embora no meio da campanha, também com a criação bloqueada pela Mesa
 function trocarMontaria(sem){mudarNaSessao(()=>{semMont=sem});if(usoAtual().montaria)marcar({montaria:0})}
+const ANIMAIS=['Cavalo','Mula ou burrico'];
 function novaMontaria(){
-  const{d,corpo}=janela('pergunta','Nova montaria'),nome=peca('input'),s=peca('select');
+  const{d,corpo}=janela('pergunta','Nova montaria'),nome=peca('input'),s=peca('select'),como=peca('select'),preco=peca('input'),rotulo=peca('label','Preço ($)'),dica=peca('p');
   nome.maxLength=24;nome.placeholder='Nome da montaria';nome.setAttribute('aria-label','Nome da montaria');nome.value=$('mnome').value;
   s.setAttribute('aria-label','Pontos da montaria');s.add(new Option('Escolha os 3 pontos',''));
   [0,1,2,3].forEach(r=>s.add(new Option(`Potência ${3-r}, Resistência ${r}`,r)));
   if(soma(mont)===3)s.value=mont[1];
-  const por=tecla('Pôr na ficha',()=>{d.close();$('mnome').value=nome.value.trim();mont[1]=+s.value;mont[0]=3-mont[1];trocarMontaria(false)});
-  s.onchange=()=>por.disabled=!s.value;s.onchange();
-  corpo.append(nome,s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele.'),por,tecla('Cancelar',()=>d.close(),'sec'));
+  como.setAttribute('aria-label','Como conseguiu');[['','Como conseguiu?'],['c','Comprando'],['r','Roubando'],['g','Ganhou, domou ou recuperou']].forEach(([v,x])=>como.add(new Option(x,v)));
+  // quem já pagou pelo animal na loja não paga de novo
+  const pago=itens.find(x=>ANIMAIS.includes(x.nome));
+  preco.type='number';preco.min=0;preco.step='any';preco.inputMode='decimal';preco.value=pago?0:precoHoje('Cavalo',CATALOGO.find(x=>x.nome==='Cavalo').preco);rotulo.append(preco);dica.setAttribute('role','status');
+  const valor=()=>preco.value===''||!(+preco.value>=0)?null:+preco.value;
+  const conferir=()=>{
+    const v=valor(),compra=como.value==='c',falta=compra&&v!=null&&centavos(v)>centavos(sobraGrana());
+    rotulo.hidden=!compra;
+    dica.textContent=compra?v==null?'Escreva o preço.':falta?`O dinheiro não dá: ele tem ${din(sobraGrana())}.`:`Ele tem ${din(sobraGrana())} e fica com ${din((centavos(sobraGrana())-centavos(v))/100)}. ${pago?`${pago.nome} já está na Mochila, pago na loja: por isso o preço começa em 0.`:'É o preço da tabela para um cavalo: mude se o Juiz combinar outro.'}`
+      :como.value==='r'?nuvem.mesaDe(atual).travada?'O Juiz recebe um aviso na Mesa e decide se alguém viu.':'Se ele não estiver na Mesa do Juiz, conte ao Juiz: roubo de cavalo é crime.':'';
+    por.disabled=!s.value||!como.value||compra&&(v==null||falta);
+  };
+  const por=tecla('Pôr na ficha',()=>{
+    conferir();if(por.disabled)return; // o dinheiro pode ter mudado com a janela aberta
+    d.close();$('mnome').value=nome.value.trim();mont[1]=+s.value;mont[0]=3-mont[1];
+    if(como.value==='c')ganho=(centavos(ganho)-centavos(valor()))/100;
+    trocarMontaria(false);
+    if(como.value==='r')nuvem.atacar({id:novoId(),ref:atual,rouba:nome.value.trim()||'sem nome'});
+  });
+  s.onchange=como.onchange=preco.oninput=conferir;conferir();
+  corpo.append(nome,s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele.'),como,rotulo,dica,por,tecla('Cancelar',()=>d.close(),'sec'));
 }
 function desenhaPronta(){
   if(acertarValete())return; // já redesenhou

@@ -67,6 +67,37 @@ function mudarCrime(c,i,q){
     return`${c.nome}: ${din(cabeca(c))} pela cabeça.`;
   });
 }
+// o jogador pôs na ficha uma montaria roubada: o Juiz diz se alguém viu, e só então vira recompensa. O que ele deixa para depois fica em um botão no cartão
+const ROUBO_CAVALO=CRIMES.findIndex(x=>x[0]==='Roubo de cavalo'),vistosAqui=new Set();
+let esperaRoubo=0;
+function verRoubo(id,r){
+  vistosAqui.add(r.id);
+  const c=mesa.lista.find(x=>x.id===id);if(!c)return;
+  const{d,corpo}=janela('roubo',`${c.nome} roubou uma montaria`),valor=din(CRIMES[ROUBO_CAVALO][1]);
+  const decidir=viram=>()=>{
+    d.close();
+    // outro aparelho do Juiz pode ter decidido antes
+    const c=mesa.lista.find(x=>x.id===id);if(!c?.roubos?.some(x=>x.id===r.id))return;
+    mudar(()=>{
+      c.roubos=c.roubos.filter(x=>x.id!==r.id);
+      if(!viram)return`Ninguém viu ${c.nome} roubar a montaria.`;
+      c.crimes={...c.crimes,[ROUBO_CAVALO]:(c.crimes?.[ROUBO_CAVALO]||0)+1};
+      return`Viram ${c.nome} roubar a montaria: ${din(cabeca(c))} pela cabeça.`;
+    });
+  };
+  corpo.append(peca('p',`${r.n==='sem nome'?'A montaria':r.n} já está na ficha. Alguém viu o roubo?`),peca('p',`Se viram, o crime Roubo de cavalo soma ${valor} na recompensa.`),
+    tecla(`Sim, somar ${valor}`,decidir(true)),tecla('Não, ninguém viu',decidir(false),'sec'),tecla('Decidir depois',()=>d.close(),'sec'));
+}
+// abre sozinha, uma vez por roubo, sem passar por cima de outra janela nem de um campo em uso
+function mostrarRoubos(){
+  clearTimeout(esperaRoubo);
+  const faltam=mesa.lista.flatMap(c=>(c.roubos||[]).filter(r=>!vistosAqui.has(r.id)).map(r=>[c.id,r]));if(!faltam.length)return;
+  if(document.querySelector('dialog[open]')||campoAtivo()||apertado)return void(esperaRoubo=setTimeout(mostrarRoubos,700));
+  verRoubo(...faltam[0]);
+}
+document.addEventListener('close',()=>setTimeout(mostrarRoubos),true);
+// sem conta, a ficha e a Mesa são deste aparelho: pega o que ela mandou com a Mesa fechada
+addEventListener('DOMContentLoaded',()=>{receberAtaques(nuvem.ataques().filter(x=>x.rouba));mostrarRoubos()});
 function desenhaCrimes(c){
   const d=dobra('crimes'+c.id,c.nome,din(cabeca(c)));
   const s=el('select');s.setAttribute('aria-label','Crime de '+c.nome);

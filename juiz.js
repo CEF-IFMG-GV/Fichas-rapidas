@@ -345,7 +345,8 @@ function textoAtaque(quem,arma,alvo,{golpes,erros,semProt,quebra}){
 }
 // o que chega da ficha dos jogadores. vistos não volta no "Desfazer", para o mesmo ataque não valer duas vezes
 function receberAtaques(l){
-  const vale=x=>x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
+  // roubo de montaria vale fora do combate. Fica à espera se o personagem ainda não está na Mesa, por até 7 dias
+  const vale=x=>x.rouba?x.q>Date.now()-6048e5&&mesa.lista.some(c=>c.tipo==='pj'&&c.ref===x.ref):x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
   const novos=l.filter(x=>x&&vale(x)&&!mesa.vistos.includes(x.id));
   if(!novos.length)return false;
   deFora(()=>mudar(()=>{
@@ -353,6 +354,7 @@ function receberAtaques(l){
     return novos.map(x=>{
       const c=mesa.lista.find(y=>y.tipo==='pj'&&y.ref===x.ref),alvo=acharMembro(x.c,x.n);
       if(!c)return'';
+      if(x.rouba){c.roubos=[...(c.roubos||[]),{id:x.id,n:String(x.rouba).slice(0,24)}];return`${c.nome} roubou uma montaria.`}
       // o jogador descartou a carta de letra pela ficha dele
       if(x.descarte)return c.carta===x.descarte&&!c.descarte&&dePe(c,c.membros[0])&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
       if(x.cobre)return coberturaDaFicha(c,+x.cobre);
@@ -705,6 +707,7 @@ function desenhaCombatente(c){
   topo.onclick=()=>{abertos.has(c.id)?abertos.delete(c.id):abertos.add(c.id);desenha()};
   topo.disabled=naVez;d.append(topo);
   if(c.ref){const x=el('div',null,'mudou');x.dataset.id=c.id;d.append(x)}
+  (c.roubos||[]).forEach(r=>{const x=el('div',null,'roubo');x.append(botao('Alguém viu o roubo da montaria?',()=>verRoubo(c.id,r),'sec'));d.append(x)});
   if(!aberto)return d;
   const corpo=el('div',null,'corpo'),mais=k=>c.descarte===k?1:0;
   // o que mais se usa vem primeiro. No grupo, cada um tem o seu Atacar
@@ -836,7 +839,7 @@ function desenha(){
   $('encerrar').textContent=luta?'Encerrar combate':'Desmontar o combate';document.body.classList.toggle('lutando',luta);
   trocar($('ordem'),l.map(desenhaCombatente));
   $('aviso').textContent='';
-  desenhaAgrupar();desenhaNomes();
+  desenhaAgrupar();desenhaNomes();setTimeout(mostrarRoubos);
   desenhaMarcas();desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();desenhaMapa();
   manterAcesa(mesa.rodada>0);
   if(foco&&!emUso)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
@@ -870,6 +873,7 @@ $('desfazer').onclick=()=>{
   // o que foi desfeito agora: a ficha do jogador devolve a bala, a bomba ou a montaria
   const voltam=[...antes.vistos.filter(x=>!mesa.vistos.includes(x)),...usos(antes).filter(x=>!usos(mesa).includes(x))].filter(x=>!antes.desfeitos?.includes(x));
   mesa.vistos=antes.vistos;mesa.desfeitos=[...(antes.desfeitos||[]),...voltam].slice(-40);
+  antes.lista.forEach(c=>{const r=mesa.lista.find(x=>x.id===c.id)?.roubos;r?.forEach(x=>{if(!c.roubos?.some(y=>y.id===x.id))vistosAqui.delete(x.id)})});
   carimbar(antes);salvar();desenha();
   const ficam=voltam.map(x=>gastosDaFicha.get(x)).filter(Boolean);
   $('aviso').textContent=ficam.length?`A Ação voltou, mas na ficha continua valendo: ${ficam.join('; ')}. Combine com o jogador.`:'Desfeito.';
