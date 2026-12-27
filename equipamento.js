@@ -34,6 +34,7 @@ const SO_NPC='Gatilho furioso';
 const habs=['',''],mont=[0,0],armas=[],itens=[];
 let semMont=true; // ficha nova começa sem montaria. Os pontos ficam guardados em mont se a pessoa desmarcar
 let montJuiz=''; // último pedido do Juiz para tirar a montaria que esta ficha já cumpriu
+let compradas=[]; // respostas do Juiz que esta ficha já usou: {id, nome e preco se ele deixou}
 let ganho=0; // dinheiro que entrou (ou saiu) depois da criação
 const centavos=v=>Math.round(v*100);
 const gasto=()=>[...armas,...itens].reduce((s,x)=>s+centavos(x.preco),0)/100;
@@ -69,6 +70,14 @@ const tabela=nome=>(ARMAS.find(x=>x.nome===nome)||CATALOGO.find(x=>x.nome===semV
 const SORRISAO='Sorrisão, chapéu na mão';
 const comDesconto=(nome,preco)=>ESPECIAIS.includes(nome)?preco:centavos(preco*.75)/100;
 const precoHoje=(nome,preco)=>todasHabs().includes(SORRISAO)?comDesconto(nome,preco):preco;
+// faixa de preço do livro: [mínimo, máximo], ou null se o item foi escrito à mão
+function faixa(nome,desconto){
+  const x=ARMAS.find(x=>x.nome===nome)||CATALOGO.find(x=>x.nome===semVestir(nome));
+  return x?[x.min,x.preco].map(v=>desconto?comDesconto(nome,v):v):null;
+}
+const faixaHoje=nome=>faixa(nome,todasHabs().includes(SORRISAO));
+const faixaTxt=([min,max])=>min<max?`de ${din(min)} a ${din(max)}`:din(max);
+const maiuscula=t=>t[0].toUpperCase()+t.slice(1);
 // ganhou ou perdeu a Sorrisão na criação: refaz a conta do que já tinha comprado pela tabela
 function refazerPrecos(){
   [...armas,...itens].forEach(x=>{const t=tabela(x.nome);if(t!=null&&(x.preco===t||x.preco===comDesconto(x.nome,t)))x.preco=precoHoje(x.nome,t)});
@@ -184,7 +193,7 @@ function listar(id,lista){
     }
     const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
     r.menos.onclick=()=>tirar(lista,igual);r.menos.disabled=!lista.some(x=>igual(x)&&podeDevolver(x));
-    r.mais.onclick=()=>{const x=[...lista].reverse().find(igual),t=tabela(x.nome);comprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
+    r.mais.onclick=()=>{const x=[...lista].reverse().find(igual),t=tabela(x.nome);querComprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
     // caixa de munição já aberta: não se compra outra pela metade
     r.mais.disabled=!ehArma&&caixaAberta(g.nome);
     $(id).append(r.l);
@@ -198,7 +207,7 @@ function desenhaEspeciais(){
   const cidade=$('cidade').value,x=ARMAS.find(x=>x.nome===$('armaesp').value);
   $('loja').hidden=!CIDADES.includes(cidade);
   $('semloja').hidden=!cidade||!$('loja').hidden;
-  const min=PRECO_MIN[x.nome];
+  const {min}=x;
   $('infoesp').textContent=`${descArma(x)} ${min<x.preco?`De ${din(min)} a ${din(x.preco)}`:din(x.preco)}${balasTxt(x.nome)}.`;
 }
 function prepararEspeciais(){
@@ -216,10 +225,11 @@ function prepararEspeciais(){
     avisar(certo?'Dinheiro atualizado.':'O dinheiro não mudou: escreva um número a partir de 0.');
   };
   $('compraesp').onclick=()=>{
-    const x=ARMAS.find(x=>x.nome===$('armaesp').value),min=PRECO_MIN[x.nome],preco=+$('precoesp').value;
+    const x=ARMAS.find(x=>x.nome===$('armaesp').value),{min}=x,preco=centavos(+$('precoesp').value)/100;
     if(!CIDADES.includes($('cidade').value))return;
     if(!(preco>=min&&preco<=x.preco))return informar('Preço fora da tabela',min<x.preco?`O preço combinado vai de ${din(min)} a ${din(x.preco)}.`:`O preço é ${din(min)}.`);
-    if(comprar(armas,{...x,preco},true))avisar(`${x.nome}: comprado em ${$('cidade').value} por ${din(preco)}.`);
+    const foi=comprar(armas,{nome:x.nome,preco,dano:x.dano},$('cidade').value);
+    if(foi)avisar(foi==='pedido'?`${x.nome}: pedido enviado ao Juiz. Entra na ficha quando ele confirmar.`:`${x.nome}: comprado em ${$('cidade').value} por ${din(preco)}.`);
   };
 }
 const abertas=new Set(); // explicações abertas
@@ -271,14 +281,32 @@ function desenhaEquip(){
   $('desconto').hidden=!todasHabs().includes(SORRISAO);
   $('comprado').textContent='';
 }
-function comprar(lista,x,naCidade){
-  if(centavos(x.preco)>centavos(sobraGrana()))return void informar('Dinheiro insuficiente',`${x.nome} custa ${din(x.preco)}, e restam ${din(sobraGrana())}.`);
-  if(!naCidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return void informar('Item especial',`Só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha pronta, em "Itens e dinheiro".`);
-  if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return void informar('Você já tem 3 armas','É o máximo que ele carrega.');
-  const antes=ocupado();
-  lista.push(x);
-  if(ocupado()>10.001&&ocupado()>antes){lista.pop();return void informar('Não há espaço na mochila','Ela tem 10 linhas. Tire algo ou compre um coldre, um cinturão ou uma bandoleira.')}
-  if(naLoja){lista.pop();naLoja.push(x);mudarNaSessao(()=>lista.push(x))}else desenha();
+// o que impede a compra: [título, texto], ou null. Conta também o que ainda espera o Juiz
+function impedeCompra(lista,x,cidade){
+  if(!cidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return['Item especial',`Só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha pronta, em "Itens e dinheiro".`];
+  const esperam=pedidosDeCompra(),qa=armas.length,qi=itens.length;
+  if(esperam.length>=20)return['Muitas compras esperando','O Juiz precisa responder as que já foram pedidas.'];
+  try{
+    esperam.forEach(y=>(y.arma?armas:itens).push(y));
+    const sobra=sobraGrana(),mais=esperam.length?', contando o que espera o Juiz':'';
+    if(centavos(x.preco)>centavos(sobra))return['Dinheiro insuficiente',`${x.nome} custa ${din(x.preco)}, e restam ${din(sobra)}${mais}.`];
+    if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return['Você já tem 3 armas',`É o máximo que ele carrega${mais}.`];
+    const antes=ocupado();lista.push(x);
+    if(ocupado()>10.001&&ocupado()>antes)return['Não há espaço na mochila',`Ela tem 10 linhas${mais}. Tire algo ou compre um coldre, um cinturão ou uma bandoleira.`];
+  }finally{armas.length=qa;itens.length=qi}
+  return null;
+}
+// na criação, o + compra na hora. Depois dela, pergunta por quanto comprou
+const querComprar=(lista,x)=>naLoja?abrirCompra(lista,x):comprar(lista,x);
+// devolve 'pedido' se foi para o Juiz confirmar, e true se já entrou na ficha
+function comprar(lista,x,cidade){
+  const nao=impedeCompra(lista,x,cidade);if(nao)return void informar(...nao);
+  if((naLoja||cidade)&&nuvem.mesaDe(atual).compras){
+    nuvem.atacar({id:novoId(),ref:atual,compra:{...x,...(lista===armas&&{arma:1}),...(cidade&&{cidade})}});
+    respostaCompra={};desenha();$('comprado').textContent=`Pedido enviado ao Juiz: ${x.nome} por ${din(x.preco)}`;
+    return'pedido';
+  }
+  if(naLoja){naLoja.push(x);mudarNaSessao(()=>lista.push(x))}else{lista.push(x);desenha()}
   $('comprado').textContent='Comprado: '+x.nome;
   return true;
 }
@@ -304,13 +332,15 @@ function achaItem(nome,categoria,q){
   return q.split(/\s+/).every(p=>n.includes(um(p))||p.length>3&&c.some(x=>um(x)===um(p))||PALAVRAS.some(([l,r])=>r.test(nome)&&l.some(x=>x===um(p)||p.length>3&&x.startsWith(p))));
 }
 const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+// na criação vale o preço máximo; depois dela, a faixa do livro
+const precoNaLista=nome=>{const f=faixaHoje(nome);return naLoja?maiuscula(faixaTxt(f)):din(f[1])};
 function prepararEquip(){
-  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,desc:descArma(x),info:()=>ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}`:`${din(precoHoje(x.nome,x.preco))}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x,preco:precoHoje(x.nome,x.preco)})}))}];
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,desc:descArma(x),info:()=>ESPECIAIS.includes(x.nome)?naLoja?`${maiuscula(faixaTxt(faixa(x.nome)))}, só em ${CIDADES.join(' e ')}. Compre na ficha, em "Dinheiro e itens especiais"`:`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}`:precoNaLista(x.nome)+balasTxt(x.nome),lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>querComprar(armas,{nome:x.nome,preco:precoHoje(x.nome,x.preco),dano:x.dano})}))}];
   CATALOGO.forEach(({g,nome,preco,esp})=>{
     if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
-    grupos[grupos.length-1].itens.push({nome,desc:REMEDIOS[nome],info:()=>din(precoHoje(nome,preco))+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>(y.preco===preco||y.preco===comDesconto(nome,preco))&&semVestir(y.nome)===nome,comprar:()=>{
+    grupos[grupos.length-1].itens.push({nome,desc:REMEDIOS[nome],info:()=>precoNaLista(nome)+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>semVestir(y.nome)===nome,comprar:()=>{
       const vestido=g==='Roupas'&&$('vestir').checked;
-      comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
+      querComprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
     }});
   });
   grupos.forEach(grupo=>{

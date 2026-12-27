@@ -47,8 +47,10 @@ await p.evaluate(()=>mudar(()=>{mesa.lista.find(c=>c.nome==='Ana').membros[0].ga
 await f.reload();await f.waitForSelector('.cartaz');assert.match(await f.textContent('.cartaz'),/Ana/);
 // 4: menus e loja sem devolver o que é antigo
 await f.click('#menu-itens>summary');await foto('menus',f,true);await f.click('#loja-abrir');assert(await f.isDisabled('#larmas [aria-label="Tirar Revólver"]'));const antes=await f.evaluate(()=>sobraGrana());
-await f.fill('#busca','cantil');await f.click('#catalogo [aria-label="Comprar Cantil"]');assert.equal(await f.evaluate(()=>sobraGrana()),antes-5);await foto('loja',f);assert(await f.evaluate(()=>ler().find(x=>x.id===atual).itens.some(i=>i.nome==='Cantil')));
-await f.click('#litens [aria-label="Tirar Cantil"]');assert.equal(await f.evaluate(()=>sobraGrana()),antes);await f.click('#volta');assert(await f.isVisible('.cartaz'));assert(await f.isHidden('#volta'));
+await f.fill('#busca','cantil');await f.click('#catalogo [aria-label="Comprar Cantil"]');await f.click('#pergunta button >> nth=0');assert.equal(await f.evaluate(()=>sobraGrana()),antes);
+// na Mesa, a compra só entra quando o Juiz confirma
+await p.click('#compra button >> nth=0');await f.waitForFunction(v=>sobraGrana()===v,antes-5);await foto('loja',f);assert(await f.evaluate(()=>ler().find(x=>x.id===atual).itens.some(i=>i.nome==='Cantil')));
+assert(await f.isDisabled('#litens [aria-label="Tirar Cantil"]'));await f.click('#volta');assert(await f.isVisible('.cartaz'));assert(await f.isHidden('#volta'));
 // Juiz libera
 const ana=p.locator('.comb',{hasText:'Ana'}).first();await ana.locator('.topo').click();await ana.locator('details summary').click();await ana.locator('text=Liberar a criação').click();
 await f.waitForFunction(()=>!document.getElementById('volta').hidden);await f.click('#volta');assert.match(await f.textContent('#pergunta'),/ficha original/);await f.click('#pergunta >> text=Editar a criação >> nth=-1');assert.match(await f.textContent('#passo-nome'),/Etapa 6/);await f.click('#prox');

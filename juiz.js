@@ -92,11 +92,12 @@ function carimbar(antes){
   });
 }
 // toda mudança passa por aqui, para poder ser desfeita. acao devolve a mensagem
-function mudar(acao){
-  passado.push(JSON.stringify(mesa));if(passado.length>40)passado.shift();
+// soChegou: só entrou algo para o Juiz decidir, e não há o que desfazer
+function mudar(acao,soChegou){
+  const era=JSON.stringify(mesa);if(!soChegou){passado.push(era);if(passado.length>40)passado.shift()}
   const antes=retrato(),texto=acao()||'';
   matarNpcs();numerarNpcs();
-  carimbar(JSON.parse(passado.at(-1)));
+  carimbar(JSON.parse(era));
   salvar();desenha();animarMesa(antes);
   $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
 }
@@ -345,8 +346,8 @@ function textoAtaque(quem,arma,alvo,{golpes,erros,semProt,quebra}){
 }
 // o que chega da ficha dos jogadores. vistos não volta no "Desfazer", para o mesmo ataque não valer duas vezes
 function receberAtaques(l){
-  // roubo de montaria vale fora do combate. Fica à espera se o personagem ainda não está na Mesa, por até 7 dias
-  const vale=x=>x.rouba?x.q>Date.now()-6048e5&&mesa.lista.some(c=>c.tipo==='pj'&&c.ref===x.ref):x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
+  // compra e roubo de montaria valem fora do combate. Ficam à espera se o personagem ainda não está na Mesa, por até 7 dias
+  const vale=x=>x.rouba||x.compra?x.q>Date.now()-6048e5&&mesa.lista.some(c=>c.tipo==='pj'&&c.ref===x.ref):x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
   const novos=l.filter(x=>x&&vale(x)&&!mesa.vistos.includes(x.id));
   if(!novos.length)return false;
   deFora(()=>mudar(()=>{
@@ -354,6 +355,7 @@ function receberAtaques(l){
     return novos.map(x=>{
       const c=mesa.lista.find(y=>y.tipo==='pj'&&y.ref===x.ref),alvo=acharMembro(x.c,x.n);
       if(!c)return'';
+      if(x.compra){const y=lerCompra(x.compra);if(!y)return'';c.compras=[...(c.compras||[]),{id:x.id,q:x.q,...y}];return`${c.nome} quer comprar ${y.nome}.`}
       if(x.rouba){c.roubos=[...(c.roubos||[]),{id:x.id,n:String(x.rouba).slice(0,24)}];return`${c.nome} roubou uma montaria.`}
       // o jogador descartou a carta de letra pela ficha dele
       if(x.descarte)return c.carta===x.descarte&&!c.descarte&&dePe(c,c.membros[0])&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
@@ -383,7 +385,7 @@ function receberAtaques(l){
       if(golpes.length&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
       return textoAtaque(c.nome,arma,alvo,{golpes,erros,quebra,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'')+(caida?` ${c.nome} está sem Vida.`:'')+(golpes.length&&naMao(arma)&&longe>1?` ${alvo.m.nome} estava a ${metros(longe)}.`:'');
     }).filter(Boolean).join(' ');
-  }));
+  },novos.every(x=>x.compra)));
   return true;
 }
 nuvem.aoAtacar=receberAtaques;
@@ -500,6 +502,11 @@ function oQueMudou(c){
     if(nova.gp>aqui||nova.gp<tinha&&nova.gp!==aqui)l.push(`a proteção aguenta ${p.limite-nova.gp} de ${p.limite}`);
     else if(c.foto&&nova.gp>tinha)c.foto.gp=nova.gp;
   }
+  // arma que o Juiz confirmou e já chegou na ficha: entra aqui sozinha, porque para ele não é novidade
+  const compradas=acharFicha(c.ref).p.compradas;
+  if(Array.isArray(compradas))(c.decididas||[]).filter(x=>x.ok&&x.arma&&!x.aqui&&compradas.some(y=>y?.id===x.id)).forEach(x=>{
+    x.aqui=1;c.armas=[...(c.armas||[]),{nome:x.nome,dano:x.dano}];velha.armas=[...velha.armas.split(', ').filter(Boolean),x.nome].sort().join(', ');
+  });
   if(nova.armas!==velha.armas)l.push('armas');
   // o que o Juiz liberou já vale aqui: aprender na ficha não é novidade para a Mesa
   const outras=t=>c.habs.includes(SO_NPC)?String(t||'').split(', ').filter(x=>x!==SO_NPC).join(', '):t;
@@ -708,6 +715,7 @@ function desenhaCombatente(c){
   topo.disabled=naVez;d.append(topo);
   if(c.ref){const x=el('div',null,'mudou');x.dataset.id=c.id;d.append(x)}
   (c.roubos||[]).forEach(r=>{const x=el('div',null,'roubo');x.append(botao('Alguém viu o roubo da montaria?',()=>verRoubo(c.id,r),'sec'));d.append(x)});
+  (c.compras||[]).forEach(r=>{const x=el('div',null,'roubo');x.append(botao(`Compra a confirmar: ${r.nome} por ${din(r.preco)}`,()=>verCompra(c.id,r),'sec'));d.append(x)});
   if(!aberto)return d;
   const corpo=el('div',null,'corpo'),mais=k=>c.descarte===k?1:0;
   // o que mais se usa vem primeiro. No grupo, cada um tem o seu Atacar
@@ -839,7 +847,7 @@ function desenha(){
   $('encerrar').textContent=luta?'Encerrar combate':'Desmontar o combate';document.body.classList.toggle('lutando',luta);
   trocar($('ordem'),l.map(desenhaCombatente));
   $('aviso').textContent='';
-  desenhaAgrupar();desenhaNomes();setTimeout(mostrarRoubos);
+  desenhaAgrupar();desenhaNomes();setTimeout(mostrarPedidos);
   desenhaMarcas();desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();desenhaMapa();
   manterAcesa(mesa.rodada>0);
   if(foco&&!emUso)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
@@ -869,11 +877,12 @@ $('rodada-fim').onclick=()=>{
   perguntar('Encerrar a rodada?',`Ainda não ${falta.length>1?'agiram':'agiu'}: ${falta.join(', ')}. A próxima rodada começa e todos recuperam as Ações.`,'Encerrar a rodada',ir);
 };
 $('desfazer').onclick=()=>{
-  const antes=mesa,usos=x=>x.lista.flatMap(c=>[...(c.usos||[]).map(y=>y.id),...(c.semMont?[c.semMont]:[])]);mesa=JSON.parse(passado.pop());
+  const antes=mesa,usos=x=>x.lista.flatMap(c=>[...(c.usos||[]).map(y=>y.id),...(c.semMont?[c.semMont]:[]),...(c.decididas||[]).map(y=>y.id)]);mesa=JSON.parse(passado.pop());
   // o que foi desfeito agora: a ficha do jogador devolve a bala, a bomba ou a montaria
   const voltam=[...antes.vistos.filter(x=>!mesa.vistos.includes(x)),...usos(antes).filter(x=>!usos(mesa).includes(x))].filter(x=>!antes.desfeitos?.includes(x));
   mesa.vistos=antes.vistos;mesa.desfeitos=[...(antes.desfeitos||[]),...voltam].slice(-40);
   antes.lista.forEach(c=>{const r=mesa.lista.find(x=>x.id===c.id)?.roubos;r?.forEach(x=>{if(!c.roubos?.some(y=>y.id===x.id))vistosAqui.delete(x.id)})});
+  voltarCompras(antes);
   carimbar(antes);salvar();desenha();
   const ficam=voltam.map(x=>gastosDaFicha.get(x)).filter(Boolean);
   $('aviso').textContent=ficam.length?`A Ação voltou, mas na ficha continua valendo: ${ficam.join('; ')}. Combine com o jogador.`:'Desfeito.';

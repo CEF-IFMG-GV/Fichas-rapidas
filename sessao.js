@@ -88,16 +88,61 @@ function verRoubo(id,r){
   corpo.append(peca('p',`${r.n==='sem nome'?'A montaria':r.n} já está na ficha. Alguém viu o roubo?`),peca('p',`Se viram, o crime Roubo de cavalo soma ${valor} na recompensa.`),
     tecla(`Sim, somar ${valor}`,decidir(true)),tecla('Não, ninguém viu',decidir(false),'sec'),tecla('Decidir depois',()=>d.close(),'sec'));
 }
-// abre sozinha, uma vez por roubo, sem passar por cima de outra janela nem de um campo em uso
-function mostrarRoubos(){
-  clearTimeout(esperaRoubo);
-  const faltam=mesa.lista.flatMap(c=>(c.roubos||[]).filter(r=>!vistosAqui.has(r.id)).map(r=>[c.id,r]));if(!faltam.length)return;
-  if(document.querySelector('dialog[open]')||campoAtivo()||apertado)return void(esperaRoubo=setTimeout(mostrarRoubos,700));
-  verRoubo(...faltam[0]);
+// Compras que os jogadores pedem na ficha pronta. Só entram na ficha quando o Juiz confirma. O pedido vem de fora, então confere tudo
+function lerCompra(x){
+  const num=(v,max)=>Math.min(max,Math.max(0,+v||0)),nome=String(x?.nome||'').trim().slice(0,90);
+  return nome?{nome,preco:centavos(num(x.preco,1e6))/100,...(x.arma?{arma:1,dano:String(x.dano||'').slice(0,30)}:{esp:num(x.esp,10)}),...(CIDADES.includes(x.cidade)&&{cidade:x.cidade})}:null;
 }
-document.addEventListener('close',()=>setTimeout(mostrarRoubos),true);
+// dinheiro na ficha, já sem o que foi confirmado aqui e a ficha ainda não descontou. null se a ficha não está à mão
+function dinheiroDe(c){
+  const p=acharFicha(c.ref)?.p;if(!p)return null;
+  const l=v=>Array.isArray(v)?v:[],soma=v=>l(v).reduce((s,x)=>s+centavos(+x?.preco||0),0);
+  return(centavos(200)+centavos(+p.ganho||0)-soma(p.armas)-soma(p.itens)-soma((c.decididas||[]).filter(x=>x.ok&&!l(p.compradas).some(y=>y?.id===x.id))))/100;
+}
+const aVer=()=>mesa.lista.flatMap(c=>[...(c.roubos||[]).map(r=>({c,r,q:0,ver:verRoubo})),...(c.compras||[]).map(r=>({c,r,q:r.q,ver:verCompra}))]).filter(x=>!vistosAqui.has(x.r.id)).sort((x,y)=>x.q-y.q);
+function verCompra(id,r){
+  vistosAqui.add(r.id);
+  const c=mesa.lista.find(x=>x.id===id);if(!c)return;
+  const{d,corpo}=janela('compra',`${c.nome} quer comprar`),f=faixa(r.nome,c.habs.includes(SORRISAO)),tem=dinheiroDe(c),faltam=aVer().length;
+  const decidir=ok=>()=>{
+    d.close();
+    // outro aparelho do Juiz pode ter decidido antes
+    const c=mesa.lista.find(x=>x.id===id);if(!c?.compras?.some(x=>x.id===r.id))return void($('aviso').textContent='Essa compra já tinha sido respondida.');
+    mudar(()=>{
+      c.compras=c.compras.filter(x=>x.id!==r.id);
+      const{id:pedido,q,...item}=r;c.decididas=[...(c.decididas||[]),{...item,id:novoId(),c:pedido,...(ok&&{ok:1})}].slice(-20);
+      return ok?`${c.nome} comprou ${r.nome} por ${din(r.preco)}.`:`${c.nome} não comprou ${r.nome}.`;
+    });
+    mostrarPedidos(); // já, para o segundo toque de um toque duplo não cair na Mesa
+  };
+  const sim=tecla('Confirmar a compra',decidir(true)),nao=tecla('Não deixar',decidir(false),'sec');
+  corpo.append(peca('p',`${r.nome} por ${din(r.preco)}${r.cidade?`, em ${r.cidade}`:''}`,'p'),
+    peca('p',f?`Preço no livro: ${faixaTxt(f)}${c.habs.includes(SORRISAO)&&!ESPECIAIS.includes(r.nome)?', já com os 25% de desconto dele':''}.${r.preco<f[0]?' É menos que o mínimo.':r.preco>f[1]?' É mais que o máximo.':''}`:'Este item não está na lista do livro.'),
+    ...(tem==null?[]:[peca('p',tem<r.preco?`O dinheiro não dá: ${c.nome} tem ${din(tem)}.`:`${c.nome} tem ${din(tem)} e fica com ${din((centavos(tem)-centavos(r.preco))/100)}.`)]),
+    ...(faltam?[peca('p',faltam>1?`Depois desta, faltam ${faltam}.`:'Depois desta, falta 1.')]:[]),
+    sim,nao,tecla('Decidir depois',()=>d.close(),'sec'));
+  // a próxima abre no mesmo lugar: um toque duplo não responde duas
+  [sim,nao].forEach(b=>{b.disabled=true;setTimeout(()=>{b.disabled=false},500)});
+}
+// o "Desfazer" não some com um pedido que chegou depois, e o que volta a esperar pergunta de novo
+function voltarCompras(antes){
+  antes.lista.forEach(a=>{
+    const c=mesa.lista.find(x=>x.id===a.id);if(!c)return;
+    const falta=(a.compras||[]).filter(x=>!c.compras?.some(y=>y.id===x.id)&&!c.decididas?.some(y=>y.c===x.id));
+    (c.compras||[]).forEach(x=>{if(!a.compras?.some(y=>y.id===x.id))vistosAqui.delete(x.id)});
+    if(falta.length)c.compras=[...(c.compras||[]),...falta];
+  });
+}
+// roubos e compras abrem sozinhos, um de cada vez, sem passar por cima de outra janela nem de um campo em uso
+function mostrarPedidos(){
+  clearTimeout(esperaRoubo);
+  const[x]=aVer();if(!x)return;
+  if(document.querySelector('dialog[open]')||campoAtivo()||apertado)return void(esperaRoubo=setTimeout(mostrarPedidos,700));
+  x.ver(x.c.id,x.r);
+}
+document.addEventListener('close',()=>setTimeout(mostrarPedidos),true);
 // sem conta, a ficha e a Mesa são deste aparelho: pega o que ela mandou com a Mesa fechada
-addEventListener('DOMContentLoaded',()=>{receberAtaques(nuvem.ataques().filter(x=>x.rouba));mostrarRoubos()});
+addEventListener('DOMContentLoaded',()=>{receberAtaques(nuvem.ataques().filter(x=>x.rouba||x.compra));mostrarPedidos()});
 function desenhaCrimes(c){
   const d=dobra('crimes'+c.id,c.nome,din(cabeca(c)));
   const s=el('select');s.setAttribute('aria-label','Crime de '+c.nome);

@@ -8,7 +8,7 @@ for(const[tela,op]of[['celular',devices['iPhone 13']],['pequeno',{viewport:{widt
  await p.click('#menu-itens>summary');await p.click('#loja-abrir');
  const ver=async(q,nome)=>{await p.fill('#busca',q);const l=p.locator('#catalogo .l',{has:p.locator('b',{hasText:new RegExp('^'+nome.replace(/[()]/g,'\\$&')+'$')})});assert(await l.isVisible(),nome);return l.locator('small').allTextContents()};
  for(const[q,nome,desc]of[['revolver','Revólver','Dano: 1 de Vida. Recarregar: 2 Ações.'],['espingarda','Espingarda','Dano: 1 de Vida longe, 2 perto. Recarregar: 1 Ação.'],['faca','Faca','Dano: 3 de Dor.'],['zarabatana','Zarabatana','Dano: 1 de Dor + veneno.'],['mauser','Mauser C69','Dano: 1 de Vida. Recarregar: 1 Ação.'],['canfora','Cânfora (pasta)','Cura 1 de Vida. Usar: 1 Ação.'],['adrenalina','Adrenalina (seringa)','Cura 3 de Vida. Usar: 1 Ação.'],['unguento','Unguento (frasco)','Cura 1 de Vida. Usar: só na Fase de Bando.']])assert.equal((await ver(q,nome))[1],desc);
- assert.equal((await ver('revolver','Revólver'))[0],'$25, carregada com 6 balas');assert.equal((await ver('corda','Corda (5m)')).length,1);
+ assert.equal((await ver('revolver','Revólver'))[0],'De $15 a $25, carregada com 6 balas');assert.equal((await ver('corda','Corda (5m)')).length,1);
  // todo remédio e toda arma têm descrição, e ela bate com o que o item faz na ficha
  assert.deepEqual(await p.evaluate(()=>{const r=[];
   CATALOGO.filter(x=>x.g==='Farmácia'&&!REMEDIOS[x.nome]).forEach(x=>r.push('sem descrição: '+x.nome));

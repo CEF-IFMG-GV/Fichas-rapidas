@@ -7,8 +7,8 @@ function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou
 // armas especiais achadas com NPCs: {id, nome}. O id não deixa o mesmo link entregar duas vezes
 const achados=[];
 const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&nuvem.idCerto(x.id)).map(({id,nome})=>({id,nome}));
-const armaAchada=nome=>({...ARMAS.find(x=>x.nome===nome),preco:0});
-const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined,montJuiz:montJuiz||undefined});
+const armaAchada=nome=>{const{dano}=ARMAS.find(x=>x.nome===nome);return{nome,preco:0,dano}};
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined,montJuiz:montJuiz||undefined,compradas:compradas.length?compradas:undefined});
 // a trilha é editada em trilha.html: vale a que está salva
 function trilhaAtual(){const p=ler().find(x=>x.id===atual);return p?conferirTrilha(p.trilha):trilhaLida}
 
@@ -26,6 +26,7 @@ function carregar(d){
   resto=3;mont.forEach((_,i)=>{mont[i]=int(lista(d.mont)[i],resto);resto-=mont[i]});
   semMont=d.semMont===true||!('mont' in d); // ficha salva antes desta opção tem montaria
   montJuiz=nuvem.idCerto(d.montJuiz)?d.montJuiz:'';
+  compradas=lista(d.compradas).filter(x=>nuvem.idCerto(x?.id)).slice(-40).map(x=>({id:x.id,...(x.nome&&{nome:txt(x.nome,90),preco:num(x.preco)})}));
   armas.splice(0,armas.length,...lista(d.armas).slice(0,20).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30)})));
   itens.splice(0,itens.length,...lista(d.itens).slice(0,60).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({

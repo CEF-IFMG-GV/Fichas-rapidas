@@ -74,10 +74,58 @@ function acertarMontaria(){
   if(semMont===volta)gastoDoJuiz={ficha:atual,texto:volta?'O Juiz desfez: a montaria voltou para a ficha.':'O Juiz tirou a montaria da ficha.'};
   mudarNaSessao(()=>{semMont=!volta;montJuiz=pedido});
 }
+// Compras depois da criação: quem está na Mesa do Juiz pede, e o item só entra na ficha, e o dinheiro só sai, quando ele confirma.
+// O pedido vai como um ataque com compra: {nome, preco, esp ou dano, arma, cidade}. Se a Mesa ainda não viu, vale por 7 dias
+function pedidosDeCompra(){
+  const m=nuvem.mesaDe(atual).compras;if(!m)return[];
+  const indo=nuvem.ataques().filter(x=>x.compra&&x.ref===atual&&x.q>Date.now()-6048e5&&!m.v.includes(x.id)&&!m.p.some(y=>y.id===x.id)&&!m.r.some(y=>y.c===x.id));
+  return[...m.p,...indo.map(x=>({...x.compra,id:x.id}))];
+}
+let respostaCompra={}; // {ficha, texto}: o que o Juiz respondeu, na tela até o próximo pedido
+function acertarCompras(){
+  const{compras:m,desfeitos}=nuvem.mesaDe(atual),frases=[];if(!m)return;
+  const novas=m.r.filter(x=>!desfeitos.includes(x.id)&&!compradas.some(y=>y.id===x.id)),voltam=compradas.filter(y=>y.nome&&desfeitos.includes(y.id));
+  if(!novas.length&&!voltam.length)return;
+  mudarNaSessao(()=>{
+    novas.forEach(x=>{
+      const{nome,preco}=x;
+      if(x.ok)x.arma?armas.push({nome,preco,dano:x.dano}):itens.push({nome,preco,esp:x.esp});
+      frases.push(`O Juiz ${x.ok?'confirmou a compra':'não deixou comprar'}: ${nome} por ${din(preco)}.`);
+    });
+    voltam.forEach(y=>{
+      const lista=[armas,itens].find(l=>l.some(x=>x.nome===y.nome&&x.preco===y.preco));
+      if(lista)lista.splice(lista.findLastIndex(x=>x.nome===y.nome&&x.preco===y.preco),1);
+      frases.push(`O Juiz desfez a compra: ${y.nome} por ${din(y.preco)}.${lista?'':' O item já não está na ficha: acerte com ele.'}`);
+    });
+    compradas=[...compradas.map(y=>voltam.includes(y)?{id:y.id}:y),...novas.map(({id,ok,nome,preco})=>({id,...(ok&&{nome,preco})}))].slice(-40);
+    respostaCompra={ficha:atual,texto:frases.join(' ')};
+  });
+  $('comprado').textContent=respostaCompra.texto;
+}
+const linhasDeCompra=()=>[...pedidosDeCompra().map(x=>`Esperando o Juiz: ${x.nome} por ${din(x.preco)}.`),...(respostaCompra.ficha===atual?[respostaCompra.texto]:[])];
+const desenhaPedidos=()=>$('pedidos').replaceChildren(...linhasDeCompra().map(t=>peca('p',t)));
+// por quanto comprou, com a faixa do livro ao lado
+function abrirCompra(lista,x){
+  // o que já não dá por outro motivo nem chega a perguntar o preço
+  const nao=impedeCompra(lista,{...x,preco:0});if(nao)return informar(...nao);
+  const{d,corpo}=janela('pergunta','Comprar '+x.nome),f=faixaHoje(x.nome),campo=peca('input'),rotulo=peca('label','Por quanto comprou? ($)'),dica=peca('p'),mesa=!!nuvem.mesaDe(atual).compras;
+  campo.type='number';campo.min=0;campo.step='any';campo.inputMode='decimal';campo.value=x.preco;rotulo.append(campo);dica.setAttribute('role','status');
+  const valor=()=>campo.value===''||!(+campo.value>=0)?null:centavos(+campo.value)/100;
+  const reservado=()=>pedidosDeCompra().reduce((s,y)=>s+centavos(y.preco),0);
+  const conferir=()=>{
+    const v=valor(),tem=(centavos(sobraGrana())-reservado())/100,falta=v!=null&&centavos(v)>centavos(tem),livre=reservado()?`${din(tem)} livres, fora o que espera o Juiz`:din(tem);
+    dica.textContent=v==null?'Escreva o preço.':falta?`O dinheiro não dá: ele tem ${livre}.`:`Ele tem ${livre}, e fica com ${din((centavos(tem)-centavos(v))/100)}.${f&&(v<f[0]||v>f[1])?' Esse preço está fora da faixa do livro.':''}`;
+    ir.disabled=v==null||falta;
+  };
+  const ir=tecla(mesa?'Pedir ao Juiz':'Comprar',()=>{conferir();if(ir.disabled)return;d.close();comprar(lista,{...x,preco:valor()})});
+  campo.oninput=conferir;conferir();
+  if(f)corpo.append(peca('p',`Preço no livro: ${faixaTxt(f)}${todasHabs().includes(SORRISAO)?', já com os 25% de desconto':''}.`));
+  corpo.append(rotulo,dica,peca('p',mesa?'O item entra na ficha, e o dinheiro sai, quando o Juiz confirmar.':'O personagem não está na Mesa do Juiz: a compra entra na hora. Combine o preço com o Juiz.'),ir,tecla('Cancelar',()=>d.close(),'sec'));
+}
 // O Juiz atirou pelo personagem, ou desfez um ataque: acerta as balas e as bombas da ficha, uma vez só
 function acertarGastos(){
   if(!ler().some(x=>x.id===atual))return;
-  acertarMontaria();
+  acertarMontaria();acertarCompras();
   const{usos,desfeitos}=nuvem.mesaDe(atual),u=usoAtual(),tiros=Object.fromEntries(Object.entries(u.tiros).map(([k,v])=>[k,[...v]])),frases=[],saem=[],voltam=[];
   let l=u.l||[],mudou=false;
   usos.filter(x=>!desfeitos.includes(x.id)&&!l.some(y=>y.id===x.id)).forEach(x=>{
@@ -428,6 +476,7 @@ function novaMontaria(){
 function desenhaPronta(){
   if(acertarValete())return; // já redesenhou
   const e=efetivo(),c=calcCombate(),u=usoAtual(),caixa=$('fim');
+  desenhaPedidos();
   manterAcesa(etapa===6&&!!nuvem.mesaDe(atual).luta);
   const el=(tag,texto,classe)=>{const x=document.createElement(tag);if(texto!=null)x.textContent=texto;if(classe)x.className=classe;return x};
   const limite=entre,luta=nuvem.mesaDe(atual).luta,j=doJuizAgora();
@@ -533,7 +582,7 @@ function desenhaPronta(){
     semMont?quadro('Montaria',el('p','Nenhuma.'),botao('Conseguiu uma montaria',novaMontaria,'sec')):quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
       medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0),
       botao('Ficou sem a montaria',()=>perguntar('Ficou sem a montaria?',`${montaria} sai da ficha. O que ele comprou continua na mochila.`,'Tirar da ficha',()=>trocarMontaria(true)),'sec')),
-    quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,el('p',`${linhasOcupadas()} de 10 linhas ocupadas.`))];
+    quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,...linhasDeCompra().map(t=>el('p',t,'pedido')),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.`))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
   else{const a=el('a','Escolher uma trilha','b sec');a.href='trilha.html#'+atual;partes.push(quadro('Trilha de Redenção',el('p','São os 6 passos da história dele. '+PREMIO),a))}
