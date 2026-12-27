@@ -176,6 +176,11 @@ const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.esp?'na m
 const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
 
 const acoesTxt=q=>`${q} ${q>1?'Ações':'Ação'}`;
+// o que é o item, em uma frase. Proteção: o que ela segura (pág. 59)
+function oQueE(x){
+  const p=lerProtecao(x.nome);
+  return p?`Reduz ${p.reduz} de cada tiro ou golpe, e quebra depois de segurar ${p.limite}. Não protege de explosão.`:x.oque;
+}
 // descrição curta da arma: dano e, se ela recarrega, quantas Ações gasta
 const descArma=x=>`Dano: ${x.dano.replace(/(\d) (Vida|Dor)/,'$1 de $2')}.${RECARGA[x.nome]?` Recarregar: ${acoesTxt(RECARGA[x.nome])}.`:''}`;
 
@@ -208,7 +213,7 @@ function desenhaEspeciais(){
   $('loja').hidden=!CIDADES.includes(cidade);
   $('semloja').hidden=!cidade||!$('loja').hidden;
   const {min}=x;
-  $('infoesp').textContent=`${descArma(x)} ${min<x.preco?`De ${din(min)} a ${din(x.preco)}`:din(x.preco)}${balasTxt(x.nome)}.`;
+  $('infoesp').textContent=`${x.oque} ${descArma(x)} ${min<x.preco?`De ${din(min)} a ${din(x.preco)}`:din(x.preco)}${balasTxt(x.nome)}.`;
 }
 function prepararEspeciais(){
   CIDADES.forEach(c=>$('cidade').add(new Option(c)));$('cidade').add(new Option('Outro lugar'));
@@ -335,10 +340,10 @@ const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'
 // na criação vale o preço máximo; depois dela, a faixa do livro
 const precoNaLista=nome=>{const f=faixaHoje(nome);return naLoja?maiuscula(faixaTxt(f)):din(f[1])};
 function prepararEquip(){
-  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,desc:descArma(x),info:()=>ESPECIAIS.includes(x.nome)?naLoja?`${maiuscula(faixaTxt(faixa(x.nome)))}, só em ${CIDADES.join(' e ')}. Compre na ficha, em "Dinheiro e itens especiais"`:`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}`:precoNaLista(x.nome)+balasTxt(x.nome),lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>querComprar(armas,{nome:x.nome,preco:precoHoje(x.nome,x.preco),dano:x.dano})}))}];
-  CATALOGO.forEach(({g,nome,preco,esp})=>{
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,oque:x.oque,desc:descArma(x),info:()=>ESPECIAIS.includes(x.nome)?naLoja?`${maiuscula(faixaTxt(faixa(x.nome)))}, só em ${CIDADES.join(' e ')}. Compre na ficha, em "Dinheiro e itens especiais"`:`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}`:precoNaLista(x.nome)+balasTxt(x.nome),lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>querComprar(armas,{nome:x.nome,preco:precoHoje(x.nome,x.preco),dano:x.dano})}))}];
+  CATALOGO.forEach(({g,nome,preco,esp,oque})=>{
     if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
-    grupos[grupos.length-1].itens.push({nome,desc:REMEDIOS[nome],info:()=>precoNaLista(nome)+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>semVestir(y.nome)===nome,comprar:()=>{
+    grupos[grupos.length-1].itens.push({nome,oque:oQueE({nome,oque}),desc:REMEDIOS[nome],info:()=>precoNaLista(nome)+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>semVestir(y.nome)===nome,comprar:()=>{
       const vestido=g==='Roupas'&&$('vestir').checked;
       querComprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
     }});
@@ -348,7 +353,7 @@ function prepararEquip(){
     const s=document.createElement('summary');s.textContent=`${grupo.g} (${grupo.itens.length})`;d.append(s);
     grupo.itens.forEach(x=>{
       const r=linhaContador(x.nome,''),info=r.l.querySelector('small');
-      if(x.desc){const p=document.createElement('small');p.className='desc';p.textContent=x.desc;info.after(p)}
+      [[x.desc,'desc'],[x.oque,'oque']].forEach(([t,c])=>{if(t){const p=document.createElement('small');p.className=c;p.textContent=t;info.after(p)}});
       r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
       contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!x.lista.some(y=>x.igual(y)&&podeDevolver(y));r.mais.disabled=!!x.trava});
       d.append(r.l);x.linha=r.l;
