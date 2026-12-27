@@ -286,6 +286,7 @@ function resta(luta){
 // por que não dá para atacar agora, ou '' se dá
 function porQueNao(nome,hab){
   const{luta,ini}=nuvem.mesaDe(atual);if(!luta)return'O combate acabou.';
+  if(semVidaAgora())return SEM_VIDA;
   const vez=ini?.ordem.find(y=>y.vez);
   if(ini&&!vez?.eu)return`Você não pode atacar agora: ${vez?`é a vez de ${vez.n}`:'não é a sua vez'}.`;
   const r=resta(luta);
@@ -329,7 +330,7 @@ function blocoLivramento(){
   d.append(b,peca('small',l.fora?'Você está fora de combate.':!l.caiu?'Ainda não usado neste combate. Libera na sua vez, se a Vida chegar a 0.':l.espera||'Volta com 2 de Vida, sem Teste de Morte, e já gasta 1 Movimento para levantar.'));
   return d;
 }
-const alertaAtaque=()=>semVidaAgora()?'Ele está caído: veja com o Juiz antes de atacar.':'';
+const SEM_VIDA='Com 0 de Vida, o personagem está caído e não pode atacar.';
 // Ataque: com o personagem em combate na Mesa do Juiz, escolhe o alvo e o dano vai para lá. Sem isso, mostra o que rolar e o dano
 // atirou(quantos) tira as balas da arma, que tem balas
 function atacarFicha(x,atirou,balas){
@@ -339,14 +340,14 @@ function atacarFicha(x,atirou,balas){
   abrirAtaque({
     titulo:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
     conta:()=>{const c=contaAtaque(nome,x.dano,{viol:(luta?.viol??e.n[7])+violDoAs(),fis:e.a[0],nivel:e.nivel,habs:e.habs});if(violDoAs())c.dicas.push('Ás descartado: +1 no teste, já somado.');return luta?descontar(c,nome,luta.sit,luta.penas.filter(p=>p[1]).map(p=>p[0])):c},
-    habs:e.habs,nivel:e.nivel,impede:(arma,hab)=>luta?porQueNao(nome,hab):'',alerta:luta&&((arma,alvo)=>[alertaAtaque(),longeDemais(arma,alvo)]),...(luta&&{recursos:()=>resta(luta)}),balas:()=>fogo?balas:null,
+    habs:e.habs,nivel:e.nivel,impede:(arma,hab)=>luta?porQueNao(nome,hab):semVidaAgora()?SEM_VIDA:'',alerta:luta&&((arma,alvo)=>[longeDemais(arma,alvo)]),...(luta&&{recursos:()=>resta(luta)}),balas:()=>fogo?balas:null,
     nota:luta?(arma,gastos,hab)=>{const r=resta(luta);return textoGasto(gastos,hab,[r.acoes,luta.acoes[1]],[r.mov,luta.mov[1]])+' O dano vai direto para a Mesa do Juiz.'}:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
     solto:(arma,q)=>fogo?q>1?`Dei ${q} tiros`:'Atirei':bomba?'Usei':'',
     feito:r=>{
       if(ref!==atual)return;
       // a vez pode ter passado com a janela aberta
       const q=r.golpes.length+r.erros;
-      const nao=luta&&(porQueNao(nome,r.hab)||(r.gastos.length>1&&!cabeNoResto(r.gastos,resta(luta))?'As Ações e os Movimentos mudaram. Abra de novo.':''));if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
+      const nao=!luta?semVidaAgora()&&SEM_VIDA:(porQueNao(nome,r.hab)||(r.gastos.length>1&&!cabeNoResto(r.gastos,resta(luta))?'As Ações e os Movimentos mudaram. Abra de novo.':''));if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
       // o alvo pode ter caído com a janela aberta: não gasta a bala nem a Ação
       if(luta&&r.golpes.length){
         const[c,...n]=r.alvo.split('|'),nome=n.join('|'),dele=l=>l.filter(y=>y.c===c),agora=dele(nuvem.mesaDe(atual).luta.alvos);

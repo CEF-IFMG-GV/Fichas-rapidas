@@ -48,7 +48,10 @@ await caso('fora da vez não usa, e sem Movimento continua caído',async()=>{con
  await passa();await A.waitForFunction(()=>nuvem.mesaDe(atual).ini.ordem.find(y=>y.eu).vez);await J.evaluate(()=>mudar(()=>gastarMov(...eu(),2)));await A.waitForFunction(()=>resta(nuvem.mesaDe(atual).luta).mov===0);await usar(A).click();
  await J.waitForFunction(()=>eu()[1].livrou);assert.deepEqual(await estado(J),[2,0,true,[1],0]);await fim(A,'Queda: gaste 1 Movimento');await passa();await passa();assert.equal((await estado(J))[4],1)});
 await caso('sem Mesa: a ficha lembra sozinha, até outro combate',async()=>{const A=await ap();await A.goto(U+'sacramento.html');await A.evaluate(x=>{carregar(x);gravarFicha()},h());
- assert(await usar(A).isDisabled());await A.evaluate(()=>marcar({dano:99}));await usar(A).click();assert.equal(await vida(A),2);await fim(A,'Gaste 1 Movimento para levantar');await foto(A,'livramento-sem-mesa');
+ assert(await usar(A).isDisabled());await A.evaluate(()=>marcar({dano:99}));
+ // sem Mesa, com 0 de Vida também não ataca, e volta a atacar depois do Livramento
+ const atira=async()=>{await A.click('[aria-label="Atirar com Revólver"]');const l=await A.locator('#ataque button').evaluateAll(l=>l.filter(b=>/Atirei/.test(b.textContent)).map(b=>b.disabled));await A.click('#ataque >> text=Cancelar');return l};
+ assert.deepEqual(await atira(),[true]);await usar(A).click();assert.deepEqual(await atira(),[false]);assert.equal(await vida(A),2);await fim(A,'Gaste 1 Movimento para levantar');await foto(A,'livramento-sem-mesa');
  await A.reload();await A.waitForSelector('.livramento');
  await A.evaluate(()=>marcar({dano:99}));assert.equal(await usar(A).count(),0);await A.click('text=Já é outro combate');assert(await usar(A).isEnabled())});
 await caso('quem não tem a habilidade não vê o botão',async()=>{const A=await ap();await A.goto(U+'sacramento.html');await A.evaluate(x=>{carregar(x);gravarFicha()},h({habs:['Marretada','Dedo quente']}));await A.evaluate(()=>marcar({dano:99}));assert.equal(await A.locator('.livramento').count(),0)});

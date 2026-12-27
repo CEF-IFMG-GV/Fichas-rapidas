@@ -44,8 +44,12 @@ await caso('3 descarte desfeito pode ser pedido de novo; 7 Defesa e 8 Violência
  await A.click('text=Bater desarmado >> nth=0');assert.match(await A.textContent('#ataque .conta'),/1d6 \+ 5/)});
 })(),(async()=>{
 await caso('5, 11 e 14 caiu, levantou, distância e Livramento',async()=>{const[J,A]=await mesa('ACOESCINCO');
- await J.evaluate(()=>mudar(()=>{ferir(...eu(),99);eu()[1].em=[0,0];ele()[1].em=[11,13]}));await fim(A,'O Juiz marcou: Vida 0');
- await A.click('[aria-label="Atacar com Faca"]');await A.selectOption('#ataque label:has-text("Em quem") select',{index:1});const t=await A.textContent('#ataque');assert.match(t,/Ele está caído/);assert.match(t,/Bandido está a 19,5 m: golpe corpo a corpo/);await foto(A,'caido-e-longe');await A.click('#ataque >> text=Acertou');await aviso(J,'Rosa está sem Vida\\. Bandido estava a 19,5 m');
+ await J.evaluate(()=>mudar(()=>{eu()[1].em=[0,0];ele()[1].em=[11,13]}));await A.waitForFunction(()=>nuvem.mesaDe(atual).luta.mapa?.b.some(y=>y.p[1]===13));
+ await A.click('[aria-label="Atacar com Faca"]');await A.selectOption('#ataque label:has-text("Em quem") select',{index:1});const t=await A.textContent('#ataque');assert.match(t,/Bandido está a 19,5 m: golpe corpo a corpo/);await foto(A,'longe');await A.click('#ataque >> text=Acertou');await aviso(J,'Bandido estava a 19,5 m');
+ // com 0 de Vida não ataca: nem abrindo a janela depois de cair, nem com ela já aberta
+ await A.click('[aria-label="Atacar com Faca"]');await A.selectOption('#ataque label:has-text("Em quem") select',{index:1});await J.evaluate(()=>mudar(()=>{eu()[1].gastas=0;ferir(...eu(),99)}));await fim(A,'O Juiz marcou: Vida 0');
+ const antes=await A.evaluate(()=>nuvem.ataques().length),b=A.locator('#ataque button',{hasText:'Acertou'});if(await b.isEnabled())await b.click();else await A.click('#ataque >> text=Cancelar');assert.equal(await A.evaluate(()=>nuvem.ataques().length),antes);
+ for(const x of['Atacar com Faca','Atirar com Revólver']){await A.click(`[aria-label="${x}"]`);assert.match(await A.textContent('#ataque'),/Com 0 de Vida, o personagem está caído e não pode atacar/);assert(await A.locator('#ataque button',{hasText:'Acertou'}).isDisabled());assert(await A.locator('#ataque button',{hasText:'Errou'}).isDisabled());if(/Faca/.test(x))await foto(A,'sem-vida-nao-ataca');await A.click('#ataque >> text=Cancelar')}
  await A.click('text=Atualizar com o que o Juiz marcou');assert.match(await A.textContent('#uso-aviso'),/Livramento/);await J.evaluate(()=>mudar(()=>{eu()[1].livrou=true}));await A.waitForFunction(()=>nuvem.mesaDe(atual).luta.livrou);assert.match(await A.evaluate(()=>textoCaiu()),/Teste de Morte/);
  // na vez dela, paga na hora
  await J.evaluate(()=>mudar(()=>{eu()[1].gastas=0}));await J.selectOption('[aria-label="Resultado do dado de Rosa"]','6');assert.deepEqual(await rec(J),[1,1]);assert.match(await J.textContent('#aviso'),/Gastou 1 Movimento e 1 Ação de Combate para levantar/);await J.click('#desfazer');
