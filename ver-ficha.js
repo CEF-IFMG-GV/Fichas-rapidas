@@ -19,7 +19,7 @@ function desenhaFicha({p,jogador}){
   const corpo=[],por=(titulo,...linhas)=>corpo.push(el('h3',titulo),...linhas.map(x=>typeof x==='string'?el('p',x):x));
   const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x+' ');s.append(el('b',v[i]));d.append(s)});return d};
   corpo.push(el('p',`${jogador?`De ${jogador}. `:''}Nível ${e.nivel}. É a última versão que o jogador salvou.`));
-  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${uso.montaria?` A montaria perdeu ${uso.montaria} de Vida.`:''}`]:[]),...(c.nota?[c.nota]:[]),...(vest?[`Vestindo ${vest.nome}: ${c.gp<vest.limite?`reduz ${vest.reduz} de cada tiro ou golpe e aguenta mais ${vest.limite-c.gp}`:'quebrada, não segura mais dano'}. ${vest.pena}, já descontado.`]:[]));
+  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${uso.montaria&&!p.semMont?` A montaria perdeu ${uso.montaria} de Vida.`:''}`]:[]),...(c.nota?[c.nota]:[]),...(vest?[`Vestindo ${vest.nome}: ${c.gp<vest.limite?`reduz ${vest.reduz} de cada tiro ou golpe e aguenta mais ${vest.limite-c.gp}`:'quebrada, não segura mais dano'}. ${vest.pena}, já descontado.`]:[]));
   por('Atributos',pontos(NOMES_ATR,e.a));
   por('Antecedentes',pontos(NOMES_ANT,e.n));
   if(perm.length)por('Mudanças permanentes',...perm.map(x=>textoPerm(x,NOMES_ATR,NOMES_ANT)));
@@ -30,7 +30,7 @@ function desenhaFicha({p,jogador}){
   por('Armas',...(armas.length?agrupar(alocar(),x=>x.nome+'|'+x.onde).map(x=>`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`):['Nenhuma.']));
   const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
   por('Itens',guardados.length?guardados.join(', ')+'.':'Nenhum.',`Dinheiro: ${din(sobraGrana())}. Mochila: ${espTxt(ocupado())} de 10 linhas.`);
-  por('Montaria',`${txt(p.mnome,24)||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}, Vida ${6+mont[1]}.`);
+  por('Montaria',p.semMont===true?'Nenhuma.':`${txt(p.mnome,24)||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}, Vida ${6+mont[1]}.`);
   const t=conferirTrilha(p.trilha);
   if(t){
     const ol=el('ol');t.passos.forEach((r,i)=>ol.append(el('li',(r?preenchido(r,t.lac):'Ainda não escolhido')+(t.feito[i]?' (cumprido)':''))));

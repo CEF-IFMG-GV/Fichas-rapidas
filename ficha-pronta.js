@@ -189,7 +189,7 @@ const CURAS=[
   [/^Tônico milagroso/,{o:'dano',q:3,nao:'Carta vermelha: não curou',texto:'Faça um Teste de Sorte com uma carta. Se for preta, cura 3 de Vida na hora. Se for vermelha, não cura e o personagem fica envenenado.'}]];
 const curaDe=nome=>CURAS.find(([r])=>r.test(nome))?.[1];
 // quanto dá para curar agora
-function machucado(o){const u=usoAtual(),max={dano:calcCombate().vida,dor:5,montaria:6+mont[1]}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
+function machucado(o){const u=usoAtual(),max={dano:calcCombate().vida,dor:5,montaria:semMont?0:6+mont[1]}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
 function usarItem(){
   const x=escolhidoGastar(),cura=x&&x[0]===itens&&curaDe(x[1].nome);
   if(!cura)return gastarItem(null);
@@ -374,13 +374,25 @@ function escolherArma(){
   });
   corpo.append(tecla('Cancelar',()=>d.close(),'sec'));
 }
+// a montaria pode chegar ou ir embora no meio da campanha, também com a criação bloqueada pela Mesa
+function trocarMontaria(sem){mudarNaSessao(()=>{semMont=sem});if(usoAtual().montaria)marcar({montaria:0})}
+function novaMontaria(){
+  const{d,corpo}=janela('pergunta','Nova montaria'),nome=peca('input'),s=peca('select');
+  nome.maxLength=24;nome.placeholder='Nome da montaria';nome.setAttribute('aria-label','Nome da montaria');nome.value=$('mnome').value;
+  s.setAttribute('aria-label','Pontos da montaria');s.add(new Option('Escolha os 3 pontos',''));
+  [0,1,2,3].forEach(r=>s.add(new Option(`Potência ${3-r}, Resistência ${r}`,r)));
+  if(soma(mont)===3)s.value=mont[1];
+  const por=tecla('Pôr na ficha',()=>{d.close();$('mnome').value=nome.value.trim();mont[1]=+s.value;mont[0]=3-mont[1];trocarMontaria(false)});
+  s.onchange=()=>por.disabled=!s.value;s.onchange();
+  corpo.append(nome,s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele.'),por,tecla('Cancelar',()=>d.close(),'sec'));
+}
 function desenhaPronta(){
   if(acertarValete())return; // já redesenhou
   const e=efetivo(),c=calcCombate(),u=usoAtual(),caixa=$('fim');
   manterAcesa(etapa===6&&!!nuvem.mesaDe(atual).luta);
   const el=(tag,texto,classe)=>{const x=document.createElement(tag);if(texto!=null)x.textContent=texto;if(classe)x.className=classe;return x};
   const limite=entre,luta=nuvem.mesaDe(atual).luta,j=doJuizAgora();
-  const dano=limite(u.dano,c.vida),dor=limite(u.dor,5),vidaMont=6+mont[1],danoMont=limite(u.montaria,vidaMont);
+  const dano=limite(u.dano,c.vida),dor=limite(u.dor,5),vidaMont=6+mont[1],danoMont=semMont?0:limite(u.montaria,vidaMont);
   // rótulo, círculos e os botões − e +
   // desenho cheio é o que resta. Só na Dor o cheio é o que já riscou
   function medidor(rotulo,texto,total,riscados,classe,menos,mais,podeMenos,podeMais){
@@ -479,8 +491,9 @@ function desenhaPronta(){
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
   const topo=[titulo],lado=[combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco)],partes=[
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
-    quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
-      medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0)),
+    semMont?quadro('Montaria',el('p','Nenhuma.'),botao('Conseguiu uma montaria',novaMontaria,'sec')):quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
+      medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0),
+      botao('Ficou sem a montaria',()=>perguntar('Ficou sem a montaria?',`${montaria} sai da ficha. O que ele comprou continua na mochila.`,'Tirar da ficha',()=>trocarMontaria(true)),'sec')),
     quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,el('p',`${linhasOcupadas()} de 10 linhas ocupadas.`))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}

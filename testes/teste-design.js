@@ -15,7 +15,7 @@ await Promise.all([
  // voltar do celular: uma etapa por vez, e o botão da tela não deixa volta sobrando
  await p.goBack();await etapa(p,2);await p.goBack();await etapa(p,1);await p.click('#prox');await p.click('#prox');await etapa(p,3);await p.click('#volta');await etapa(p,2);await p.waitForTimeout(150);await p.goBack();await etapa(p,1);
  await p.click('[aria-label="Ir para Habilidades"]');await etapa(p,3);await p.reload();await etapa(p,3);await p.goBack();await etapa(p,1);await p.click('[aria-label="Ir para Habilidades"]');
- await p.click('#prox');await falta(p,'Faltam 3 pontos');for(const x of['Potência','Potência','Resistência'])await p.click(`[aria-label="Dar ponto a ${x}"]`);await p.click('#prox');await p.click('#prox');await etapa(p,6);
+ await p.click('#prox');await falta(p,'Continuar');await p.check('#temmont');await falta(p,'Faltam 3 pontos');for(const x of['Potência','Potência','Resistência'])await p.click(`[aria-label="Dar ponto a ${x}"]`);await p.click('#prox');await p.click('#prox');await etapa(p,6);
  // ficha pronta: a loja volta para a ficha, e editar também
  await p.waitForTimeout(200);await p.click('#menu-itens>summary');await p.click('#loja-abrir');await p.waitForFunction(()=>naLoja);await p.goBack();await p.waitForFunction(()=>!naLoja&&etapa===6);
  await p.click('#loja-abrir');await p.click('#volta');await p.waitForTimeout(150);assert.equal(await p.evaluate(()=>etapa),6);

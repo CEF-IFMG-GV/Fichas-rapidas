@@ -49,8 +49,9 @@ async function pdfLimpo(){
     tr.passos.forEach((r,i)=>txt(`${tr.feito[i]?'[X]':'[  ]'} ${i+1}. ${r?preenchido(r,tr.lac):'________________'}`));
   }
   titulo('Montaria');
-  txt(`${$('mnome').value.trim()||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}`);
-  bolinhas('Vida da montaria',6+mont[1]);
+  if(semMont)txt('Nenhuma');
+  else{txt(`${$('mnome').value.trim()||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}`);
+  bolinhas('Vida da montaria',6+mont[1])}
   titulo(`Mochila (dinheiro: ${din(sobraGrana())})`);
   agrupar(alocarItens(),x=>x.nome+'|'+x.preco+'|'+x.onde).forEach(x=>txt(comQtd(x)+(x.onde?` (${x.onde})`:'')+(x.total?`  [${espTxt(x.total)} linha(s)]`:'')));
   return doc.save();

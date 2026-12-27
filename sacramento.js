@@ -51,7 +51,7 @@ function desenha(){
   desenhaEquip();
   desenhaEspeciais();
   $('aviso').textContent='';
-  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],soma(mont)!==3,ocupado()>10.001||qtdArmas()>3||sobraGrana()<0];
+  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],!semMont&&soma(mont)!==3,ocupado()>10.001||qtdArmas()>3||sobraGrana()<0];
   // na Mesa do Juiz, a criação fica bloqueada. Ficha incompleta continua aberta, para dar para terminar
   travada=nuvem.mesaDe(atual).travada&&!falta.slice(0,5).some(Boolean);
   if(travada)etapa=6;
@@ -115,6 +115,7 @@ function mostrarEtapa(i){
   animar(document.querySelector('#passo-barras .aqui'),'cresce');
 }
 $('nome').oninput=desenha;
+$('temmont').onchange=()=>{semMont=!$('temmont').checked;desenha()};
 $('prox').onclick=()=>irPara(etapa+1);
 $('volta').onclick=()=>{
   if(naLoja){if(history.state?.l)voltarNoHistorico(1);return sairDaLoja()}
@@ -162,8 +163,8 @@ async function preencher(bytes){
   if(e.habs.length>3)f.getTextField('textarea_11lkas').setFontSize(7);
   texto('textarea_11lkas',e.habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[2].replace(/−/g,'-')).join('\n'));
   const limpo=s=>s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'');
-  texto('text_52roeh',limpo($('mnome').value));
-  texto('text_53qekg',mont[0]);texto('text_72patf',mont[1]);texto('text_73jqtw','0/'+(6+mont[1]));
+  // sem montaria, os campos dela ficam em branco: o arquivo oficial já vem com zeros
+  [limpo($('mnome').value),mont[0],mont[1],'0/'+(6+mont[1])].forEach((v,i)=>texto(['text_52roeh','text_53qekg','text_72patf','text_73jqtw'][i],semMont?'':v));
   // a ficha oficial tem 9 linhas de item + dinheiro; o que passar vai junto na 9ª
   const linha=agrupar(alocarItens(),x=>x.nome+'|'+x.preco+'|'+x.onde).map(x=>({nome:comQtd(x),esp:espTxt(x.total)}));
   if(linha.length>9)linha.splice(8,linha.length,{nome:linha.slice(8).map(x=>x.nome).join(', '),esp:''});

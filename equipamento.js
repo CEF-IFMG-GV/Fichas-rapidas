@@ -32,6 +32,7 @@ Zói de coruja|Em Testes de Tradição para lembrar de um conhecimento, role 2D6
 // forte demais para ser escolhida: só um NPC ensina, quando o Juiz libera (sessao.js)
 const SO_NPC='Gatilho furioso';
 const habs=['',''],mont=[0,0],armas=[],itens=[];
+let semMont=true; // ficha nova começa sem montaria. Os pontos ficam guardados em mont se a pessoa desmarcar
 let ganho=0; // dinheiro que entrou (ou saiu) depois da criação
 const centavos=v=>Math.round(v*100);
 const gasto=()=>[...armas,...itens].reduce((s,x)=>s+centavos(x.preco),0)/100;
@@ -257,6 +258,7 @@ function desenhaHabs(){
 function desenhaEquip(){
   desenhaHabs();
   linhas('mont',[['Potência','Força e velocidade do animal'],['Resistência','Cada ponto: +1 de Vida da montaria']],mont,3-soma(mont),3);
+  $('temmont').checked=!semMont;['mnome','pm','mont'].forEach(x=>$(x).hidden=semMont);
   $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
   listar('larmas',armas);listar('litens',itens);contadores.forEach(f=>f());
   $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${linhasOcupadas()} de 10 linhas. Armas: ${qtdArmas()} de 3.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}${qtdArmas()>3?' Remova armas até ficar com 3.':''}`;
