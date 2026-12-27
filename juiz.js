@@ -373,12 +373,16 @@ function receberAtaques(l){
 nuvem.aoAtacar=receberAtaques;
 // recargas e remédios que vieram das fichas: se o Juiz desfizer, a Ação volta, mas a ficha continua como está
 const gastosDaFicha=new Map();
-// quantas balas a ficha do jogador mostra, já sem os tiros que o Juiz deu por ele e a ficha ainda não descontou. null se não dá para saber
-function balasNaFicha(c,arma){
-  const cabe=BALAS[arma],f=cabe&&acharFicha(c.ref),q=(f?.p.armas||[]).filter(x=>x?.nome===arma).length;if(!q)return null;
+// quantas balas a ficha do jogador mostra em cada arma com esse nome, já sem os tiros que o Juiz deu por ele e a ficha ainda não descontou (saem da mais cheia)
+function balasDoJogador(c,arma){
+  const cabe=BALAS[arma],f=cabe&&acharFicha(c.ref),q=(f?.p.armas||[]).filter(x=>x?.nome===arma).length;
   const u=nuvem.uso(c.ref),t=u?.tiros[arma]||[],indo=(c.usos||[]).filter(x=>x.a===arma&&!u?.l?.some(y=>y.id===x.id)).reduce((s,x)=>s+x.q,0);
-  return Math.max(0,Math.max(...Array.from({length:q},(_,i)=>cabe-Math.min(cabe,t[i]||0)))-indo);
+  const l=Array.from({length:q},(_,i)=>cabe-Math.min(cabe,t[i]||0)),cheia=l.indexOf(Math.max(...l));
+  if(q)l[cheia]=Math.max(0,l[cheia]-indo);
+  return l;
 }
+// a arma mais cheia, que é de onde o tiro sai. null se não dá para saber
+const balasNaFicha=(c,arma)=>{const l=balasDoJogador(c,arma);return l.length?Math.max(...l):null};
 function atacarCom(c,m){
   const f=fichaDe(c,m),npc=c.tipo==='npc',id=c.id,nome=m.nome,minha=npc?String(f.arma||'').split(':')[0]:'';
   const minhas=npc?[minha].filter(Boolean):[...new Set((c.armas||[]).map(x=>x.nome))],danos=Object.fromEntries((c.armas||[]).map(x=>[x.nome,x.dano]));
@@ -523,12 +527,15 @@ function entregaArma(c,m){
 }
 const gastarProtecao=(c,m,q)=>{const p=protDe(c,m);m.gp=Math.min(p.limite,Math.max(0,p.gasto+q));return m.gp>=p.limite&&q>0?`A proteção de ${m.nome} quebrou.`:''};
 const botaoAtacar=(c,m)=>{const b=botao('Atacar',()=>atacarCom(c,m),'atacar');b.setAttribute('aria-label','Atacar com '+m.nome);return b};
+function pipsBala(qual,balas,cabe){
+  const p=el('div',null,'pips bala');p.setAttribute('role','img');p.setAttribute('aria-label',`${qual}: ${balas} de ${cabe} balas`);
+  for(let i=0;i<cabe;i++)p.append(el('i',null,i<balas?'x':''));
+  return p;
+}
 // munição guardada não é contada: o NPC sempre tem com o que recarregar
 function desenhaBalas(c,m){
   const arma=fichaDe(c,m).arma.split(':')[0],cabe=BALAS[arma],balas=balasDe(c,m),q=RECARGA[arma],luta=mesa.rodada>0,tem=acoesDe(c,m);
-  const d=el('div',null,'arma'),p=el('div',null,'pips bala');
-  p.setAttribute('role','img');p.setAttribute('aria-label',`${arma} de ${m.nome}: ${balas} de ${cabe} balas`);
-  for(let i=0;i<cabe;i++)p.append(el('i',null,i<balas?'x':''));
+  const d=el('div',null,'arma'),p=pipsBala(`${arma} de ${m.nome}`,balas,cabe);
   // quem tem menos Ações por turno do que a recarga pede vai pagando em mais de um turno (m.rec)
   const pago=luta?Math.min(q-1,m.rec||0):0,falta=q-pago,aos=acoesMax(c,m)<q,preso=luta&&imobilizado(m);
   const recarregar=botao('Recarregar',()=>mudar(()=>{
@@ -676,6 +683,7 @@ function desenhaCombatente(c){
   });
   desenhaCarta(c,corpo);
   c.membros.forEach((m,i)=>corpo.append(desenhaMembro(c,m,i)));
+  if(c.ref&&!um.morto){const d=el('div',null,'municao');d.dataset.id=c.id;corpo.append(d)}
   if(c.ref){const d=el('div',null,'marcas');d.dataset.id=c.id;corpo.append(d)}
   const aj=el('details'),g=misto(c)?el('div',null,'grade'):camposFicha(c,c,c.membros);aj.open=ajustes.has(c.id);aj.ontoggle=()=>aj.open?ajustes.add(c.id):ajustes.delete(c.id);
   aj.append(el('summary','Ajustar ou tirar'));

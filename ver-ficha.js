@@ -56,6 +56,17 @@ function desenhaMarcas(){
     b.setAttribute('aria-label','Usar o que o jogador marcou em '+c.nome);
     d.append(el('p',`${so?'Na ficha do jogador':'Somando o que o jogador marcou na ficha'}: ${textoMarcas({dano,dor},max)}.`),b);
   });
+  // as balas são da ficha: aqui só aparecem, quem recarrega é o jogador
+  document.querySelectorAll('.municao').forEach(d=>{
+    const c=mesa.lista.find(x=>x.id===d.dataset.id),f=c&&acharFicha(c.ref);d.replaceChildren();if(!f)return;
+    [...new Set((f.p.armas||[]).map(x=>x?.nome))].filter(x=>BALAS[x]).forEach(arma=>{
+      const cabe=BALAS[arma],guardadas=balasGuardadas(municaoDe(arma),f.p.itens||[]);
+      balasDoJogador(c,arma).forEach((q,i,l)=>{
+        const nome=arma+(l.length>1?' '+(i+1):''),x=el('div',null,'arma');
+        x.append(el('b',`${nome}: ${q} de ${contarBalas(cabe)}`),pipsBala(`${nome} de ${c.nome}`,q,cabe),el('small',`Munição guardada: ${contarBalas(guardadas)} de ${municaoDe(arma)}.`));d.append(x);
+      });
+    });
+  });
   document.querySelectorAll('.mudou').forEach(d=>{
     const c=mesa.lista.find(x=>x.id===d.dataset.id),t=c&&oQueMudou(c);
     d.replaceChildren();if(!t)return;

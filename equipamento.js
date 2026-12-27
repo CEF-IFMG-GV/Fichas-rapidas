@@ -129,7 +129,7 @@ function textoRecarga(arma){
 }
 const lerCaixa=nome=>{const m=nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)$/);return m&&{tipo:m[1],balas:+m[2]}};
 const caixaAberta=nome=>!!lerCaixa(nome)&&tabela(nome)==null;
-const balasGuardadas=tipo=>itens.reduce((s,x)=>{const c=lerCaixa(x.nome);return s+(c?.tipo===tipo?c.balas:0)},0);
+const balasGuardadas=(tipo,l=itens)=>l.reduce((s,x)=>{const c=lerCaixa(String(x?.nome||''));return s+(c?.tipo===tipo?c.balas:0)},0);
 // tira balas das caixas, primeiro das já abertas. O preço da caixa cai junto e o dinheiro não volta
 function gastarBalas(tipo,q){
   let falta=q;
