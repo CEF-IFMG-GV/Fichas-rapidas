@@ -886,8 +886,8 @@ $('rodada-fim').onclick=()=>{
   perguntar('Encerrar a rodada?',`Ainda não ${falta.length>1?'agiram':'agiu'}: ${falta.join(', ')}. A próxima rodada começa e todos recuperam as Ações.`,'Encerrar a rodada',ir);
 };
 $('desfazer').onclick=()=>{
-  const antes=mesa,usos=x=>x.lista.flatMap(c=>[...(c.usos||[]).map(y=>y.id),...(c.semMont?[c.semMont]:[]),...(c.decididas||[]).map(y=>y.id)]);mesa=JSON.parse(passado.pop());
-  // o que foi desfeito agora: a ficha do jogador devolve a bala, a bomba ou a montaria
+  const antes=mesa,usos=x=>x.lista.flatMap(c=>[...(c.usos||[]).map(y=>y.id),...(c.semMont?[c.semMont]:[]),...(c.fid?[c.fid.id]:[]),...(c.decididas||[]).map(y=>y.id)]);mesa=JSON.parse(passado.pop());
+  // o que foi desfeito agora: a ficha do jogador devolve a bala, a bomba, a montaria ou o nível dela
   const voltam=[...antes.vistos.filter(x=>!mesa.vistos.includes(x)),...usos(antes).filter(x=>!usos(mesa).includes(x))].filter(x=>!antes.desfeitos?.includes(x));
   // o que os jogadores passaram continua passado; só a compra confirmada volta
   mesa.passes=antes.passes.filter(x=>!(x.compra&&voltam.includes(x.id)));

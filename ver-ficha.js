@@ -12,7 +12,7 @@ function acharFicha(id){
 function desenhaFicha({p,jogador}){
   const lista=v=>Array.isArray(v)?v:[],txt=(v,max)=>String(v||'').slice(0,max),num=v=>Math.max(0,+v||0);
   const c=lerPersonagem(p),e=efetivo(),uso=nuvem.uso(p.id),vest=lerProtecao(c.prot);
-  let resto=3;mont.forEach((_,i)=>{mont[i]=Math.min(resto,num(Math.floor(lista(p.mont)[i])));resto-=mont[i]});
+  let resto=3;mont.forEach((_,i)=>{mont[i]=Math.min(resto,num(Math.floor(lista(p.mont)[i])));resto-=mont[i]});fid=lerFid(p.fid);
   armas.splice(0,armas.length,...lista(p.armas).slice(0,20).map(x=>({nome:txt(x?.nome,40),preco:num(x?.preco),dano:txt(x?.dano,30),...(x?.g&&{g:x.g===2?2:1})})));
   itens.splice(0,itens.length,...lista(p.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x?.nome,90),preco:num(x?.preco),esp:num(x?.esp)})));
   animais.splice(0,animais.length,...lista(p.animais).filter(x=>ANIMAIS.includes(x?.nome)).map(x=>({nome:x.nome,preco:num(x.preco),esp:0})));
@@ -31,7 +31,7 @@ function desenhaFicha({p,jogador}){
   por('Armas',...(armas.length?agrupar(alocar(),porLugar).map(x=>`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`):['Nenhuma.']));
   const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
   por('Itens',guardados.length?guardados.join(', ')+'.':'Nenhum.',`Dinheiro: ${din(sobraGrana())}. Mochila: ${espTxt(ocupado())} de 10 linhas.`);
-  por('Montaria',p.semMont===true?'Nenhuma.':`${txt(p.mnome,24)||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}, Vida ${6+mont[1]}.`,...(animais.length?[`Comprada na loja, ainda sem nome e pontos: ${agrupar(animais,x=>x.nome).map(comQtd).join(', ')}.`]:[]));
+  por('Montaria',p.semMont===true?'Nenhuma.':`${txt(p.mnome,24)||'Sem nome'}: Potência ${montAgora()[0]}, Resistência ${montAgora()[1]}, Vida ${vidaDaMontaria()}. Fidelidade ${fid.n} de 5.`,...(animais.length?[`Comprada na loja, ainda sem nome e pontos: ${agrupar(animais,x=>x.nome).map(comQtd).join(', ')}.`]:[]));
   const t=conferirTrilha(p.trilha);
   if(t){
     const ol=el('ol');t.passos.forEach((r,i)=>ol.append(el('li',(r?preenchido(r,t.lac):'Ainda não escolhido')+(t.feito[i]?' (cumprido)':''))));

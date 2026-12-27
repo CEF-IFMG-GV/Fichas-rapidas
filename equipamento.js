@@ -38,6 +38,22 @@ const ANIMAIS=['Cavalo','Mula ou burrico'],animais=[];
 const MAX_ITENS=300;
 let semMont=true; // ficha nova começa sem montaria. Os pontos ficam guardados em mont se a pessoa desmarcar
 let montComprada=false; // só a montaria comprada pode ter menos de 3 pontos
+// Fidelidade da montaria (pág. 51), do nível 0 ao 5. Nos níveis 2 e 5 ela ganha 1 ponto, e o jogador escolhe em qual Atributo
+const FIDELIDADE=['Montaria estranha: sem bônus.','Atende quando chamada pelo nome.','Ganha +1 em Potência ou Resistência.','Quando chamada, vem até ele se estiver a até 500 m.','Salta obstáculos perigosos sem penalidade.','Ganha +1 em Potência ou Resistência.'],PONTO_FID=[2,5],NOMES_MONT=['Potência','Resistência'];
+// n: nível. p: Atributo escolhido em cada ponto (0, 1 ou null). j: pedidos do Juiz que esta ficha já cumpriu, com o nível e as escolhas de antes, para o "Desfazer" dele. k: qual animal é, para um pedido feito para o de antes não valer para o novo
+function lerFid(x){
+  const nivel=v=>Math.min(5,Math.max(0,Math.floor(+v)||0));
+  const pontos=p=>PONTO_FID.map((_,i)=>[0,1].includes(p?.[i])?p[i]:null);
+  return{n:nivel(x?.n),p:pontos(x?.p),j:(Array.isArray(x?.j)?x.j:[]).filter(y=>nuvem.idCerto(y?.id)).slice(-20).map(y=>({id:y.id,de:nivel(y.de),p:pontos(y.p)})),k:nuvem.idCerto(x?.k)?x.k:''};
+}
+// caiu de um nível que dá ponto: a escolha é esquecida, e a ficha pergunta de novo quando ele voltar
+const pontosAte=(p,n)=>p.map((x,i)=>n>=PONTO_FID[i]?x:null);
+let fid={n:0,p:[null,null],j:[],k:''};
+// Potência e Resistência já com os pontos da Fidelidade
+function montAgora(){const r=[...mont];PONTO_FID.forEach((v,i)=>{if(fid.n>=v&&fid.p[i]!=null)r[fid.p[i]]++});return r}
+const vidaDaMontaria=()=>6+montAgora()[1];
+// outro animal começa do zero
+const zerarFid=()=>{fid={...lerFid(),k:novoId()}};
 let montJuiz=''; // último pedido do Juiz para tirar a montaria que esta ficha já cumpriu
 let compradas=[]; // respostas do Juiz que esta ficha já usou: {id, nome e preco se ele deixou}
 let ganho=0; // dinheiro que entrou (ou saiu) depois da criação

@@ -164,7 +164,14 @@ async function preencher(bytes){
   texto('textarea_11lkas',e.habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[2].replace(/−/g,'-')).join('\n'));
   const limpo=s=>s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'');
   // sem montaria, os campos dela ficam em branco: o arquivo oficial já vem com zeros
-  [limpo($('mnome').value),mont[0],mont[1],'0/'+(6+mont[1])].forEach((v,i)=>texto(['text_52roeh','text_53qekg','text_72patf','text_73jqtw'][i],semMont?'':v));
+  [limpo($('mnome').value),...montAgora(),'0/'+vidaDaMontaria()].forEach((v,i)=>texto(['text_52roeh','text_53qekg','text_72patf','text_73jqtw'][i],semMont?'':v));
+  // nível de Fidelidade: o 0 já vem marcado
+  if(!semMont)['59mupc','58ieqf','57ssla','56zgyq','55vyeu'].slice(0,fid.n).forEach(x=>{
+    const cx=f.getCheckBox('checkbox_'+x);cx.check();
+    // anel desenhado na página: aparece em qualquer leitor de PDF
+    const r=cx.acroField.getWidgets()[0].getRectangle();
+    doc.getPage(1).drawCircle({x:r.x+r.width/2,y:r.y+r.height/2,size:11.5,borderWidth:3,borderColor:PDFLib.rgb(.85,.15,.1)});
+  });
   // a ficha oficial tem 9 linhas de item + dinheiro; o que passar vai junto na 9ª
   const linha=agrupar(alocarItens(),x=>x.nome+'|'+x.preco+'|'+x.onde).map(x=>({nome:comQtd(x),esp:espTxt(x.total)}));
   if(linha.length>9)linha.splice(8,linha.length,{nome:linha.slice(8).map(x=>x.nome).join(', '),esp:''});

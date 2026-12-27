@@ -305,6 +305,9 @@ const nuvem=(()=>{
     // o Juiz tirou a montaria: o id do pedido, para a ficha obedecer uma vez só
     const semMont=meus.filter(c=>c.semMont).map(c=>[c.ref,c.semMont]);
     if(semMont.length)r.semMont=Object.fromEntries(semMont);
+    // Fidelidade da montaria que o Juiz deu: {id do pedido, n: nível}
+    const fid=meus.filter(c=>c.fid).map(c=>[c.ref,c.fid]);
+    if(fid.length)r.fid=Object.fromEntries(fid);
     if(meus.length&&m.desfeitos?.length)r.desfeitos=m.desfeitos;
     // Fase de Bando: 1 se começou, 0 se não. Quem não está na Mesa fica sem resposta
     // compras que as fichas pediram: p ainda espera o Juiz, r ele já respondeu. vistos: os pedidos que já chegaram
@@ -488,7 +491,7 @@ const nuvem=(()=>{
       const compras=[la,aqui].filter(o=>o.compras?.[id]);
       const unicos=l=>[...new Map(l.map(x=>[x.id,x])).values()];
       // compras: null para quem não está na Mesa
-      return{passes:unicos([la,aqui].flatMap(o=>o.passes||[]).filter(x=>x.para===id)),bando:unicos(compras.flatMap(o=>o.bando||[]).filter(x=>x.ref!==id)),compras:compras.length?{p:compras.flatMap(o=>o.compras[id].p),r:compras.flatMap(o=>o.compras[id].r),v:compras.flatMap(o=>o.vistos||[])}:null,fase:la.fase?.[id]??aqui.fase?.[id],usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
+      return{passes:unicos([la,aqui].flatMap(o=>o.passes||[]).filter(x=>x.para===id)),bando:unicos(compras.flatMap(o=>o.bando||[]).filter(x=>x.ref!==id)),compras:compras.length?{p:compras.flatMap(o=>o.compras[id].p),r:compras.flatMap(o=>o.compras[id].r),v:compras.flatMap(o=>o.vistos||[])}:null,fase:la.fase?.[id]??aqui.fase?.[id],usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',fid:la.fid?.[id]||aqui.fid?.[id]||null,luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};

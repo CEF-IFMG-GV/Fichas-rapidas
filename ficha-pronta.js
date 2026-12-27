@@ -74,6 +74,18 @@ function acertarMontaria(){
   if(semMont===volta)gastoDoJuiz={ficha:atual,texto:volta?'O Juiz desfez: a montaria voltou para a ficha.':'O Juiz tirou a montaria da ficha.'};
   mudarNaSessao(()=>{semMont=!volta;montJuiz=pedido});
 }
+// O Juiz mudou a Fidelidade pela Mesa, ou desfez: a ficha acompanha, uma vez só por pedido
+function acertarFidelidade(){
+  const{fid:pedido,desfeitos}=nuvem.mesaDe(atual),i=fid.j.findIndex(x=>desfeitos.includes(x.id));let{n,p,j}=fid;
+  // desfeito: volta também a escolha que a queda tinha apagado
+  if(i>=0){const antes=j[i];n=antes.de;p=pontosAte(p.map((x,k)=>x??antes.p[k]),n);j=j.slice(0,i)}
+  const novo=pedido&&(pedido.k||'')===fid.k&&!desfeitos.includes(pedido.id)&&!j.some(x=>x.id===pedido.id);
+  // b: o nível mais baixo por onde passou, se o Juiz mudou mais de uma vez com a ficha fechada
+  if(novo){j=[...j,{id:pedido.id,de:n,p}];p=pontosAte(p,Math.min(n,pedido.b??n,pedido.n));n=pedido.n}
+  if(i<0&&!novo)return;
+  if(n!==fid.n&&!semMont)gastoDoJuiz={ficha:atual,texto:`${$('mnome').value.trim()||'A montaria'} ${n>fid.n?'subiu':'desceu'} para o nível ${n} de Fidelidade.`};
+  mudarNaSessao(()=>{fid=lerFid({n,p,j,k:fid.k})});
+}
 // fichas de antes guardavam o cavalo comprado na Mochila: ele sai de lá, sem mexer no dinheiro
 function tirarAnimais(){
   if(itens.some(x=>ANIMAIS.includes(x.nome)))mudarNaSessao(()=>{for(let i=itens.length-1;i>=0;i--)if(ANIMAIS.includes(itens[i].nome))animais.unshift(...itens.splice(i,1))});
@@ -108,7 +120,7 @@ function acertarCompras(){
       // para outro do bando: aqui só sai o dinheiro, e o item vai pela Mesa (passar.js)
       if(x.ok&&x.para)ganho=(centavos(ganho)-totalDe(x))/100;
       // montaria já com nome e pontos: vira a da ficha, se ele ainda não tem outra
-      else if(x.ok&&x.m&&semMont){$('mnome').value=x.m.n;mont[1]=x.m.r;mont[0]=x.m.p??3-x.m.r;semMont=false;montComprada=true;semCavalo=true;ganho=(centavos(ganho)-centavos(preco))/100}
+      else if(x.ok&&x.m&&semMont){$('mnome').value=x.m.n;mont[1]=x.m.r;mont[0]=x.m.p??3-x.m.r;semMont=false;montComprada=true;zerarFid();semCavalo=true;ganho=(centavos(ganho)-centavos(preco))/100}
       else if(x.ok)for(let i=0;i<(x.n||1);i++)listaDaCompra(x).push({nome,preco,...(x.arma?{dano:x.dano}:{esp:x.esp})});
       frases.push(`O Juiz ${x.ok?'confirmou a compra':'não deixou comprar'}: ${compraTxt(x)}.`);
     });
@@ -162,7 +174,7 @@ function abrirCompra(lista,x){
 // O Juiz atirou pelo personagem, ou desfez um ataque: acerta as balas e as bombas da ficha, uma vez só
 function acertarGastos(){
   if(!ler().some(x=>x.id===atual))return;
-  tirarAnimais();acertarMontaria();acertarCompras();acertarPasses();
+  tirarAnimais();acertarMontaria();acertarFidelidade();acertarCompras();acertarPasses();
   const{usos,desfeitos}=nuvem.mesaDe(atual),u=usoAtual(),tiros=Object.fromEntries(Object.entries(u.tiros).map(([k,v])=>[k,[...v]])),frases=[],saem=[],voltam=[],devolvidas={};
   let l=u.l||[],mudou=false;
   usos.filter(x=>!desfeitos.includes(x.id)&&!l.some(y=>y.id===x.id)).forEach(x=>{
@@ -365,7 +377,7 @@ function impedeDescanso(){
 }
 const impedeCura=cura=>semVidaAgora()?soLevantar():cura.acao?impedeAcao():cura.descanso?impedeDescanso():'';
 // quanto dá para curar agora
-function machucado(o){const u=usoAtual(),max={dano:calcCombate().vida,dor:5,montaria:semMont?0:6+mont[1]}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
+function machucado(o){const u=usoAtual(),max={dano:calcCombate().vida,dor:5,montaria:semMont?0:vidaDaMontaria()}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
 function usarItem(){
   const x=escolhidoGastar(),cura=x&&x[0]===itens&&curaDe(x[1].nome);
   if(!cura)return gastarItem(null);
@@ -574,49 +586,57 @@ function escolherArma(){
 }
 // a montaria pode chegar ou ir embora no meio da campanha, também com a criação bloqueada pela Mesa
 function trocarMontaria(sem){mudarNaSessao(()=>{semMont=sem});if(usoAtual().montaria)marcar({montaria:0})}
+// Potência e Resistência com − e +, como na criação. base: o que ela já tem. v: os pontos postos aqui, que esta função muda. total e fim (o que vem depois da conta) podem mudar: chame ver()
+function pontosDaMontaria(base,v,total,fim,aoMudar){
+  const caixa=peca('div'),resta=peca('p',null,'p'),linhas=[['Potência','Força e velocidade do animal'],['Resistência','Cada ponto: +1 de Vida da montaria']].map(([nome,desc],i)=>{
+    const d=peca('div',null,'l'),t=peca('div'),q=peca('output'),mexe=x=>()=>{v[i]+=x;ver();animar(q,'pulo');aoMudar()},menos=tecla('−',mexe(-1)),mais=tecla('+',mexe(1));
+    menos.setAttribute('aria-label','Tirar ponto de '+nome);mais.setAttribute('aria-label','Dar ponto a '+nome);
+    t.append(peca('b',nome),peca('small',desc));d.append(t,menos,q,mais);return{d,menos,q,mais};
+  });
+  const ver=()=>{const n=total()-soma(v);resta.textContent=`Pontos para distribuir: ${n}${n?fim():''}`;linhas.forEach((l,i)=>{l.q.textContent=base[i]+v[i];l.menos.disabled=!v[i];l.mais.disabled=n<1})};
+  resta.setAttribute('role','status');caixa.append(resta,...linhas.map(l=>l.d));ver();return{caixa,ver};
+}
 // comprado: a montaria que já foi paga na loja e só falta ganhar nome e pontos
 function novaMontaria(comprado){
-  const{d,corpo}=janela('pergunta',comprado?`${comprado.nome}: nome e pontos`:'Nova montaria'),nome=peca('input'),s=peca('select'),como=peca('select'),preco=peca('input'),rotulo=peca('label','Preço ($)'),dica=peca('p');
+  const{d,corpo}=janela('pergunta',comprado?`${comprado.nome}: nome e pontos`:'Nova montaria'),nome=peca('input'),v=[0,0],como=peca('select'),preco=peca('input'),rotulo=peca('label','Preço ($)'),dica=peca('p'),volta=peca('label',null,'marca'),mesma=peca('input'),antes=$('mnome').value.trim(),temAntes=!comprado&&!!antes&&(soma(mont)===3||montComprada);
+  // a montaria de antes, recuperada, volta com os pontos e a Fidelidade que tinha
+  mesma.type='checkbox';volta.append(mesma,`É ${antes}, de antes. Volta com os mesmos pontos e no nível ${fid.n} de Fidelidade.`);
+  const recuperou=()=>temAntes&&como.value==='g'&&mesma.checked;
   nome.maxLength=24;nome.placeholder='Nome da montaria';nome.setAttribute('aria-label','Nome da montaria');nome.value=comprado?'':$('mnome').value;
-  s.setAttribute('aria-label','Pontos da montaria');  como.setAttribute('aria-label','Como conseguiu');[['','Como conseguiu?'],['c','Comprando'],['r','Roubando'],['g','Ganhou, domou ou recuperou']].forEach(([v,x])=>como.add(new Option(x,v)));
+  como.setAttribute('aria-label','Como conseguiu');[['','Como conseguiu?'],['c','Comprando'],['r','Roubando'],['g','Ganhou, domou ou recuperou']].forEach(([v,x])=>como.add(new Option(x,v)));
   // comprada: o bando pode ter pagado por um animal mais fraco, com menos de 3 pontos
   const menos=()=>!!comprado||como.value==='c';
-  const porPontos=()=>{
-    const antes=s.value,l=total=>Array.from({length:total+1},(_,r)=>new Option(`Potência ${total-r}, Resistência ${r}`,`${total-r},${r}`)),grupo=(t,l)=>{const g=peca('optgroup');g.label=t;g.append(...l);return g};
-    s.replaceChildren(new Option(menos()?'Escolha os pontos, até 3':'Escolha os 3 pontos',''),...(menos()?[grupo('3 pontos',l(3)),grupo('2 pontos',l(2)),grupo('1 ponto',l(1)),grupo('Sem pontos',l(0))]:l(3)));
-    s.value=antes;if(s.selectedIndex<0)s.value='';
-  };
   if(comprado)como.value='g';
-  porPontos();if(soma(mont)===3&&!comprado)s.value=mont.join();
-  const pontos=()=>s.value.split(',').map(Number);
+  const pts=pontosDaMontaria([0,0],v,()=>3,()=>menos()?'. Comprada, pode ficar com menos de 3.':'',()=>conferir());
   preco.type='number';preco.min=0;preco.step='any';preco.inputMode='decimal';preco.value=precoHoje('Cavalo',CATALOGO.find(x=>x.nome==='Cavalo').preco);rotulo.append(preco);dica.setAttribute('role','status');
   const valor=()=>preco.value===''||!(+preco.value>=0)?null:+preco.value;
   const conferir=()=>{
-    const v=valor(),compra=como.value==='c',mesa=!!nuvem.mesaDe(atual).compras,falta=compra&&v!=null&&centavos(v)>centavos(dinheiroLivre());
-    rotulo.hidden=!compra;
-    dica.textContent=compra?v==null?'Escreva o preço.':falta?`O dinheiro não dá: ele tem ${livreTxt()}.`:`Ele tem ${livreTxt()} e fica com ${din((centavos(dinheiroLivre())-centavos(v))/100)}. É o preço da tabela para um cavalo: mude se o Juiz combinar outro.${mesa?' A montaria entra na ficha, e o dinheiro sai, quando o Juiz confirmar.':''}`
+    const grana=valor(),compra=como.value==='c',mesa=!!nuvem.mesaDe(atual).compras,falta=compra&&grana!=null&&centavos(grana)>centavos(dinheiroLivre());
+    rotulo.hidden=!compra;volta.hidden=!temAntes||como.value!=='g';nome.hidden=pts.caixa.hidden=recuperou();
+    dica.textContent=compra?grana==null?'Escreva o preço.':falta?`O dinheiro não dá: ele tem ${livreTxt()}.`:`Ele tem ${livreTxt()} e fica com ${din((centavos(dinheiroLivre())-centavos(grana))/100)}. É o preço da tabela para um cavalo: mude se o Juiz combinar outro.${mesa?' A montaria entra na ficha, e o dinheiro sai, quando o Juiz confirmar.':''}`
       :como.value==='r'?nuvem.mesaDe(atual).travada?'O Juiz recebe um aviso na Mesa e decide se alguém viu.':'Se ele não estiver na Mesa do Juiz, conte ao Juiz: roubo de cavalo é crime.':'';
-    por.disabled=!s.value||!como.value||compra&&(v==null||falta);por.textContent=compra&&mesa?'Pedir ao Juiz':'Pôr na ficha';
+    por.disabled=!recuperou()&&!menos()&&soma(v)<3||!como.value||compra&&(grana==null||falta);por.textContent=compra&&mesa?'Pedir ao Juiz':'Pôr na ficha';
   };
   const por=tecla('Pôr na ficha',()=>{
     conferir();if(por.disabled)return; // o dinheiro pode ter mudado com a janela aberta
     d.close();
     if(comprado&&(!semMont||!animais.includes(comprado)))return void($('uso-aviso').textContent='A ficha mudou. Tente de novo.');
+    if(recuperou())return trocarMontaria(false);
     // na Mesa do Juiz, a compra espera ele confirmar, como na loja
     if(como.value==='c'&&nuvem.mesaDe(atual).compras){
-      const x={nome:'Cavalo',preco:centavos(valor())/100,esp:0,m:{n:nome.value.trim(),p:pontos()[0],r:pontos()[1]}};
+      const x={nome:'Cavalo',preco:centavos(valor())/100,esp:0,m:{n:nome.value.trim(),p:v[0],r:v[1]}};
       if(comprar(animais,x)){desenhaPronta();$('uso-aviso').textContent=`Pedido enviado ao Juiz: ${compraTxt(x)}.`}
       return;
     }
     // sai da lista, e o dinheiro continua gasto
     if(comprado){animais.splice(animais.indexOf(comprado),1);ganho=(centavos(ganho)-centavos(comprado.preco))/100}
-    $('mnome').value=nome.value.trim();[mont[0],mont[1]]=pontos();montComprada=menos();
+    $('mnome').value=nome.value.trim();[mont[0],mont[1]]=v;montComprada=menos();zerarFid();
     if(como.value==='c')ganho=(centavos(ganho)-centavos(valor()))/100;
     trocarMontaria(false);
     if(como.value==='r')nuvem.atacar({id:novoId(),ref:atual,rouba:nome.value.trim()||'sem nome'});
   });
-  como.onchange=()=>{porPontos();conferir()};s.onchange=preco.oninput=conferir;conferir();
-  corpo.append(nome,...(comprado?[]:[como]),s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele. Comprado, ele pode ter menos de 3 pontos.'),...(comprado?[]:[rotulo,dica]),por,tecla('Cancelar',()=>d.close(),'sec'));
+  como.onchange=()=>{pts.ver();conferir()};preco.oninput=mesma.onchange=conferir;conferir();
+  corpo.append(nome,...(comprado?[]:[como,volta]),pts.caixa,...(comprado?[]:[rotulo,dica]),por,tecla('Cancelar',()=>d.close(),'sec'));
 }
 // o que ele comprou na loja e não é a montaria em uso
 function sairAnimal(x){
@@ -636,6 +656,30 @@ function linhasDeAnimais(){
     return[peca('p',semMont?`${x.nome} já comprado: falta dar nome e pontos.`:`${x.nome} de reserva, comprado na loja. Se ele ficar sem a montaria, dá para usar este.`,'p'),...(semMont?[b]:[]),s];
   });
 }
+// níveis já alcançados que dão ponto e ainda não têm Atributo escolhido
+const pontosFaltam=()=>PONTO_FID.map((v,i)=>i).filter(i=>fid.n>=PONTO_FID[i]&&fid.p[i]==null);
+function distribuirFid(nome){
+  const quais=pontosFaltam(),{d,corpo}=janela('pergunta',`${nome}: ${quais.length>1?'pontos':'ponto'} da Fidelidade`),v=[0,0];
+  const conferir=()=>{ok.disabled=soma(v)<quais.length},ok=tecla('Confirmar',()=>{
+    d.close();
+    // o Juiz pode ter mudado o nível com a janela aberta
+    if(pontosFaltam().join()!==quais.join())return void($('uso-aviso').textContent='A ficha mudou. Tente de novo.');
+    mudarNaSessao(()=>{const p=[...fid.p];quais.forEach((i,k)=>{p[i]=k<v[0]?0:1});fid={...fid,p}});
+  });
+  corpo.append(pontosDaMontaria(montAgora(),v,()=>quais.length,()=>'',conferir).caixa,peca('p','Depois de confirmar, só dá para trocar se o nível cair e subir de novo.'),ok,tecla('Cancelar',()=>d.close(),'sec'));conferir();
+}
+// O nível de Fidelidade, o que ele dá e os pontos a escolher. Na Mesa, quem muda o nível é o Juiz (sessao.js)
+function blocoFidelidade(nome,medidor){
+  const mudar=n=>mudarNaSessao(()=>{fid={...fid,n,p:pontosAte(fid.p,n)}}),texto=`Fidelidade: nível ${fid.n} de 5`,naMesa=!!nuvem.mesaDe(atual).compras,ganhou=[],falta=[];
+  FIDELIDADE.slice(0,fid.n+1).forEach((t,v)=>{
+    const i=PONTO_FID.indexOf(v);if(!v&&fid.n)return;
+    if(i<0)return ganhou.push(peca('p',t));
+    if(fid.p[i]!=null)return ganhou.push(peca('p',`+1 em ${NOMES_MONT[fid.p[i]]}, pelo nível ${v}.`));
+    falta.push(v);
+  });
+  return[naMesa?peca('b',texto):medidor('Fidelidade',texto,5,5-fid.n,'escudo',()=>mudar(fid.n-1),()=>mudar(fid.n+1),fid.n>0,fid.n<5),...(falta.length?[peca('p',`${nome} ganhou ${falta.length>1?'2 pontos':'1 ponto'} pela Fidelidade.`,'p'),tecla(falta.length>1?'Distribuir os pontos':'Distribuir o ponto',()=>distribuirFid(nome))]:[]),...ganhou,
+    peca('small',(naMesa?'No fim da sessão, o Juiz decide se ela sobe. ':'O Juiz decide no fim da sessão: ela sobe com cuidado e façanhas juntos, e cai com maus-tratos. ')+(fid.n<5?`No nível ${fid.n+1}: ${FIDELIDADE[fid.n+1]}`:''))];
+}
 function desenhaPronta(){
   if(acertarValete())return; // já redesenhou
   const e=efetivo(),c=calcCombate(),u=usoAtual(),caixa=$('fim');
@@ -643,7 +687,7 @@ function desenhaPronta(){
   manterAcesa(etapa===6&&!!nuvem.mesaDe(atual).luta);
   const el=(tag,texto,classe)=>{const x=document.createElement(tag);if(texto!=null)x.textContent=texto;if(classe)x.className=classe;return x};
   const limite=entre,luta=nuvem.mesaDe(atual).luta,j=doJuizAgora();
-  const dano=limite(u.dano,c.vida),dor=limite(u.dor,5),vidaMont=6+mont[1],danoMont=semMont?0:limite(u.montaria,vidaMont);
+  const dano=limite(u.dano,c.vida),dor=limite(u.dor,5),vidaMont=vidaDaMontaria(),danoMont=semMont?0:limite(u.montaria,vidaMont);
   // rótulo, círculos e os botões − e +
   // desenho cheio é o que resta. Só na Dor o cheio é o que já riscou
   function medidor(rotulo,texto,total,riscados,classe,menos,mais,podeMenos,podeMais){
@@ -780,8 +824,8 @@ function desenhaPronta(){
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
   const topo=[titulo],lado=[combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco,...bolsa,...(armas.length?[botao('Passar uma arma para o bando',()=>passarItens(),'sec')]:[]))],partes=[
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
-    semMont?quadro('Montaria',el('p','Nenhuma.'),...pedidosDeCompra().filter(x=>!x.para&&ANIMAIS.includes(x.nome)).map(x=>el('p',`Esperando o Juiz confirmar: ${compraTxt(x)}.`,'p')),botao('Conseguiu uma montaria',()=>novaMontaria(),'sec'),...linhasDeAnimais()):quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
-      medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0),
+    semMont?quadro('Montaria',el('p','Nenhuma.'),...pedidosDeCompra().filter(x=>!x.para&&ANIMAIS.includes(x.nome)).map(x=>el('p',`Esperando o Juiz confirmar: ${compraTxt(x)}.`,'p')),botao('Conseguiu uma montaria',()=>novaMontaria(),'sec'),...linhasDeAnimais()):quadro('Montaria',el('p',`${montaria}. Potência ${montAgora()[0]}, Resistência ${montAgora()[1]}.`),
+      medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0),...blocoFidelidade(montaria,medidor),
       botao('Ficou sem a montaria',()=>perguntar('Ficou sem a montaria?',`${montaria} sai da ficha. O que ele comprou continua na mochila.`,'Tirar da ficha',()=>trocarMontaria(true)),'sec'),...linhasDeAnimais()),
     quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,...(armas.length||itens.length?[botao('Passar para o bando',()=>passarItens(),'sec')]:[]),...linhasSaindo(),...linhasDeCompra(),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.${ocupado()>10.001?' Passou do limite: use, venda ou tire algo.':postas.some(x=>x.segura)?' Está cheia: a arma sem lugar fica na mão dele.':''}`,ocupado()>10.001?'p':''))];
   const t=trilhaAtual();

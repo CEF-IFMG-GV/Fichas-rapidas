@@ -33,7 +33,7 @@ function conferirEnsino(){
   const t=pjs().filter(c=>c.ensinou&&aprendeu(c)).map(c=>c.id).join();
   if(t!==aprenderam){aprenderam=t;deFora(()=>trocar($('ensinar'),pjs().map(desenhaEnsino)))}
 }
-nuvem.aoMudarGrupo=()=>{conferirEnsino();desenhaSalvos();desenhaMarcas();atualizarFicha()};
+nuvem.aoMudarGrupo=()=>{conferirEnsino();deFora(desenhaFidelidade);desenhaSalvos();desenhaMarcas();atualizarFicha()};
 // combate começado antes de existir o ataque pela ficha
 function garantirLuta(){if(mesa.rodada&&!mesa.luta){mesa.luta=novoId();salvar()}}
 // a ficha pode estar aberta em outra aba deste aparelho
@@ -227,6 +227,22 @@ function desenhaXp(c){
   d.append(campoNumero('Corrigir o XP total',total,0,999,v=>{c.xp=v}));
   return d;
 }
+// Fidelidade das montarias (pág. 51). O nível fica na ficha do jogador: o Juiz manda, e ela obedece quando receber
+function fidDe(c){
+  const f=lerFid(acharFicha(c.ref).p.fid),volta=f.j.find(x=>mesa.desfeitos?.includes(x.id)),falta=!!c.fid&&(c.fid.k||'')===f.k&&!f.j.some(x=>x.id===c.fid.id);
+  const n=falta?c.fid.n:volta?volta.de:f.n;
+  // b: o nível mais baixo desde a última vez que a ficha recebeu
+  return{n,k:f.k,b:falta?c.fid.b??n:n,falta:falta||!!volta};
+}
+function desenhaFidelidade(){
+  const l=pjs().filter(temMontaria);$('sec-fid').hidden=!l.length;
+  trocar($('fidelidade'),l.map(c=>{
+    const{n,b,k,falta}=fidDe(c),nome=String(acharFicha(c.ref).p.mnome||'').trim().slice(0,24)||'Montaria sem nome',d=el('div',null,'medida'),t=el('div');d.dataset.id=c.id;
+    const por=(sinal,v,pode)=>{const x=botao(sinal,()=>mudar(()=>{c.fid={id:novoId(),n:v,b:Math.min(v,b),k};return`${nome}, de ${c.nome}, ${v>n?'subiu':'desceu'} para o nível ${v} de Fidelidade. ${FIDELIDADE[v]}`}),'sec');x.disabled=!pode;x.setAttribute('aria-label',`${v>n?'Subir':'Descer'} a Fidelidade de ${nome}, de ${c.nome}`);return x};
+    t.append(el('b',`${nome}, de ${c.nome}: nível ${n}`),el('small',FIDELIDADE[n]+(falta?' Vai mudar na ficha quando o jogador abrir com internet.':'')));
+    d.append(t,por('−',n-1,n>0),por('+',n+1,n<5));return d;
+  }));
+}
 // O Juiz libera, e na ficha do jogador aparece o botão para aprender (ficha-pronta.js). O link é para quem não está na mesa pelo código
 const aprendeu=c=>temSoNpc(acharFicha(c.ref)?.p);
 const linkEnsina=c=>new URL('sacramento.html',location.href).href.split('#')[0]+'#ensina='+codificar({id:c.ref,nome:c.nome,hab:SO_NPC});
@@ -291,7 +307,7 @@ function desenhaSessao(){
   $('sem-npc').hidden=!!mesa.npcs.length;
   trocar($('npcs'),mesa.npcs.map(desenhaNpc));
   $('npcs-combate').replaceChildren(...(mesa.npcs.length?[el('h3','Guardados'),...mesa.npcs.map(x=>botao(x.nome+(x.q>1?` (${x.q})`:''),()=>porNpc(x),'sec')),el('h3','Novo')]:[]));
-  trocar($('xp'),l.map(desenhaXp));
+  trocar($('xp'),l.map(desenhaXp));desenhaFidelidade();
   $('fim-sessao').textContent=`Encerrar a sessão ${mesa.sessao}`;
 }
 $('fim-sessao').onclick=()=>perguntar(`Encerrar a sessão ${mesa.sessao}?`,(mesa.rodada?'O combate ainda está acontecendo, e continua depois. ':'')+'Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. Confira antes as respostas de cada personagem.','Encerrar a sessão',()=>mudar(()=>{

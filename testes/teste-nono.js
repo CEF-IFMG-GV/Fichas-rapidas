@@ -1,6 +1,8 @@
 // Nono diagnóstico: itens que sumiam, dinheiro negativo, montaria fora da Mochila, pedidos ao Juiz, armas iguais, 0 de Vida e arma segurada na mão
 const {chromium,devices}=require('playwright'),assert=require('assert');
 const U='http://localhost:8081/',F=process.env.FOTOS;
+// põe os pontos da montaria na janela aberta com − e +, e o botão que confirma
+const pontosMont=async(p,...q)=>{for(const[i,x]of['Potência','Resistência'].entries())for(let k=0;k<q[i];k++)await p.click(`#pergunta [aria-label="Dar ponto a ${x}"]`)},simMont='#pergunta button:text-matches("^(Pôr na ficha|Pedir ao Juiz|Confirmar)$")';
 (async()=>{
 const b=await chromium.launch(),errs=[];let ruins=0;
 const ap=async()=>{const p=await(await b.newContext({...devices['iPhone 13'],serviceWorkers:'block',reducedMotion:'reduce'})).newPage();p.setDefaultTimeout(9000);p.on('pageerror',e=>errs.push(e.message));return p};
@@ -31,7 +33,7 @@ await caso('montaria nunca fica na Mochila',async()=>{
   await p.reload();assert.deepEqual(await p.evaluate(()=>[itens.length,animais.length,sobraGrana()]),[1,1,349]);await quadro(p,'Montaria').scrollIntoViewIfNeeded();await foto(p,'animal');
   // comprar na loja leva para a Montaria
   await p.evaluate(()=>{naLoja=[];comprar(animais,{nome:'Mula ou burrico',preco:100,esp:0});naLoja=null;desenha()});assert.deepEqual(await p.evaluate(()=>[itens.length,animais.length,sobraGrana()]),[1,2,249]);
-  await quadro(p,'Montaria').getByRole('button',{name:'Dar nome e pontos'}).first().click();await p.fill('#pergunta input','Raio');await p.selectOption('[aria-label="Pontos da montaria"]','2,1');await p.click('#pergunta button >> nth=0');
+  await quadro(p,'Montaria').getByRole('button',{name:'Dar nome e pontos'}).first().click();await p.fill('#pergunta input','Raio');await pontosMont(p,2,1);await p.click(simMont);
   assert.match(await quadro(p,'Montaria').textContent(),/Raio.*Mula ou burrico de reserva/s);assert.equal(await p.evaluate(()=>sobraGrana()),249);
   await quadro(p,'Montaria').getByText('Vendeu ou perdeu').click();await foto(p,'vendeu-animal');await p.fill('#pergunta input','40');await p.click('#pergunta button >> nth=0');assert.deepEqual(await p.evaluate(()=>[animais.length,sobraGrana()]),[0,289]);
   // escrito à mão, manda para a lista. Na criação, não se compra
@@ -108,7 +110,7 @@ await caso('tirar da Mesa e pôr de volta: o pedido volta',async()=>{
 });
 await caso('o Juiz desfaz a compra do cavalo que já tem nome',async()=>{
   const m=await mesa({ganho:200});await m.A.evaluate(()=>{naLoja=[];comprar(animais,{nome:'Cavalo',preco:250,esp:0});naLoja=null;desenha()});await m.J.waitForSelector('#compra[open]');await m.J.waitForTimeout(600);await m.J.click('#compra button >> nth=0');
-  await m.A.waitForFunction(()=>animais.length===1&&!itens.length);await quadro(m.A,'Montaria').getByRole('button',{name:'Dar nome e pontos'}).click();await m.A.fill('#pergunta input','Raio');await m.A.selectOption('[aria-label="Pontos da montaria"]','2,1');await m.A.click('#pergunta button >> nth=0');
+  await m.A.waitForFunction(()=>animais.length===1&&!itens.length);await quadro(m.A,'Montaria').getByRole('button',{name:'Dar nome e pontos'}).click();await m.A.fill('#pergunta input','Raio');await pontosMont(m.A,2,1);await m.A.click(simMont);
   assert.deepEqual(await m.A.evaluate(()=>[semMont,sobraGrana()]),[false,150]);await m.J.click('#desfazer');await m.A.waitForFunction(()=>semMont&&sobraGrana()===400);
 });
 assert.deepEqual(errs,[]);await b.close();process.exit(ruins?1:0)})().catch(e=>{console.error(e);process.exit(1)});

@@ -8,7 +8,7 @@ function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou
 const achados=[];
 const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&nuvem.idCerto(x.id)).map(({id,nome})=>({id,nome}));
 const armaAchada=nome=>{const{dano}=ARMAS.find(x=>x.nome===nome);return{nome,preco:0,dano}};
-const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,animais:animais.length?animais:undefined,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined,montComprada:montComprada||undefined,montJuiz:montJuiz||undefined,compradas:compradas.length?compradas:undefined,passando:passando.length?passando:undefined,recebidos:recebidos.length?recebidos:undefined});
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,animais:animais.length?animais:undefined,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined,montComprada:montComprada||undefined,montJuiz:montJuiz||undefined,fid:fid.n||fid.k||fid.j.length||fid.p.some(x=>x!=null)?fid:undefined,compradas:compradas.length?compradas:undefined,passando:passando.length?passando:undefined,recebidos:recebidos.length?recebidos:undefined});
 // a trilha é editada em trilha.html: vale a que está salva
 function trilhaAtual(){const p=ler().find(x=>x.id===atual);return p?conferirTrilha(p.trilha):trilhaLida}
 
@@ -27,7 +27,7 @@ function carregar(d,soLer){
   resto=3;mont.forEach((_,i)=>{mont[i]=int(lista(d.mont)[i],resto);resto-=mont[i]});
   semMont=d.semMont===true||!('mont' in d); // ficha salva antes desta opção tem montaria
   montComprada=d.montComprada===true;
-  montJuiz=nuvem.idCerto(d.montJuiz)?d.montJuiz:'';
+  montJuiz=nuvem.idCerto(d.montJuiz)?d.montJuiz:'';fid=lerFid(d.fid);
   compradas=lista(d.compradas).filter(x=>nuvem.idCerto(x?.id)).slice(-40).map(x=>({id:x.id,...(x.nome&&{nome:txt(x.nome,90),preco:num(x.preco),...(x.n>1&&{n:int(x.n,20)}),...(x.para&&{para:1,pn:txt(x.pn,30)})})}));lerPasses(d);
   armas.splice(0,armas.length,...lista(d.armas).slice(0,MAX_ARMAS).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30),...(x.g&&{g:x.g===2?2:1})})));
   itens.splice(0,itens.length,...lista(d.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
