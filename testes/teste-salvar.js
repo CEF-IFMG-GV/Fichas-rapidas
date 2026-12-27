@@ -22,7 +22,7 @@ await p.click('#novo');assert.equal((await guardadas(p)).length,1);await p.fill(
 await p.evaluate(x=>{const l=ler();l.push(x);localStorage.setItem(CHAVE,JSON.stringify(l))},h('heroi11111','Tonho',{itens:[{nome:'Cânfora (pasta)',preco:30,esp:.5}]}));await p.goto(U+'sacramento.html#abre=heroi11111');const antes=JSON.stringify(await guardadas(p));await p.reload();assert.equal(JSON.stringify(await guardadas(p)),antes);
 // subida de nível pela metade
 await p.evaluate(()=>{$('menu-evolucao').open=true});await p.click('text=Subir para o nível 2');const nv=await p.evaluate(()=>{const s=document.querySelector('#evo select');if(s){s.selectedIndex=1;s.onchange()}return JSON.stringify(nova)});await p.reload();
-assert.equal(await p.evaluate(()=>JSON.stringify(nova)),nv);assert(await p.locator('text=Confirmar nível 2').count());await foto(p,'s-nivel');await p.click('#evo >> text=Cancelar');assert.equal((await guardadas(p)).find(x=>x.id==='heroi11111').subindo,undefined);
+assert.equal(await p.evaluate(()=>JSON.stringify(nova)),nv);assert(await p.locator('.pe-nivel').count());await foto(p,'s-nivel');await p.click('#evo >> text=Cancelar');assert.equal((await guardadas(p)).find(x=>x.id==='heroi11111').subindo,undefined);
 // dinheiro e proteção também
 await p.evaluate(()=>mudarNaSessao(()=>{ganho=77}));assert.equal((await guardadas(p)).find(x=>x.id==='heroi11111').ganho,77);assert(await p.isHidden('#desfazer'));
 // link de uma ficha que já está salva: botões claros, e Esc não troca nada

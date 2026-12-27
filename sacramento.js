@@ -61,10 +61,42 @@ function desenha(){
   $('volta').hidden=!etapa||(travada&&!naLoja);$('volta').textContent=naLoja?'Voltar para a ficha':etapa===6?'Editar a criação':'Etapa anterior';
   $('trava').hidden=!travada||!!naLoja;
   $('prox').hidden=etapa===6;
-  $('prox').disabled=falta[etapa]||false;
+  $('prox').disabled=falta[etapa]||false;$('prox').textContent=falta[etapa]?oQueFalta(sa,sn):'Continuar';
   desenhaPassos(falta);desenhaCombate();
   guardarFicha();
 }
+// no lugar de "Continuar", o que ainda falta nesta etapa
+function oQueFalta(sa,sn){
+  const pontos=q=>q===1?'Falta 1 ponto':`Faltam ${q} pontos`,h=habs.filter(Boolean).length;
+  return[()=>'Falta o nome',()=>atrDemais().length?`Tire pontos: máximo ${MAX_ATR}`:pontos(sa),()=>pontos(sn),()=>h?'Falta 1 habilidade':'Faltam 2 habilidades',()=>pontos(3-soma(mont)),
+    ()=>sobraGrana()<0?'Falta dinheiro':qtdArmas()>3?'Armas demais':'Mochila cheia demais'][etapa]();
+}
+// "Voltar" do celular: cada etapa e a loja entram no histórico, e voltar desfaz um passo em vez de sair da ficha.
+// O estado guarda a ficha (f), a etapa (e), as etapas que estão embaixo (p) e se é a loja (l)
+const lugarAgora=()=>history.state?.f===atual?history.state:{f:atual,e:etapa,p:[]};
+let voltando=0; // voltas pedidas pelo próprio site: a tela já mudou
+const voltarNoHistorico=q=>{voltando++;history.go(-q)};
+function avancarNoHistorico(e,l){
+  const x=lugarAgora();history.replaceState(x,'');
+  history.pushState({f:atual,e,p:[...x.p,x.e],...(l&&{l:1})},'');
+}
+function guardarLugar(i,edita){
+  const x=lugarAgora(),onde=x.p.lastIndexOf(i);
+  // a ficha ficou pronta: as etapas saem de baixo dela
+  if(i===6&&x.p.length)return voltarNoHistorico(x.p.length-Math.max(0,x.p.indexOf(6)));
+  if(onde>=0)return voltarNoHistorico(x.p.length-onde);
+  if(i>x.e||edita)return avancarNoHistorico(i);
+  history.replaceState({...x,e:i},'');
+}
+addEventListener('popstate',e=>{
+  if(voltando){voltando--;history.replaceState({...lugarAgora(),e:etapa},'');return}
+  const x=e.state;if(!x?.f)return;
+  if(x.f!==atual)return history.back(); // etapas de outro personagem
+  if(naLoja)return sairDaLoja();
+  if(x.l||x.e===etapa||etapa===6)return;
+  mostrarEtapa(travada?6:x.e);
+});
+function sairDaLoja(){naLoja=null;desenha();$('menu-itens').scrollIntoView()}
 // barras do alto: mostram onde está e levam a qualquer etapa já liberada
 function desenhaPassos(falta){
   const pronta=etapa===6,ate=falta.indexOf(true);
@@ -76,7 +108,8 @@ function desenhaPassos(falta){
     b.disabled=ate>=0&&i>ate;b.onclick=()=>irPara(i);return b;
   }));
 }
-function irPara(i){
+function irPara(i,edita){guardarLugar(i,edita);mostrarEtapa(i)}
+function mostrarEtapa(i){
   const ida=i>etapa;etapa=i;desenha();if(ler().some(x=>x.id===atual))gravarFicha();scrollTo(0,0); // a etapa também fica salva
   animar(document.querySelectorAll('section')[i],ida?'vemDaDireita':'vemDaEsquerda');
   animar(document.querySelector('#passo-barras .aqui'),'cresce');
@@ -84,11 +117,11 @@ function irPara(i){
 $('nome').oninput=desenha;
 $('prox').onclick=()=>irPara(etapa+1);
 $('volta').onclick=()=>{
-  if(naLoja){naLoja=null;desenha();$('menu-itens').scrollIntoView();return}
+  if(naLoja){if(history.state?.l)voltarNoHistorico(1);return sairDaLoja()}
   if(etapa<6)return irPara(etapa-1);
-  perguntar('Editar a criação?','Isto muda a ficha original: atributos, antecedentes, habilidades, montaria e a compra inicial. Para comprar, usar ou vender algo durante a campanha, use "Itens e dinheiro".','Editar a criação',()=>irPara(5));
+  perguntar('Editar a criação?','Isto muda a ficha original: atributos, antecedentes, habilidades, montaria e a compra inicial. Para comprar, usar ou vender algo durante a campanha, use "Itens e dinheiro".','Editar a criação',()=>irPara(5,true));
 };
-$('loja-abrir').onclick=()=>{naLoja=[];desenha();scrollTo(0,0)};
+$('loja-abrir').onclick=()=>{naLoja=[];avancarNoHistorico(6,true);desenha();scrollTo(0,0)};
 
 // A ficha oficial só tem 6 círculos de Vida impressos: copia o desenho deles para cada Vida a mais
 async function circulosDeVida(doc,vida){

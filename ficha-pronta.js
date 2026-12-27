@@ -150,22 +150,27 @@ const paraGastar=()=>[...agrupar(armas,x=>x.nome+'|'+x.preco).map(g=>[armas,g]),
 let gastarSugerido=null;
 function desenhaGastar(){
   const l=paraGastar(),s=$('gastaritem'),antes=s.value;
-  $('gastar').hidden=!l.length;
-  s.replaceChildren(new Option('Qual item?',''),...l.map(([lista,g])=>new Option(comQtd(g),(lista===armas?'a|':'i|')+g.nome+'|'+g.preco)));
+  $('gastar').hidden=$('vender').hidden=!l.length;
+  const v=$('vendaritem'),vendia=v.value;
+  [s,v].forEach(x=>x.replaceChildren(new Option('Qual item?',''),...l.map(([lista,g])=>new Option(comQtd(g),(lista===armas?'a|':'i|')+g.nome+'|'+g.preco))));
   s.value=antes;if(s.selectedIndex<0)s.value='';
-  if(gastarSugerido!==s.value)sugerirVenda();
+  v.value=vendia;if(v.selectedIndex<0)v.value='';
+  sugerirUso();if(gastarSugerido!==v.value)sugerirVenda();
 }
-function escolhidoGastar(){
-  const v=$('gastaritem').value;
+function escolhidoGastar(qual='gastaritem'){
+  const v=$(qual).value;
   return paraGastar().find(([lista,g])=>(lista===armas?'a|':'i|')+g.nome+'|'+g.preco===v);
 }
-function sugerirVenda(){
-  const x=escolhidoGastar();gastarSugerido=$('gastaritem').value;
-  $('usei').disabled=$('vendi').disabled=!x;$('venda').value='';$('vendadica').textContent='';
+function sugerirUso(){
+  const x=escolhidoGastar();$('usei').disabled=!x;
   const cura=x&&x[0]===itens&&curaDe(x[1].nome);
   $('curadica').textContent=cura?cura.texto:'';
   $('usei').textContent=cura?(cura.nao?'Carta preta: curou':'Usei para curar'):'Usei ou perdi';
   $('perdi').hidden=!cura;$('perdi').textContent=cura?.nao||'Perdi ou dei, sem curar';
+}
+function sugerirVenda(){
+  const x=escolhidoGastar('vendaritem');gastarSugerido=$('vendaritem').value;
+  $('vendi').disabled=!x;$('venda').value='';$('vendadica').textContent='';
   if(!x)return;
   const nome=x[1].nome,c=lerCaixa(nome),cheia=c&&CATALOGO.find(y=>lerCaixa(y.nome)?.tipo===c.tipo);
   // caixa aberta vale pelas balas que sobraram
@@ -212,11 +217,26 @@ function tirarDaFicha([lista,g],venda){
   if(tiros)marcar({tiros:{...usoAtual().tiros,[g.nome]:tiros.filter((_,j)=>j!==k)}});
 }
 function gastarItem(venda){
-  const x=escolhidoGastar();if(!x)return;
+  const usa=venda==null,x=escolhidoGastar(usa?'gastaritem':'vendaritem');if(!x)return;
   const g=x[1];tirarDaFicha(x,venda);
-  $('gastaraviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.`;
+  $(usa?'gastaraviso':'venderaviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.`;
 }
-$('gastaritem').onchange=()=>{sugerirVenda();$('gastaraviso').textContent=''};
+$('gastaritem').onchange=()=>{sugerirUso();$('gastaraviso').textContent=''};
+$('vendaritem').onchange=()=>{sugerirVenda();$('venderaviso').textContent=''};
+// Tocar em um item da Mochila: escolhe o mesmo item em "Usar um item" e usa por lá
+function abrirItem(nome,chave){
+  const s=$('gastaritem');s.value=chave;if(!s.value)return;
+  s.onchange();
+  const{d,corpo}=janela('item-mochila',nome),cura=$('curadica').textContent,caixa=lerCaixa(chave.split('|')[1]);
+  const vai=id=>()=>{d.close();if($('gastaritem').value!==chave)return;$(id).click()};
+  if(cura)corpo.append(peca('p',cura));
+  corpo.append(peca('small',caixa?'A munição sai sozinha quando você toca em "Recarregar". Toque abaixo só se perdeu ou deu.':cura?'':'Ele sai da ficha, e o dinheiro não muda.'),
+    tecla(caixa?'Perdi ou dei':$('usei').textContent,vai('usei')));
+  if(!$('perdi').hidden)corpo.append(tecla($('perdi').textContent,vai('perdi'),'sec'));
+  corpo.append(tecla('Cancelar',()=>d.close(),'sec'));
+}
+// o que aconteceu com o item também aparece na Mochila
+new MutationObserver(()=>{const m=$('mochila-aviso');if(m)m.textContent=$('gastaraviso').textContent}).observe($('gastaraviso'),{childList:true});
 $('usei').onclick=usarItem;
 $('perdi').onclick=()=>{
   const x=escolhidoGastar(),veneno=x&&curaDe(x[1].nome)?.nao;
@@ -224,7 +244,7 @@ $('perdi').onclick=()=>{
 };
 $('vendi').onclick=()=>{
   const v=$('venda').value;
-  if(v===''||!(+v>=0))return $('gastaraviso').textContent='Diga por quanto vendeu.';
+  if(v===''||!(+v>=0))return $('venderaviso').textContent='Diga por quanto vendeu.';
   gastarItem(Math.min(1e6,centavos(+v)/100));
 };
 // Mudanças permanentes
@@ -343,9 +363,9 @@ function desenhaPronta(){
   const aviso=el('p',null,'p');aviso.id='uso-aviso';aviso.setAttribute('role','status');
   const numeros=el('div',null,'numeros');
   [['Defesa',luta?.defesa??c.defesa],['Movimentos',luta?`${resta(luta).mov} de ${luta.mov[1]}`:c.mov],['Ações',luta?`${resta(luta).acoes} de ${luta.acoes[1]}`:c.acao],['Dinheiro',din(sobraGrana())]].forEach(([t,v])=>{const d=el('div');d.append(el('b',v),el('span',t));numeros.append(d)});
-  const carta=blocoCarta(),combate=quadro('Em combate',...(carta?[carta]:[]),numeros,
+  const carta=blocoCarta(),combate=quadro('Em combate',numeros,
     medidor('Vida',`Vida: ${c.vida-dano} de ${c.vida}`,c.vida,dano,'vida',()=>ferir(1),()=>ferir(-1),dano<c.vida,dano>0),
-    medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>{const{dor,junto}=vidaAgora();marcar({dor:Math.max(0,dor-1)},junto.trim())},doer,dor>0,dano<c.vida),aviso);
+    medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>{const{dor,junto}=vidaAgora();marcar({dor:Math.max(0,dor-1)},junto.trim())},doer,dor>0,dano<c.vida),aviso,...(carta?[carta]:[]));
   combate.classList.add('em-luta');
   // em combate na Mesa: penalidades, cobertura e se o último ataque chegou
   if(luta){
@@ -411,15 +431,17 @@ function desenhaPronta(){
   ataquesAgora.push({nome:DESARMADO,info:`Dano ${forte} Dor`,pode:true,ir:bater});
   const listaHabs=[...new Set(e.habs)].map(h=>{const d=el('p'),v=e.habs.filter(x=>x===h).length;d.append(el('b',v>1?`${h} (${v} vezes)`:h),el('br'),HAB.find(x=>x[0]===h)[1]);return d});
   if(e.habs.includes('Sorte dos covardes')&&(e.a[2]>1||e.n[7]>2))listaHabs.push(el('p','Atenção: Sorte dos covardes deixou de funcionar (Intelecto acima de 1 ou Violência acima de 2).','p'));
-  const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
+  const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>botao(comQtd(x)+(x.onde?` (${x.onde})`:''),()=>abrirItem(x.nome,'i|'+x.nome+'|'+x.preco),'sec'));
+  const mochila=el('div',null,'na-mochila'),mochilaAviso=el('p',$('gastaraviso').textContent,'p');mochila.append(...guardados);mochilaAviso.id='mochila-aviso';mochilaAviso.setAttribute('role','status');
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
   const topo=[titulo],lado=[combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco)],partes=[
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
     quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
       medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0)),
-    quadro('Mochila',el('p',guardados.length?guardados.join(', ')+'.':'Vazia.'),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.`))];
+    quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,el('p',`${linhasOcupadas()} de 10 linhas ocupadas.`))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
+  else{const a=el('a','Escolher uma trilha','b sec');a.href='trilha.html#'+atual;partes.push(quadro('Trilha de Redenção',el('p','São os 6 passos da história dele. '+PREMIO),a))}
   // o Juiz liberou: um toque põe a habilidade na ficha
   if(nuvem.mesaDe(atual).ensina&&!todasHabs().includes(SO_NPC))topo.push(quadro(`Um NPC ensinou ${SO_NPC}`,el('p',HAB.find(x=>x[0]===SO_NPC)[1]),botao('Atualizar a ficha',()=>{
     mudarNaSessao(()=>{if(!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)});

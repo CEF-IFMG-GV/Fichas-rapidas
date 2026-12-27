@@ -779,6 +779,8 @@ function desenha(){
   mais.querySelector('summary').hidden=!luta;lutava=luta;
   $('rodada').hidden=!mesa.rodada;
   $('encerrar').hidden=$('notaenc').hidden=!l.length;
+  // antes do combate não há o que encerrar: o mesmo botão desfaz a preparação
+  $('encerrar').textContent=luta?'Encerrar combate':'Desmontar o combate';document.body.classList.toggle('lutando',luta);
   trocar($('ordem'),l.map(desenhaCombatente));
   $('aviso').textContent='';
   desenhaAgrupar();desenhaNomes();
@@ -869,7 +871,7 @@ function npcDoFormulario(){
 ['npcnome','qtd','especial','emgrupo','npcnomes'].forEach(id=>$(id).addEventListener('input',desenhaNomes));
 $('addnpcb').onclick=()=>porNpc(npcDoFormulario());
 $('guardar').onclick=()=>guardarNpc(npcDoFormulario());
-$('encerrar').onclick=()=>perguntar('Encerrar o combate?','Os NPCs saem da mesa, e as cartas de Iniciativa e as penalidades somem. Os personagens ficam com a Vida, a Dor e as Cartas de Sina que têm.','Encerrar o combate',()=>mudar(()=>{
+$('encerrar').onclick=()=>perguntar(mesa.rodada?'Encerrar o combate?':'Desmontar o combate?','Os NPCs saem da mesa, e as cartas de Iniciativa e as penalidades somem. Os personagens ficam com a Vida, a Dor e as Cartas de Sina que têm.',mesa.rodada?'Encerrar o combate':'Desmontar',()=>mudar(()=>{
   mesa.lista=mesa.lista.filter(c=>c.tipo==='pj');
   mesa.lista.forEach(c=>{
     const caiu=semVida(c,c.membros[0]);

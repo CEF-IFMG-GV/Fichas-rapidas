@@ -199,5 +199,5 @@ $('mesa-arquivo').onchange=async()=>{
     }
   });
 };
-addEventListener('hashchange',()=>{desenha();scrollTo(0,0)});
+addEventListener('hashchange',()=>{desenha();scrollTo(0,0);if(noMapa())document.querySelector('.barra').scrollIntoView()});
 abertosSessao.add('nota'+mesa.sessao);

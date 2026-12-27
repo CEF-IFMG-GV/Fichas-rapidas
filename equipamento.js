@@ -187,7 +187,7 @@ function listar(id,lista){
 // Depois da criação: dinheiro das sessões e armas especiais, só nas cidades do livro
 function desenhaEspeciais(){
   const excesso=ocupado()>10.001||qtdArmas()>3;
-  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${linhasOcupadas()} de 10 linhas.${excesso?' Passou do limite: use, venda ou tire algo em "Usar ou vender um item".':''}`;
+  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${linhasOcupadas()} de 10 linhas.${excesso?' Passou do limite: use, venda ou tire algo em "Itens e dinheiro".':''}`;
   if(document.activeElement!==$('dinheiro'))$('dinheiro').value=sobraGrana();
   const cidade=$('cidade').value,x=ARMAS.find(x=>x.nome===$('armaesp').value);
   $('loja').hidden=!CIDADES.includes(cidade);
@@ -219,16 +219,20 @@ function prepararEspeciais(){
 const abertas=new Set(); // explicações abertas
 function cartoes(caixa,{vezes,bloqueio,cheio,escolher}){
   $(caixa).innerHTML='';
-  HAB.forEach(([nome,desc],k)=>{
+  HAB.forEach(([nome,desc,resumo],k)=>{
+    // no livro, as de combate vêm primeiro
+    const titulo={0:'Combate',[HAB.findIndex(x=>x[0]==='Ás na manga')]:'Outras'}[k];
+    if(titulo){const h=document.createElement('h3');h.textContent=titulo;$(caixa).append(h)}
     const v=vezes(nome),presa=bloqueio(nome),chave=caixa+k;
     const d=document.createElement('div');d.className='hab'+(v?' sel':'');
     d.innerHTML=`<button class="nome" aria-pressed="${!!v}"></button><button class="info" aria-label="O que faz ${nome}" aria-expanded="${abertas.has(chave)}">i</button><p></p>`;
     const [b,i]=d.querySelectorAll('button'),p=d.querySelector('p');
     b.textContent=nome+(v>1?` (${v} vezes)`:v?' ✓':'')+(presa?` (${presa})`:'');
+    const s=document.createElement('small');s.textContent=resumo;b.append(s);
     b.disabled=!!presa||(!v&&cheio);
     p.textContent=desc;
     p.hidden=!abertas.has(chave);
-    b.onclick=()=>{escolher(nome,v);animar($(caixa)?.children[k],'pulinho')};
+    b.onclick=()=>{escolher(nome,v);animar($(caixa)?.querySelectorAll('.hab')[k],'pulinho')};
     i.onclick=()=>{p.hidden=!p.hidden;i.setAttribute('aria-expanded',!p.hidden);p.hidden?abertas.delete(chave):abertas.add(chave)};
     $(caixa).append(d);
   });
@@ -271,6 +275,27 @@ function comprar(lista,x,naCidade){
   $('comprado').textContent='Comprado: '+x.nome;
   return true;
 }
+// Pesquisa da loja: vale o nome do item, a categoria e o jeito que a pessoa costuma chamar
+const PALAVRAS=[
+  ['bala cartucho projetil',/^Munição/],
+  ['remedio medicamento cura curar curativo doente ferimento',/^(Adrenalina|Babosa|Boldo|Cavalinha|Cânfora|Erva|Folha de salgueiro|Gengibre|Laxante|Mil-folhas|Morfina|Pomada|Tônico milagroso|Unguento|Xarope|Álcool)/],
+  ['veneno',/^Arsênico/],
+  ['bebida alcool',/^(Cerveja|Conhaque|Pinga|Vinho|Uísque|Álcool)/],
+  ['bomba explosivo',/^(Dinamite|Explosivos|Detonador|Pavio)/],
+  ['armadura escudo',/^Proteção/],
+  ['joia',/^(Anel|Brincos|Broche|Colar|Pulseira|Gargantilha)/],
+  ['chapeu',/^(Chapéu|Boina|Cartola|Sombrero)/],
+  ['instrumento musica',/^(Acordeão|Banjo|Berimbau|Flauta|Gaita|Ganzá|Pandeiro|Tamborim|Viola|Violão|Violino|Zabumba)/],
+  ['ferramenta',/^(Alicate|Foice|Forcado|Machado$|Marreta|Martelo$|Pá$|Pé de cabra|Picareta|Tesourão|Pregos)/],
+  ['luz fogo',/^(Lanterna|Isqueiro|Fósforos|Óleo|Pederneira)/],
+  ['cigarro fumo',/^(Paierinho|Tabaco)/],
+  ['burro jumento',/^Mula/],['porco',/^Suíno/],['boi vaca',/^Bovino/],['roupa',/\(moda\)$/]
+].map(([p,r])=>[p.split(' '),r]);
+function achaItem(nome,categoria,q){
+  const n=semAcento(nome),c=semAcento(categoria).split(' '),um=t=>t.length>3?t.replace(/s$/,''):t;
+  // da quarta letra em diante, a palavra pela metade também vale
+  return q.split(/\s+/).every(p=>n.includes(um(p))||p.length>3&&c.some(x=>um(x)===um(p))||PALAVRAS.some(([l,r])=>r.test(nome)&&l.some(x=>x===um(p)||p.length>3&&x.startsWith(p))));
+}
 const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function prepararEquip(){
   const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:()=>ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}, ${x.dano}`:`${din(precoHoje(x.nome,x.preco))}, ${x.dano}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x,preco:precoHoje(x.nome,x.preco)})}))}];
@@ -299,7 +324,7 @@ function prepararEquip(){
     let total=0;
     grupos.forEach((g,i)=>{
       let achou=0;
-      g.itens.forEach(x=>{x.linha.hidden=!semAcento(x.nome).includes(q);if(!x.linha.hidden)achou++});
+      g.itens.forEach(x=>{x.linha.hidden=!achaItem(x.nome,g.g,q);if(!x.linha.hidden)achou++});
       total+=achou;g.el.hidden=!achou;
       if(q)g.el.open=true;else if(antes)g.el.open=antes[i];
     });

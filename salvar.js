@@ -32,7 +32,7 @@ function carregar(d){
   premio='';lerEnsinadas(d);premio=lerPremio(d.premio);prot=conferirProt(d.prot);lerPerm(d.perm);escolhendoPremio=false;
   ganho=Math.min(1e6,Math.max(-1e6,+d.ganho||0));
   achados.splice(0,achados.length,...lerAchados(d));
-  $('cidade').value='';
+  $('cidade').value='';$('gastaraviso').textContent=$('venderaviso').textContent='';
   // subida de nível que ficou pela metade
   const sobe=evo.length<5&&d.subindo&&typeof d.subindo==='object'?d.subindo:null,qual=(v,max)=>v==null?null:int(v,max);
   nova=sobe&&{hab:HAB.some(h=>h[0]===sobe.hab)?sobe.hab:'',atr:qual(sobe.atr,3),ant:qual(sobe.ant,7),ant2:qual(sobe.ant2,7)};
@@ -76,6 +76,7 @@ function mostrarSalvo(){
   const salva=ler().some(x=>x.id===atual);
   $('salvo').textContent=falhou?'Este navegador não deixou salvar. Não feche a página: saia da aba anônima ou compartilhe por link.':salva?'Tudo salvo. Pode sair e continuar depois.':'A ficha é salva sozinha, a cada mudança.';
   $('salvo').className=falhou?'p':'';
+  $('salvo').hidden=salva&&!falhou&&!!nuvem.conta(); // quem está em uma mesa já lê isso no alto
   $('desfazer').hidden=!passos.length;
 }
 $('desfazer').onclick=desfazerFicha;
@@ -268,4 +269,6 @@ if(!abrirLink(true)&&!abrirSalvo()&&!acolherRascunho()&&!abrirUltima()){
 }
 if(!marca)fixar();
 mostrarSalvo();
+// recarregou com a loja aberta: ela fecha, e o histórico acompanha
+if(history.state?.l)voltarNoHistorico(1);
 addEventListener('hashchange',()=>abrirLink());

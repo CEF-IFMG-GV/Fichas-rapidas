@@ -11,7 +11,7 @@
 <section><h2>Quem é seu personagem?</h2><input id="nome" maxlength="30" placeholder="Nome" aria-label="Nome do personagem"></section>
 <section hidden><h2>Atributos</h2><p>Na criação, o máximo é 2 em cada.</p><p class="p" id="pa"></p><div id="atr"></div><p id="res"></p></section>
 <section hidden><h2>Antecedentes</h2><p>São as coisas que seu personagem sabe fazer. No nível 1, o máximo é 2 em cada.</p><p class="p" id="pn"></p><div id="ant"></div></section>
-<section hidden><h2>Habilidades</h2><p>Escolha duas. Toque no nome para escolher e no "i" para ler o que faz.</p><p>D6 é um dado de 6 lados; 2D6 são dois.</p><p class="p" id="ph"></p><div id="habs"></div></section>
+<section hidden><h2>Habilidades</h2><p>Escolha duas. Toque no nome para escolher e no "i" para ler a explicação completa.</p><p>D6 é um dado de 6 lados; 2D6 são dois.</p><p class="p" id="ph"></p><div id="habs"></div></section>
 <section hidden><h2>Montaria</h2><input id="mnome" maxlength="24" placeholder="Nome da montaria" aria-label="Nome da montaria"><p class="p" id="pm"></p><div id="mont"></div></section>
 <section hidden><h2>Armas e itens</h2><div class="bolsa"><p class="p" id="grana"></p><p id="comprado" role="status"></p></div>
 <p class="so-criacao">Primeira compra: os preços são os máximos do livro. No máximo 3 armas.</p>
@@ -26,10 +26,12 @@
 <section hidden><div id="fim"></div>
 <details id="menu-itens" class="quadro"><summary>Itens e dinheiro</summary>
 <button id="loja-abrir">Comprar na loja</button>
-<details id="gastar"><summary>Usar ou vender um item</summary><select id="gastaritem" aria-label="Item para usar ou vender"></select>
-<label>Preço da venda ($)<input id="venda" type="number" inputmode="decimal" min="0" step="any"></label><p id="vendadica"></p><p id="curadica" class="p" role="status"></p>
-<div class="dupla igual"><button id="usei" class="sec">Usei ou perdi</button><button id="vendi">Vendi</button></div><button id="perdi" class="sec" hidden></button>
+<details id="gastar"><summary>Usar um item</summary><p>Também dá para tocar no item, na Mochila da ficha.</p><select id="gastaritem" aria-label="Item para usar"></select><p id="curadica" class="p" role="status"></p>
+<button id="usei">Usei ou perdi</button><button id="perdi" class="sec" hidden></button>
 <p>A munição sai sozinha quando você toca em "Recarregar".</p><p id="gastaraviso" class="p" role="status"></p></details>
+<details id="vender"><summary>Vender um item</summary><select id="vendaritem" aria-label="Item para vender"></select>
+<label>Preço da venda ($)<input id="venda" type="number" inputmode="decimal" min="0" step="any"></label><p id="vendadica"></p>
+<button id="vendi">Vendi</button><p id="venderaviso" class="p" role="status"></p></details>
 <details id="especiais"><summary>Dinheiro e itens especiais</summary><p class="p" id="carteira"></p>
 <label>Dinheiro que ele tem agora, com o que ganhou nas sessões<input id="dinheiro" type="number" inputmode="decimal" min="0" step="any"></label>
 <p>As armas especiais só são vendidas em Belo Horizonte e Sacramento, ou achadas com um NPC Especial. Confirme com o Juiz onde o bando está.</p>
@@ -43,7 +45,7 @@
 <details id="permanentes"><summary>Mudanças permanentes</summary><p>Para sequelas e pontos perdidos ou ganhos em duelo. Valem para sempre e já entram nas contas da ficha.</p>
 <div id="permlista"></div><select id="permalvo" aria-label="O que mudou"></select><input id="permmotivo" maxlength="60" placeholder="Motivo (opcional)" aria-label="Motivo da mudança" autocomplete="off">
 <div class="dupla igual"><button id="permmenos" class="sec">− Perdeu 1</button><button id="permmais" class="sec">+ Ganhou 1</button></div><p id="permaviso" class="p" role="status"></p></details></details>
-<button id="limpo">Baixar PDF para a sessão</button><button id="pdf" class="sec">Baixar ficha oficial em PDF</button><p id="msg" role="status"></p></section>
+<button id="limpo" class="sec">Baixar PDF para a sessão</button><button id="pdf" class="sec">Baixar ficha oficial em PDF</button><p id="msg" role="status"></p></section>
 <p id="aviso" role="status"></p>
 <div id="guardar"><p id="salvo"></p><div class="dupla igual"><button id="desfazer" class="sec" hidden>Desfazer a última mudança</button><button id="link" class="sec">Compartilhar por link</button></div></div>
 <p id="trava" hidden>A criação está bloqueada porque o personagem está na Mesa do Juiz. Para corrigir um erro, peça ao Juiz para tocar em "Liberar a criação", em "Ajustar ou tirar" no cartão do personagem.</p>

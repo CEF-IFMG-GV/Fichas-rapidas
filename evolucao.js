@@ -111,7 +111,8 @@ function desenhaEvolucao(){
     });
   }
   const falta=(r.atr&&nova.atr==null)||(r.atr&&nova.atr===2&&nova.ant2==null)||(r.ant&&nova.ant==null)||(r.hab&&!nova.hab);
-  const ok=botao(`Confirmar nível ${prox}`,()=>{evo.push(nova);nova=null;desenha();selo('Nível '+prox);avisar('Nível atualizado.')});
+  const ok=botao(!falta?`Confirmar nível ${prox}`:r.atr&&nova.atr==null?'Falta o Atributo':r.hab&&!nova.hab&&!(r.ant&&nova.ant==null)?'Falta a habilidade':'Falta o Antecedente',()=>{evo.push(nova);nova=null;desenha();selo('Nível '+prox);avisar('Nível atualizado.')});
   ok.disabled=!!falta;
-  caixa.append(ok,botao('Cancelar',()=>{nova=null;desenha()},'sec'));
+  // fica sempre à vista, embaixo da tela
+  const pe=document.createElement('div');pe.className='dupla pe-nivel';pe.append(botao('Cancelar',()=>{nova=null;desenha()},'sec'),ok);caixa.append(pe);
 }

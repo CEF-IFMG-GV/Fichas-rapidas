@@ -134,6 +134,8 @@ let visto=null; // {ficha, luta, rodada, vez}: para avisar só quando muda
 function desenhaCombate(){
   const x=combateAtual(),faixa=$('combate-faixa'),linha=$('combate-linha');
   faixa.hidden=linha.hidden=!x;document.body.classList.toggle('em-combate',!!x);
+  // no combate, trocar de personagem vai para o fim da ficha, e a Vida sobe
+  const meus=$('meus');if(x&&meus.nextElementSibling!==$('acoes'))$('acoes').before(meus);else if(!x&&meus.nextElementSibling!==$('passos'))$('passos').before(meus);
   const eu=x?.ordem.find(y=>y.eu),agora={ficha:atual,luta:x?.rodada?x.luta:'',vez:!!eu?.vez};
   // só avisa quem estava com esta ficha aberta quando mudou
   if(visto?.ficha===atual){

@@ -178,6 +178,7 @@ function desenhaEscolhido(o){
   d.append(el('h3',m.nome),el('p',resumoMembro(c,m)));
   if(!p)return d.append(el('p','Toque no quadro do mapa onde ele fica.','p')),d;
   if(!m.morto){
+    if(m.dano<vidaMax(c,m)){const b=botaoAtacar(c,m);b.setAttribute('aria-label',`Atacar com ${m.nome}, pelo mapa`);d.append(b)}
     if(podeEscolher(m)){const b=el('div',null,'dupla igual');b.append(...botoesPostura(c,m));d.append(b)}
     const s=el('select');s.setAttribute('aria-label','Situação de '+m.nome+' no mapa');
     SITUACAO.forEach((t,i)=>s.add(new Option(`Defesa ${defesa(c,m,i)}: ${t}`,i)));
