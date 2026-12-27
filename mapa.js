@@ -55,7 +55,7 @@ function andar(o,x,y){
   if(!mesa.rodada||o.m.morto)return'';
   // o Juiz pode pôr alguém onde não há caminho: vale a distância em linha reta
   const q=caminhoDe(antes)(x,y)??quadrosEntre(antes,[x,y]);
-  return`${o.m.nome} andou ${metros(q)}${cobria?', saiu da cobertura':''}${cobre?` e ficou${onde}`:''}: ${descontarPasso(o,q,(cobria?1:0)+(cobre?1:0))}`;
+  return`${o.m.nome} andou ${metros(q)}${cobria?', saiu da cobertura':''}${cobre?` e ficou${onde}`:''}: ${descontarPasso(o,q,(cobria?1:0)+(cobre?1:0))}${imobilizado(o.m)?` ${o.m.nome} está imobilizado: se não foi alguém que o arrastou, toque em Desfazer.`:''}`;
 }
 // o jogador andou pela ficha dele: confere tudo de novo, porque a mesa pode ter mudado no caminho
 function passoDaFicha(c,vai){
@@ -163,7 +163,8 @@ const marcador=(o,s)=>el('span',s.get(o.k),'boneco '+(o.c.tipo==='npc'?'npc':'jo
 const siglas=l=>{const s=nuvem.siglas(l.map(o=>o.m.nome));return new Map(l.map((o,i)=>[o.k,s[i]]))};
 const estado=m=>m.morto?'Fora de combate':m.sit?SITUACAO[m.sit].split(' (')[0]:'';
 // distância em linha reta entre os bonecos, ou '' se algum não está no mapa
-const longeDe=(m,y)=>lugar(m)&&lugar(y)?metros(quadrosEntre(lugar(m),lugar(y))):'';
+const quadrosDe=(m,y)=>lugar(m)&&lugar(y)?quadrosEntre(lugar(m),lugar(y)):null;
+const longeDe=(m,y)=>{const q=quadrosDe(m,y);return q==null?'':metros(q)};
 function escolher(k){escolhido=escolhido===k?'':k;desenhaMapa()}
 function desenhaBoneco(o,s){
   const{c,m,k}=o,caido=!m.morto&&m.dano>=vidaMax(c,m);

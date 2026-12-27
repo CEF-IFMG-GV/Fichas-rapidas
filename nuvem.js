@@ -217,7 +217,14 @@ const nuvem=(()=>{
   function lerMarca(x){
     const n=v=>Math.max(0,Math.floor(+v)||0),t=x?.tiros&&typeof x.tiros==='object'&&!Array.isArray(x.tiros)?x.tiros:{};
     return{dano:n(x?.dano),dor:n(x?.dor),montaria:n(x?.montaria),v:n(x?.v??x?.q),tiros:Object.fromEntries(Object.entries(t).filter(([,l])=>Array.isArray(l)).map(([k,l])=>[k,l.map(n)])),q:n(x?.q),
-      ...(x?.vj!=null&&{vj:n(x.vj),b:par(x.b)}),...(x?.vt&&{vt:n(x.vt),ub:par(x.ub)})};
+      ...(x?.vj!=null&&{vj:n(x.vj),b:par(x.b)}),...(x?.vt&&{vt:n(x.vt),ub:par(x.ub)}),...lerGastos(x)};
+  }
+  // l: o que já saiu da ficha em cada ataque (balas ou bomba), para o Juiz poder desfazer. rec: recarga que ficou pela metade nesta luta
+  function lerGastos(x){
+    const n=v=>Math.max(0,Math.floor(+v)||0),t=(v,q)=>String(v||'').slice(0,q),r={};
+    if(Array.isArray(x?.l)&&x.l.length)r.l=x.l.filter(y=>typeof y?.id==='string').slice(-60).map(y=>({id:t(y.id,30),a:t(y.a,40),k:n(y.k),q:n(y.q),...(y.i&&{i:{nome:t(y.i.nome,40),preco:Math.max(0,+y.i.preco||0),dano:t(y.i.dano,30)}}),...(y.d&&{d:1})}));
+    if(x?.rec?.g&&typeof x.rec.g==='object')r.rec={l:t(x.rec.l,30),g:Object.fromEntries(Object.entries(x.rec.g).slice(0,20).map(([k,v])=>[k.slice(0,50),n(v)]))};
+    return r;
   }
   // Vida e Dor marcadas nos dois lados. u é a ficha e j é a Mesa. Cada lado soma só o que o outro ainda não tinha, para nada se perder.
   // u.vj e u.b: a marca do Juiz que a ficha já tinha. j.vt e j.ub: a marca do jogador que a Mesa já tinha usado
@@ -226,7 +233,8 @@ const nuvem=(()=>{
     // marca de uma versão antiga do site: vale a mais nova
     if(u.vj==null)return u.v>=(j.v||0)?{dano:u.dano,dor:u.dor}:{dano:j.dano,dor:j.dor};
     const base=(j.vt||0)>u.vj?j.ub:u.b,r={dano:Math.max(0,j.dano+u.dano-base.dano),dor:Math.max(0,j.dor+u.dor-base.dor)};
-    return r.dor>5?{dano:r.dano+1,dor:r.dor-6,riscou6:true}:r;
+    // riscou os 6: a Dor toda se apaga, como na Mesa (pág. 87)
+    return r.dor>5?{dano:r.dano+1,dor:0,riscou6:true}:r;
   }
   function lerMarcas(r){try{const d=JSON.parse(r.d);return d.uso&&typeof d.uso==='object'?d.uso:{}}catch(e){return{}}}
   // ataques que o jogador mandou para a Mesa: {id, luta, ref, alvo, vida, dor...}. Ficam os últimos 30, e a Mesa sabe quais já usou
@@ -271,24 +279,30 @@ const nuvem=(()=>{
     if(!b.length)return null;
     return{t,o:Array.from({length:t[0]*t[1]},(_,i)=>({parcial:1,completa:2,parede:3,escolha:4})[obj[i%t[0]+','+Math.floor(i/t[0])]]||0).join(''),b};
   }
+  // Defesa com a cobertura (1 e 2) ou pego de surpresa (3)
+  const defesaCom=(d,sit,habs)=>sit===3?(habs?.includes('Boca na botija')?d:3):d+(sit||0);
   // o que as fichas de uma pessoa precisam saber da Mesa: quais estão nela, com a criação bloqueada, e em quem dá para bater. Só nomes
   // ataques: os ids que essa pessoa mandou, para a ficha dela saber quais já chegaram
   function daMesa(m,ids,ataques=[]){
-    const l=Array.isArray(m?.lista)?m.lista:[],meus=l.filter(c=>c.tipo==='pj'&&ids.includes(c.ref)),r={};
+    const l=Array.isArray(m?.lista)?m.lista:[],meus=l.filter(c=>c.tipo==='pj'&&ids.includes(c.ref)),vistos=(m?.vistos||[]).filter(x=>ataques.includes(x)),r={};
     const trava=meus.filter(c=>!c.livre).map(c=>c.ref).sort();
     if(trava.length)r.trava=trava;
     // um NPC ensinou Gatilho furioso: a ficha mostra o botão para aprender
     const ensina=meus.filter(c=>c.ensinou).map(c=>c.ref).sort();
     if(ensina.length)r.ensina=ensina;
+    // tiros e bombas que o Juiz usou por eles, para sair da ficha, e o que ele desfez, para voltar
+    const usos=meus.filter(c=>c.usos?.length).map(c=>[c.ref,c.usos]);
+    if(usos.length)r.usos=Object.fromEntries(usos);
+    if(meus.length&&m.desfeitos?.length)r.desfeitos=m.desfeitos;
     if(m?.rodada&&m.luta&&meus.length){
-      r.luta=m.luta;r.vistos=(m.vistos||[]).filter(x=>ataques.includes(x));
-      r.pj=Object.fromEntries(meus.map(c=>{const x=c.membros[0];const mov=c.mov+(c.descarte==='K'?1:0);return[c.ref,{sit:x.sit||0,mov:[Math.max(0,mov-(x.movs||0)),mov],sobra:x.sobra||0,penas:(x.penas||[]).map(p=>[p.i,p.valendo?1:0])}]}));
+      r.luta=m.luta;r.vistos=vistos;
+      r.pj=Object.fromEntries(meus.map(c=>{const x=c.membros[0];const mov=c.mov+(c.descarte==='K'?1:0);return[c.ref,{sit:x.sit||0,mov:[Math.max(0,mov-(x.movs||0)),mov],sobra:x.sobra||0,def:defesaCom(c.defesa,x.sit,c.habs),viol:c.viol||0,...(x.livrou&&{livrou:1}),penas:(x.penas||[]).map(p=>[p.i,p.valendo?1:0])}]}));
       r.alvos=l.flatMap(c=>c.membros.filter(x=>!x.morto).map(x=>({c:c.id,n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(ids.includes(c.ref)&&{ref:c.ref})})));
       r.acoes=Object.fromEntries(meus.map(c=>{const max=c.acoes+(c.descarte==='Q'?1:0);return[c.ref,[Math.max(0,max-(c.membros[0].gastas||0)),max]]}));
       const mapa=mapaDaMesa(m,l,ids);if(mapa)r.mapa=mapa;
     }
     // Iniciativa: a ordem aparece quando as cartas começam a sair. pode = na hora das cartas ou no turno de quem descarta (pág. 78 e 79)
-    if(meus.length&&(m.rodada||l.some(c=>c.carta)))r.ini={luta:m.luta||'',rodada:m.rodada,
+    if(meus.length&&(m.rodada||l.some(c=>c.carta)))r.ini={luta:m.luta||'',rodada:m.rodada,vistos,
       ordem:ordem(l).map(c=>({n:c.nome,k:c.carta||'',...(c.descarte&&{d:1}),...(m.rodada&&m.vez===c.id&&{vez:1}),...(m.rodada&&m.vez!==c.id&&c.agiu>=m.rodada&&{ja:1}),...(c.membros.every(x=>x.morto)&&{fora:1}),...(ids.includes(c.ref)&&{ref:c.ref})})),
       eu:Object.fromEntries(meus.map(c=>[c.ref,{k:c.carta||'',desc:c.descarte||'',pode:!m.rodada||m.vez===c.id}]))};
     return r;
@@ -449,13 +463,13 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,naoSalvou:null,porId:p=>semId(p)?porId(p,[]):p,idCerto:ID.test,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,defesaCom,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,naoSalvou:null,porId:p=>semId(p)?porId(p,[]):p,idCerto:ID.test,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
     doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?{...lerMarca(m),prot:String(m.prot||''),gp:Math.max(0,Math.floor(+m.gp)||0)}:null},
     // a Mesa pode estar na internet ou neste mesmo aparelho
     mesaDe:id=>{
       const la=lerJson(LUTA)||{},aqui=daMesa(lerJson(MESA),[id],lista(ATAQUES).map(x=>x.id)),x=la.luta&&la.acoes?.[id]?la:aqui.luta?aqui:null;
       const i=la.ini?.eu?.[id]?la.ini:aqui.ini;
-      return{ini:i&&{luta:i.luta,rodada:i.rodada,ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
+      return{usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};

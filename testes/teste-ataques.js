@@ -42,7 +42,7 @@ await p.click('#desfazer');assert.equal((await m('Zé')).dor,1);await p.evaluate
 await f.click('text=Bater desarmado');assert.match(await f.textContent('#ataque'),/Dor: 3/);await f.click('#ataque >> text=Cancelar');
 await bt('Atirar com Revólver',f).click();assert.match(await f.textContent('#ataque'),/1d6 \+ 3/);await f.selectOption('#ataque select',{label:'Capanga 3'});await f.click('#ataque >> text=Acertou');assert(await f.isVisible('[aria-label="Revólver: 5 de 6 balas"]'));
 await p.waitForFunction(()=>mesa.lista.flatMap(c=>c.membros).find(m=>m.nome==='Capanga 3').gp===1);assert.equal((await m('Capanga 3')).dano,0);
-await bt('Usar com Dinamite (unidade)',f).click();await f.selectOption('#ataque select',{label:'Capanga 4'});await f.click('#ataque >> text=Acertou');await p.waitForFunction(()=>mesa.lista.flatMap(c=>c.membros).find(m=>m.nome==='Capanga 4').dano===5);assert.equal(await f.evaluate(()=>armas.length),2);
+await p.evaluate(()=>mudar(()=>{mesa.lista.find(c=>c.nome==='Ana').membros[0].gastas=0}));await f.waitForFunction(()=>resta(nuvem.mesaDe(atual).luta).acoes>0);await bt('Usar com Dinamite (unidade)',f).click();await f.selectOption('#ataque select',{label:'Capanga 4'});await f.click('#ataque >> text=Acertou');await p.waitForFunction(()=>mesa.lista.flatMap(c=>c.membros).find(m=>m.nome==='Capanga 4').dano===5);assert.equal(await f.evaluate(()=>armas.length),2);
 // 9: recarregar volta para a mesma ficha; a página inicial leva à lista
 await f.reload();await f.waitForSelector('.cartaz');assert.match(await f.textContent('.cartaz'),/Ana/);
 // 4: menus e loja sem devolver o que é antigo

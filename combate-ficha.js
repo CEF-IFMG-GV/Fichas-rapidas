@@ -10,14 +10,14 @@ function calcCombate(){
 }
 const violDoAs=()=>nuvem.mesaDe(atual).ini?.eu.desc==='A'?1:0;
 
-let pedido=null; // descarte mandado, esperando a Mesa: a ficha, a luta e a carta
+let pedido=null; // descarte mandado, esperando a Mesa: a ficha, a luta e a carta, e o id do pedido
 const chavePedido=x=>[atual,x.luta,x.eu.k].join('|');
 function descartarCarta(x){
   const[nome,bonus]=LETRAS_INI[letraDe(x.eu.k)],luta=x.luta,k=x.eu.k,ref=atual;
   perguntar(`Descartar ${k}?`,`Você ganha ${bonus} até o fim do combate, mas passa a ser o último a agir.${x.rodada?' O seu turno acaba agora.':''}`,'Descartar',()=>{
     const y=nuvem.mesaDe(atual).ini;
     if(atual!==ref||!y||y.luta!==luta||y.eu.k!==k||!y.eu.pode||y.eu.desc)return $('uso-aviso').textContent='Não deu para descartar: o combate já mudou.';
-    pedido=chavePedido(y);nuvem.atacar({id:novoId(),luta,ref,descarte:k});desenhaPronta();
+    const id=novoId();pedido={chave:chavePedido(y),id};nuvem.atacar({id,luta,ref,descarte:k});desenhaPronta();
   });
 }
 function blocoCarta(){
@@ -27,7 +27,8 @@ function blocoCarta(){
   t.append(peca('b','Sua carta de Iniciativa'),peca('p',l?`${l[0]}: se descartar, você ganha ${l[1]} até o fim do combate e passa a agir por último.`:'Quem tem a carta maior age antes.'));
   d.append(peca('span',x.eu.k,'naipe'+(/[♥♦]/.test(x.eu.k)?' verm':'')),t);
   if(!l)return d;
-  if(pedido===chavePedido(x)){d.append(peca('small','Pedido enviado. Vale assim que a Mesa do Juiz receber.'));return d}
+  // a Mesa já recebeu e a carta continua aqui: o Juiz desfez, e dá para pedir de novo
+  if(pedido?.chave===chavePedido(x)&&!x.vistos.includes(pedido.id)){d.append(peca('small','Pedido enviado. Vale assim que a Mesa do Juiz receber.'));return d}
   const b=tecla(x.rodada?'Descartar e acabar o meu turno':'Descartar agora',()=>descartarCarta(x),'sec');b.disabled=!x.eu.pode;
   d.append(b);if(!x.eu.pode)d.append(peca('small','Você pode descartar no fim do seu turno, em qualquer rodada.'));
   return d;
@@ -73,7 +74,7 @@ function meuPasso(luta){
   if(passoIndo(luta))return{nao:'Mandando para a Mesa do Juiz. Chega sozinho quando houver internet e a Mesa dele estiver aberta.'};
   if(!vez?.eu)return{nao:vez?`É a vez de ${vez.n}. Você se move na sua.`:'Você se move na sua vez.'};
   if(luta.penas.some(p=>p[0]===IMOBILIZADO))return{nao:PRESO};
-  if(entre(usoAtual().dano,99)>=calcCombate().vida)return{nao:'Você está sem Vida e não pode se mover.'};
+  if(semVidaAgora())return{nao:'Você está sem Vida e não pode se mover.'};
   const tipo=(x,y)=>LUGARES[m.o[y*m.t[0]+x]],longe=caminhos(eu.p,m.t,(x,y)=>tipo(x,y)==='parede'),tem=resta(luta).mov;
   const custo=(x,y)=>{
     const q=longe(x,y);if(!q||m.b.some(b=>!b.fora&&b.p[0]===x&&b.p[1]===y))return null;

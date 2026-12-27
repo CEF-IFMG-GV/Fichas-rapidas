@@ -41,7 +41,7 @@ function carregar(d){
   etapa=int(d.etapa,6);
   semLista=false;document.body.classList.remove('escolhendo');naLoja=null;
   desenha();
-  fixar();lembrarAberta();mostrarSalvo();
+  fixar();lembrarAberta();mostrarSalvo();acertarGastos();
 }
 // a última ficha salva que esteve aberta volta sozinha se a página recarregar
 const ABERTA='sacramento-aberta';

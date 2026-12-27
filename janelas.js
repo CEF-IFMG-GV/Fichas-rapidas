@@ -40,7 +40,7 @@ function baixar(dados,nome,tipo){
 const PENAS=[['Atordoamento','−1 Ação de Combate no próximo turno'],['Queda','gaste 1 Movimento para levantar'],['Distração','não pode atacar o mesmo alvo no próximo ataque'],['Sangramento','+1 de Dor por turno até o fim do combate'],['Intimidação','se afaste do atacante no próximo turno'],['Desorientação','−1 em Testes de Violência no próximo turno'],
   // esta não sai no sorteio dos 6 de Dor: vem do Quebra-ossos e vale até a pessoa se soltar
   ['Imobilizado','não pode usar Ações nem Movimentos, só tentar se soltar com um Teste de Suor ou Roubo']];
-const ATORDOAMENTO=0,SANGRAMENTO=3,DESORIENTACAO=5,IMOBILIZADO=6;
+const ATORDOAMENTO=0,QUEDA=1,SANGRAMENTO=3,DESORIENTACAO=5,IMOBILIZADO=6;
 const PRESO='Está imobilizado: só pode tentar se soltar, com um Teste de Suor ou Roubo.';
 const SITUACAO=['Sem cobertura','Cobertura parcial','Cobertura completa (−1 para atirar)','Pego de surpresa'];
 // tira do teste o que a situação de quem ataca desconta. penas: as que estão valendo agora
@@ -83,6 +83,12 @@ function pagarCom(arma,{acoes,mov,habs}){
   if(mov>0&&arma===DESARMADO&&habs.includes(PUNHOS))l.push('mov');
   return l;
 }
+// Bomba (pág. 82): 1 Ação e 1 Movimento. O NPC só tem Ações: gasta 2, ou a única que tiver
+const gastoBomba=r=>r.npc?Array(Math.min(2,Math.max(1,r.max))).fill('acao'):['acao','mov'];
+const podePagar=(arma,r)=>ehBomba(arma)?cabeNoResto(gastoBomba(r),r):pagarCom(arma,r).length>0;
+const faltaBomba=r=>`Bomba gasta ${somaGastos(gastoBomba(r))}, e não restam nesta rodada.`;
+// golpe corpo a corpo em quem não está ao lado: avisa, e quem decide é o Juiz
+const longeDemais=(arma,alvo)=>naMao(arma)&&alvo?.quadros>1?`${alvo.nome} está a ${metros(alvo.quadros)}: golpe corpo a corpo só alcança quem está ao lado (1,5 m).`:'';
 const usouMov=gasto=>gasto==='mov';
 // tira de r (acoes, mov) um ataque pago
 const gastarUm=(r,gasto)=>{usouMov(gasto)?r.mov--:r.acoes--};
@@ -117,13 +123,13 @@ function textoGasto(l,por,acoes,mov){
   const agora=([tem,max])=>`${tem===1?'resta 1':'restam '+tem} de ${max}`;
   if(l.length===1)return usouMov(l[0])?`Gasta 1 Movimento, por ${por}. Agora ${agora(mov)}.`:`Gasta 1 Ação. Agora ${agora(acoes)}.`;
   const comMov=l.some(usouMov);
-  return`Gasta ${somaGastos(l)}${comMov?`, por ${por}`:''}. Agora ${agora(acoes)} Ações${comMov?` e ${agora(mov)} Movimentos`:''}.`;
+  return`Gasta ${somaGastos(l)}${comMov&&por?`, por ${por}`:''}. Agora ${agora(acoes)} Ações${comMov?` e ${agora(mov)} Movimentos`:''}.`;
 }
 const danoTxt=r=>[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boolean).join(' e ')||'nenhum dano';
 const somaDano=l=>l.reduce((t,g)=>({vida:t.vida+g.vida,dor:t.dor+g.dor}),{vida:0,dor:0});
 // Vários ataques de uma vez, no mesmo alvo. MAX_ATAQUES é o limite quando nada mais limita
 const MAX_ATAQUES=10;
-// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa,longe}]]] (longe: a distância no mapa, se houver) ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
+// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa,longe,quadros}]]] (longe e quadros: a distância no mapa, se houver) ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir; texto, ou função que recebe a arma e o alvo e devolve uma lista), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
 function abrirAtaque(x){
   // q ataques: e.golpes acertaram, cada um com o seu dano, e o resto errou. e.juntos: o dano muda em todos ao mesmo tempo
   const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:'',q:1,golpes:[],juntos:true,gatilho:false,quebra:'',escolhas:[],sim:new Set()};
@@ -244,13 +250,14 @@ function abrirAtaque(x){
     const planos=[];
     if(e.quebra){if(!impede)planos.push({v:'quebra',l:GASTO_QUEBRA,t:somaGastos(GASTO_QUEBRA)})}
     else if(e.gatilho){if(!impede){const l=planoGatilho(e.q,recursos||LIVRE,e.escolhas);planos.push({v:'gatilho',l,t:somaGastos(l)})}}
+    else if(recursos&&c.semProt){if(!impede){const l=gastoBomba(recursos);planos.push({v:'bomba',l,t:somaGastos(l)})}}
     else if(recursos&&!impede)[undefined,'acao','mov'].forEach(p=>{const l=planejar(e.arma,e.q,recursos,p),t=somaGastos(l);if(l.length&&!planos.some(y=>y.t===t))planos.push({v:p||(l.length===1?l[0]:'auto'),l,t})});
     const plano=planos.find(y=>y.v===e.prefere)||planos[0];
     if(planos.length>1)corpo.append(escolher('O que gastar',[['',planos.map(y=>[y.v,y.t])]],plano.v,v=>{e.prefere=v}));
-    const nota=typeof x.nota==='function'?plano&&x.nota(e.arma,plano.l,usando()||PUNHOS):x.nota;
+    const nota=typeof x.nota==='function'?plano&&x.nota(e.arma,plano.l,usando()||(c.semProt?'':PUNHOS)):x.nota;
     if(usando()&&!recursos&&plano)corpo.append(peca('p',`Gasta ${plano.t}.`));
     if(nota)corpo.append(peca('p',nota));
-    if(x.alerta)corpo.append(peca('p',x.alerta,'p'));
+    corpo.append(...[].concat(typeof x.alerta==='function'?x.alerta(e.arma,alvo):x.alerta).filter(Boolean).map(t=>peca('p',t,'p')));
     if(impede)corpo.append(peca('p',impede,'p'));
     const pe=peca('div',null,'pe'),fim=(texto,q,classe)=>tecla(texto,()=>{if(q!=null)acertos(q);acabar(plano?.l||[])},classe);
     if(x.alvos&&varios){
@@ -279,7 +286,7 @@ function empacotar({golpes,erros,gastos,quebra}){
 function desempacotar(x){
   const n=v=>Math.min(20,Math.max(0,Math.floor(+v)||0)),golpe=(v,d)=>({vida:n(v),dor:n(d)});
   if(['imobilizar','machucar'].includes(x.quebra))return{golpes:x.acertou?[golpe(x.vida,x.dor)]:[],erros:x.acertou?0:1,gastos:GASTO_QUEBRA,quebra:x.quebra};
-  if(!Array.isArray(x.golpes))return{golpes:x.acertou?[golpe(x.vida,x.dor)]:[],erros:x.acertou?0:1,gastos:[usouMov(x.gasto)?'mov':'acao']};
+  if(!Array.isArray(x.golpes))return{golpes:x.acertou?[golpe(x.vida,x.dor)]:[],erros:x.acertou?0:1,gastos:ehBomba(String(x.arma||''))?['acao','mov']:[usouMov(x.gasto)?'mov':'acao']};
   const golpes=x.golpes.slice(0,20).map(g=>golpe(g?.[0],g?.[1])),erros=Math.min(20-golpes.length,n(x.erros));
   return{golpes,erros,gastos:Array.from({length:golpes.length+erros},(_,i)=>usouMov(x.gastos?.[i])?'mov':'acao')};
 }

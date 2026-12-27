@@ -29,7 +29,16 @@ const movDe=(c,m)=>Math.max(0,movMax(c)-(m.movs||0));
 function gastarMov(c,m,q){m.movs=Math.min(movMax(c),Math.max(0,Math.min(movMax(c),m.movs||0)+q));return''}
 // um ataque gasta 1 Ação ou, com Punhos do Oriente e Gatilho furioso, 1 Movimento (pagarCom e planoGatilho, em janelas.js)
 const pagarAtaque=(c,m,gasto)=>usouMov(gasto)?gastarMov(c,m,1):gastarAcoes(c,m,1);
-const recursosDe=(c,m)=>({acoes:acoesDe(c,m),mov:c.tipo==='pj'?movDe(c,m):0,habs:c.habs});
+const recursosDe=(c,m)=>({npc:c.tipo==='npc',max:acoesMax(c,m),acoes:acoesDe(c,m),mov:c.tipo==='pj'?movDe(c,m):0,habs:c.habs});
+// Levantar gasta 1 Movimento e 1 Ação (pág. 87); no NPC, 2 Ações. Fora da vez, fica devendo e paga no começo do próximo turno
+const gastarLevantar=(c,m)=>{if(c.tipo==='npc')gastarAcoes(c,m,2);else{gastarAcoes(c,m,1);gastarMov(c,m,1)}};
+const custoLevantar=c=>c.tipo==='npc'?'2 Ações':'1 Movimento e 1 Ação de Combate';
+function pagarLevantar(c,m){
+  if(!mesa.rodada)return'';
+  if(mesa.vez===c.id){gastarLevantar(c,m);return` Gastou ${custoLevantar(c)} para levantar.`}
+  m.deve=1;return` Vai gastar ${custoLevantar(c)} para levantar, no começo do próximo turno.`;
+}
+const imobilizado=m=>m.penas.some(p=>p.i===IMOBILIZADO);
 const devolverAcoes=()=>mesa.lista.forEach(c=>c.membros.forEach(m=>{m.gastas=m.movs=m.sobra=0}));
 const semProibida=f=>!f.esp&&armaEspecial(f.arma)?{...f,arma:''}:f;
 const HAB_ESPECIAL=[1,1,2,2,4,5];
@@ -37,7 +46,7 @@ const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
 // Estado. rodada 0 = preparação
 const CHAVE_JUIZ='sacramento-juiz';
-const novo=()=>({v:1,rodada:0,luta:'',vistos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,mapa:{colunas:12,linhas:14,obj:{}},mapas:[],
+const novo=()=>({v:1,rodada:0,luta:'',vistos:[],desfeitos:[],vez:null,seq:0,sina:0,lista:[],sessao:1,npcs:[],duelo:null,mapa:{colunas:12,linhas:14,obj:{}},mapas:[],
   base:{nome:'',caixa:0,npcs:[],prazo:0,sina:0,saidas:0,seguidas:0,fase:null}});
 let mesa=novo();
 function lerMesa(){mesa=novo();try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}}
@@ -132,7 +141,7 @@ const fichaDe=(c,m)=>m.f||c;
 const misto=c=>c.membros.some(m=>m.f);
 const vidaMax=(c,m)=>fichaDe(c,m).vida+(c.descarte==='J'?1:0);
 const vivo=c=>c.membros.some(m=>!m.morto);
-const defesa=(c,m,sit=m.sit)=>{const d=fichaDe(c,m).defesa;return sit===3?(tem(c,'Boca na botija')?d:3):d+sit};
+const defesa=(c,m,sit=m.sit)=>nuvem.defesaCom(fichaDe(c,m).defesa,sit,c.habs);
 
 const empatados=(x,y)=>x.carta&&y.carta&&!x.descarte&&!y.descarte&&x.tipo===y.tipo&&valor(x)===valor(y);
 const ordem=()=>nuvem.ordem(mesa.lista);
@@ -151,6 +160,8 @@ function abrirTurno(c){
   c.membros.forEach(m=>m.penas.forEach(p=>p.valendo=true));
   return c.membros.filter(m=>!m.morto&&m.dano<vidaMax(c,m)).flatMap(m=>{
     const tem=i=>m.penas.some(p=>p.i===i&&p.valendo),frases=[];
+    if(m.deve){m.deve=0;gastarLevantar(c,m);frases.push(`${m.nome} gastou ${custoLevantar(c)} para levantar.`)}
+    if(tem(QUEDA)){(c.tipo==='npc'?gastarAcoes:gastarMov)(c,m,1);frases.push(`${m.nome} estava no chão e gastou ${c.tipo==='npc'?'1 Ação':'1 Movimento'} para levantar.`)}
     if(tem(ATORDOAMENTO)){gastarAcoes(c,m,1);frases.push(`${m.nome} está com Atordoamento: 1 Ação a menos neste turno.`)}
     if(tem(SANGRAMENTO))frases.push(`${m.nome} sangrou: +1 de Dor.`,doer(c,m,1));
     return frases;
@@ -343,38 +354,62 @@ function receberAtaques(l){
       // riscou os 6 de Dor na ficha: a penalidade já foi sorteada lá
       if(x.pena!=null){if(!PENAS[x.pena]||+x.pena===IMOBILIZADO)return'';porPena(c.membros[0],+x.pena);return`${c.nome} riscou os 6 de Dor na ficha e sofre ${PENAS[x.pena][0]} (${PENAS[x.pena][1]}).`}
       const foraDaVez=mesa.vez!==c.id;
-      const m=c.membros[0],arma=String(x.arma||'').slice(0,40),{golpes,erros,gastos,quebra}=desempacotar(x),comMov=gastos.some(usouMov);
+      // recarregou ou usou um remédio na ficha
+      if(x.gasta){
+        const m=c.membros[0],q=Math.min(20,Math.max(1,Math.floor(+x.gasta)||1)),tinha=acoesDe(c,m),t=`${c.nome} ${String(x.que||'gastou Ações').slice(0,60)}`;
+        gastarAcoes(c,m,q);gastosDaFicha.set(x.id,t);
+        return`${t} e gastou ${plural(q,'Ação','Ações')}.${tinha<q?` Só tinha ${tinha}.`:''}${foraDaVez?` Não era a vez de ${c.nome}.`:''}`;
+      }
+      const m=c.membros[0],caida=semVida(c,m),longe=alvo&&quadrosDe(m,alvo.m),arma=String(x.arma||'').slice(0,40),{golpes,erros,gastos,quebra}=desempacotar(x),comMov=gastos.some(usouMov);
       if(!gastos.length)return'';
       let faltou='';
       gastos.forEach(g=>{const mov=usouMov(g);if(mov?!movDe(c,m):!acoesDe(c,m))faltou=mov?'Movimentos':'Ações';pagarAtaque(c,m,g)});
       if(golpes.length&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
-      return textoAtaque(c.nome,arma,alvo,{golpes,erros,quebra,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'');
+      return textoAtaque(c.nome,arma,alvo,{golpes,erros,quebra,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'')+(caida?` ${c.nome} está sem Vida.`:'')+(golpes.length&&naMao(arma)&&longe>1?` ${alvo.m.nome} estava a ${metros(longe)}.`:'');
     }).filter(Boolean).join(' ');
   }));
   return true;
 }
 nuvem.aoAtacar=receberAtaques;
+// recargas e remédios que vieram das fichas: se o Juiz desfizer, a Ação volta, mas a ficha continua como está
+const gastosDaFicha=new Map();
+// quantas balas a ficha do jogador mostra, já sem os tiros que o Juiz deu por ele e a ficha ainda não descontou. null se não dá para saber
+function balasNaFicha(c,arma){
+  const cabe=BALAS[arma],f=cabe&&acharFicha(c.ref),q=(f?.p.armas||[]).filter(x=>x?.nome===arma).length;if(!q)return null;
+  const u=nuvem.uso(c.ref),t=u?.tiros[arma]||[],indo=(c.usos||[]).filter(x=>x.a===arma&&!u?.l?.some(y=>y.id===x.id)).reduce((s,x)=>s+x.q,0);
+  return Math.max(0,Math.max(...Array.from({length:q},(_,i)=>cabe-Math.min(cabe,t[i]||0)))-indo);
+}
 function atacarCom(c,m){
   const f=fichaDe(c,m),npc=c.tipo==='npc',id=c.id,nome=m.nome,minha=npc?String(f.arma||'').split(':')[0]:'';
   const minhas=npc?[minha].filter(Boolean):[...new Set((c.armas||[]).map(x=>x.nome))],danos=Object.fromEntries((c.armas||[]).map(x=>[x.nome,x.dano]));
   const fogo=npc&&cabemBalas(f),outras=ARMAS.map(x=>x.nome).filter(x=>!minhas.includes(x)&&!BALAS[x]);
-  const alvos=t=>ordem().filter(x=>x.tipo===t).flatMap(x=>x.membros.filter(y=>!y.morto&&!(x===c&&y===m)).map(y=>({v:x.id+'|'+y.nome,nome:y.nome,longe:longeDe(m,y),defesa:defesa(x,y)}))),grupos=[['Jogadores',alvos('pj')],['NPCs',alvos('npc')]];
+  const alvos=t=>ordem().filter(x=>x.tipo===t).flatMap(x=>x.membros.filter(y=>!y.morto&&!(x===c&&y===m)).map(y=>({v:x.id+'|'+y.nome,nome:y.nome,longe:longeDe(m,y),quadros:quadrosDe(m,y),defesa:defesa(x,y)}))),grupos=[['Jogadores',alvos('pj')],['NPCs',alvos('npc')]];
   abrirAtaque({
     titulo:'Ataque de '+nome,armas:[['',[...minhas,DESARMADO]],['Outra arma',outras]],alvos:npc?grupos:grupos.reverse(),
     conta:arma=>{
       const x=contaAtaque(arma,danos[arma]||danoDaArma(arma),{viol:(npc?f.ndc:c.viol||0)+(c.descarte==='A'?1:0),fis:c.fis||0,nivel:c.nivel||1,habs:c.habs});
       return descontar(x,arma,m.sit,m.penas.filter(p=>p.valendo).map(p=>p.i));
     },
-    habs:c.habs,nivel:c.nivel||1,impede:(arma,hab)=>m.penas.some(p=>p.i===IMOBILIZADO)?PRESO:fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!pagarCom(arma,recursosDe(c,m)).length?'Sem Ações nesta rodada.':'',
+    habs:c.habs,nivel:c.nivel||1,alerta:(arma,alvo)=>{const b=npc?null:balasNaFicha(c,arma);return[b!=null&&(b?`Na ficha de ${nome}: ${b} de ${contarBalas(BALAS[arma])}. O tiro sai de lá.`:`Na ficha de ${nome}, essa arma está sem balas.`),longeDemais(arma,alvo)]},
+    impede:(arma,hab)=>imobilizado(m)?PRESO:fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!podePagar(arma,recursosDe(c,m))?(ehBomba(arma)?faltaBomba(recursosDe(c,m)):'Sem Ações nesta rodada.'):'',
     ...(mesa.rodada&&{recursos:()=>recursosDe(c,m)}),balas:arma=>fogo&&arma===minha?balasDe(c,m):null,
     nota:mesa.rodada?(arma,gastos,hab)=>textoGasto(gastos,hab,[acoesDe(c,m),acoesMax(c,m)],[movDe(c,m),movMax(c)]):'As Ações só contam depois de começar o combate.',
-    feito:x=>mudar(()=>{
-      const eu=acharMembro(id,nome),[aid,...resto]=x.alvo.split('|');if(!eu)return'';
-      if(fogo&&x.arma===minha)eu.m.tiros=Math.min(cabemBalas(f),cabemBalas(f)-balasDe(eu.c,eu.m)+x.golpes.length+x.erros);
+    feito:x=>{
+    // um ataque de jogador pode ter chegado com a janela aberta: confere de novo
+    const agora=acharMembro(id,nome),[aid,...resto]=x.alvo.split('|'),quem=x.alvo&&acharMembro(aid,resto.join('|')),q=x.golpes.length+x.erros;
+    const nao=!agora?'já não está no combate':agora.m.morto?'já está fora de combate':imobilizado(agora.m)?'está imobilizado':
+      mesa.rodada&&!cabeNoResto(x.gastos,recursosDe(agora.c,agora.m))?'já não tem Ações para isso':fogo&&x.arma===minha&&balasDe(agora.c,agora.m)<q?'já não tem balas para isso':
+      x.golpes.length&&(!quem||quem.m.morto)?'o alvo já está fora de combate':'';
+    if(nao)return $('aviso').textContent=`O ataque não foi: ${nao.startsWith('o alvo')?nao:nome+' '+nao}.`;
+    mudar(()=>{
+      const eu=acharMembro(id,nome);
+      if(fogo&&x.arma===minha)eu.m.tiros=Math.min(cabemBalas(f),cabemBalas(f)-balasDe(eu.c,eu.m)+q),eu.m.rec=0;
+      // o que o Juiz usa pelo jogador sai da ficha dele (acertarGastos, em ficha-pronta.js)
+      if(!npc&&eu.c.ref&&(BALAS[x.arma]||ehBomba(x.arma)))eu.c.usos=[...(eu.c.usos||[]),{id:novoId(),a:x.arma,q}].slice(-20);
       if(mesa.rodada)x.gastos.forEach(g=>pagarAtaque(eu.c,eu.m,g));
       const balas=fogo&&x.arma===minha?balasDe(eu.c,eu.m):null,alvo=x.alvo&&acharMembro(aid,resto.join('|'));
       return textoAtaque(nome,x.arma,alvo,x)+(balas==null?'':balas?` ${balas>1?'Restam':'Resta'} ${contarBalas(balas)}.`:' Acabaram as balas: precisa recarregar.');
-    })
+    })}
   });
 }
 function levantar(c,m,vida){m.morto=m.so6=false;m.dano=Math.max(0,vidaMax(c,m)-vida)}
@@ -383,19 +418,19 @@ function testeDeMorte(c,m,r){
   // Açougueiro no duelo: só o 6 salva
   const passou=r===6||(r===1&&!m.so6);m.so6=false;
   if(passou)levantar(c,m,3);else{m.morto=true;m.quando=mesa.rodada}
-  return`Teste de Morte de ${m.nome}: ${r}. ${passou?'Sobreviveu! Gasta 1 Movimento e 1 Ação de Combate e volta com 3 de Vida.':'Morreu.'}`;
+  return`Teste de Morte de ${m.nome}: ${r}. ${passou?`Sobreviveu e volta com 3 de Vida.${pagarLevantar(c,m)}`:'Morreu.'}`;
 }
 // sem carta própria, usa uma Carta de Sina do bando (Fase de Bando)
 function usarSinaPj(c){if(c.sina)c.sina--;else mesa.base.sina--;mesa.sina++}
 function sinaNaMorte(c,m){
-  if(c.tipo==='npc'){mesa.sina--;levantar(c,m,3);return`O Juiz gastou uma Carta de Sina: ${m.nome} volta com 3 de Vida.`}
+  if(c.tipo==='npc'){mesa.sina--;levantar(c,m,3);return`O Juiz gastou uma Carta de Sina: ${m.nome} volta com 3 de Vida.${pagarLevantar(c,m)}`}
   usarSinaPj(c);
   const i=d6()-1;
   // semFicha: Vida perdida aqui que o jogador ainda não anotou na ficha dele
   if(i===0){c.vida=Math.max(1,c.vida-1);c.semFicha=(c.semFicha||0)+1}
   const anotar1=[0,1,5].includes(i)&&c.ref?' O jogador anota isso na ficha, em "Mudanças permanentes".':'';
   levantar(c,m,3);
-  return`${m.nome} usou uma Carta de Sina e volta com 3 de Vida, gastando 1 Movimento e 1 Ação de Combate. Consequência permanente: ${SEQUELAS[i]}.${anotar1} O Juiz ganhou uma Carta de Sina.`;
+  return`${m.nome} usou uma Carta de Sina e volta com 3 de Vida.${pagarLevantar(c,m)} Consequência permanente: ${SEQUELAS[i]}.${anotar1} O Juiz ganhou uma Carta de Sina.`;
 }
 
 // Personagens: dado de link vem de fora, então confere tudo
@@ -488,10 +523,15 @@ function desenhaBalas(c,m){
   const d=el('div',null,'arma'),p=el('div',null,'pips bala');
   p.setAttribute('role','img');p.setAttribute('aria-label',`${arma} de ${m.nome}: ${balas} de ${cabe} balas`);
   for(let i=0;i<cabe;i++)p.append(el('i',null,i<balas?'x':''));
-  const recarregar=botao('Recarregar',()=>mudar(()=>{m.tiros=0;if(luta)gastarAcoes(c,m,q);return`${m.nome} recarregou${luta?` e gastou ${plural(q,'Ação','Ações')}`:''}.`}),'sec');
-  recarregar.disabled=balas===cabe||luta&&tem<q;
+  // quem tem menos Ações por turno do que a recarga pede vai pagando em mais de um turno (m.rec)
+  const pago=luta?Math.min(q-1,m.rec||0):0,falta=q-pago,aos=acoesMax(c,m)<q,preso=luta&&imobilizado(m);
+  const recarregar=botao('Recarregar',()=>mudar(()=>{
+    if(luta&&tem<falta){m.rec=pago+tem;gastarAcoes(c,m,tem);return`${m.nome} começou a recarregar: ${m.rec} de ${q} Ações. Continua no próximo turno.`}
+    m.tiros=m.rec=0;if(luta)gastarAcoes(c,m,falta);return`${m.nome} recarregou${luta?` e gastou ${plural(falta,'Ação','Ações')}`:''}.`;
+  }),'sec');
+  recarregar.disabled=balas===cabe||preso||luta&&(aos?!tem:tem<falta);
   recarregar.setAttribute('aria-label',`Recarregar ${arma} de ${m.nome}`);
-  d.append(el('b',`${arma}: ${balas} de ${contarBalas(cabe)}`),p,recarregar,el('small',`Recarregar gasta ${plural(q,'Ação','Ações')}.${luta&&balas<cabe&&tem<q?' Faltam Ações nesta rodada.':''}`));
+  d.append(el('b',`${arma}: ${balas} de ${contarBalas(cabe)}`),p,recarregar,el('small',`Recarregar gasta ${plural(q,'Ação','Ações')}${pago?`, e já gastou ${pago}`:luta&&aos?', em mais de um turno':''}.${preso?' Está imobilizado.':luta&&balas<cabe&&(aos?!tem:tem<falta)?' Faltam Ações nesta rodada.':''}`));
   return d;
 }
 function resumoMembro(c,m){
@@ -527,6 +567,7 @@ function desenhaMembro(c,m,i){
     l.append(x);d.append(l);
   });
   if(c.tipo==='npc'&&fichaDe(c,m).esp&&armaEspecial(fichaDe(c,m).arma))d.append(entregaArma(c,m));
+  if(m.deve&&!caido&&!m.morto)d.append(el('p',`Acabou de voltar: no começo do próximo turno, gasta ${custoLevantar(c)} para levantar.`,'p'));
   if(m.teste)d.append(el('p','Já fez o Teste de Morte neste combate.','p'));
   if(caido){
     d.append(el('p',m.teste?'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':`Caiu! Faça o Teste de Morte: ${m.so6?'só o 6':'1 ou 6'} no dado e ainda está vivo.`,'p'));
@@ -767,7 +808,15 @@ $('rodada-fim').onclick=()=>{
   if(!falta.length)return ir();
   perguntar('Encerrar a rodada?',`Ainda não ${falta.length>1?'agiram':'agiu'}: ${falta.join(', ')}. A próxima rodada começa e todos recuperam as Ações.`,'Encerrar a rodada',ir);
 };
-$('desfazer').onclick=()=>{const antes=mesa;mesa=JSON.parse(passado.pop());mesa.vistos=antes.vistos;carimbar(antes);salvar();desenha();$('aviso').textContent='Desfeito.'};
+$('desfazer').onclick=()=>{
+  const antes=mesa,usos=x=>x.lista.flatMap(c=>(c.usos||[]).map(y=>y.id));mesa=JSON.parse(passado.pop());
+  // o que foi desfeito agora: a ficha do jogador devolve a bala ou a bomba
+  const voltam=[...antes.vistos.filter(x=>!mesa.vistos.includes(x)),...usos(antes).filter(x=>!usos(mesa).includes(x))].filter(x=>!antes.desfeitos?.includes(x));
+  mesa.vistos=antes.vistos;mesa.desfeitos=[...(antes.desfeitos||[]),...voltam].slice(-40);
+  carimbar(antes);salvar();desenha();
+  const ficam=voltam.map(x=>gastosDaFicha.get(x)).filter(Boolean);
+  $('aviso').textContent=ficam.length?`A Ação voltou, mas na ficha continua valendo: ${ficam.join('; ')}. Combine com o jogador.`:'Desfeito.';
+};
 $('sortear').onclick=()=>mudar(()=>{
   mesa.lista.forEach(c=>mudarVida(c,c.membros,()=>{c.cartas=[];c.carta=c.descarte='';c.seqDesc=0}));
   mesa.lista.forEach(sortearPara);
@@ -828,7 +877,7 @@ $('encerrar').onclick=()=>perguntar('Encerrar o combate?','Os NPCs saem da mesa,
     mudarVida(c,c.membros,()=>Object.assign(c,{cartas:[],carta:'',descarte:'',seqDesc:0,desempate:0,agiu:0,tarde:false}));
     if(!caiu)c.membros.forEach(m=>Object.assign(m,{teste:false,livrou:false,so6:false}));
     c.lembretes=(c.lembretes||[]).filter(l=>!l.combate);
-    c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0,em:null}));
+    c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0,deve:0,rec:0,em:null}));
   });
   Object.assign(mesa,{rodada:0,vez:null,seq:0});abertos.clear();
   return'Combate encerrado.';

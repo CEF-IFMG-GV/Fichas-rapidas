@@ -121,8 +121,10 @@ const contarBalas=q=>q+(q===1?' bala':' balas');
 const MUNICAO={'Fuzil':'fuzil','Carabina de repetição':'fuzil','Espingarda':'espingarda','Espingarda de cano serrado':'espingarda'};
 const municaoDe=arma=>MUNICAO[arma]||'revólver';
 // sem coldre nem bandoleira, pegar a munição custa mais (pág. 55)
+const municaoPerto=()=>itens.some(x=>/^(coldre|bandoleira)/i.test(x.nome));
+const custoRecarga=arma=>RECARGA[arma]+(municaoPerto()?0:2);
 function textoRecarga(arma){
-  const q=RECARGA[arma],perto=itens.some(x=>/^(coldre|bandoleira)/i.test(x.nome));
+  const q=RECARGA[arma],perto=municaoPerto();
   return`Recarregar gasta ${q} ${q>1?'Ações':'Ação'} de Combate${perto?'':', e mais 2 para pegar a munição, porque ele não tem coldre nem bandoleira'}.`;
 }
 const lerCaixa=nome=>{const m=nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)$/);return m&&{tipo:m[1],balas:+m[2]}};
