@@ -166,6 +166,10 @@ const balasTxt=nome=>BALAS[nome]?`, carregada com ${BALAS[nome]} ${BALAS[nome]>1
 const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.esp?'na mochila, '+linhasTxt(x.esp):'sem espaço';
 const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
 
+const acoesTxt=q=>`${q} ${q>1?'Ações':'Ação'}`;
+// descrição curta da arma: dano e, se ela recarrega, quantas Ações gasta
+const descArma=x=>`Dano: ${x.dano.replace(/(\d) (Vida|Dor)/,'$1 de $2')}.${RECARGA[x.nome]?` Recarregar: ${acoesTxt(RECARGA[x.nome])}.`:''}`;
+
 function listar(id,lista){
   $(id).innerHTML='';
   const ehArma=lista===armas,postas=ehArma?alocar():[];
@@ -195,7 +199,7 @@ function desenhaEspeciais(){
   $('loja').hidden=!CIDADES.includes(cidade);
   $('semloja').hidden=!cidade||!$('loja').hidden;
   const min=PRECO_MIN[x.nome];
-  $('infoesp').textContent=`Dano ${x.dano}${balasTxt(x.nome)}. ${min<x.preco?`De ${din(min)} a ${din(x.preco)}`:din(x.preco)}.`;
+  $('infoesp').textContent=`${descArma(x)} ${min<x.preco?`De ${din(min)} a ${din(x.preco)}`:din(x.preco)}${balasTxt(x.nome)}.`;
 }
 function prepararEspeciais(){
   CIDADES.forEach(c=>$('cidade').add(new Option(c)));$('cidade').add(new Option('Outro lugar'));
@@ -301,10 +305,10 @@ function achaItem(nome,categoria,q){
 }
 const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function prepararEquip(){
-  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,info:()=>ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}, ${x.dano}`:`${din(precoHoje(x.nome,x.preco))}, ${x.dano}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x,preco:precoHoje(x.nome,x.preco)})}))}];
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,desc:descArma(x),info:()=>ESPECIAIS.includes(x.nome)?`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}`:`${din(precoHoje(x.nome,x.preco))}${balasTxt(x.nome)}`,lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>comprar(armas,{...x,preco:precoHoje(x.nome,x.preco)})}))}];
   CATALOGO.forEach(({g,nome,preco,esp})=>{
     if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
-    grupos[grupos.length-1].itens.push({nome,info:()=>din(precoHoje(nome,preco))+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>(y.preco===preco||y.preco===comDesconto(nome,preco))&&semVestir(y.nome)===nome,comprar:()=>{
+    grupos[grupos.length-1].itens.push({nome,desc:REMEDIOS[nome],info:()=>din(precoHoje(nome,preco))+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>(y.preco===preco||y.preco===comDesconto(nome,preco))&&semVestir(y.nome)===nome,comprar:()=>{
       const vestido=g==='Roupas'&&$('vestir').checked;
       comprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
     }});
@@ -314,6 +318,7 @@ function prepararEquip(){
     const s=document.createElement('summary');s.textContent=`${grupo.g} (${grupo.itens.length})`;d.append(s);
     grupo.itens.forEach(x=>{
       const r=linhaContador(x.nome,''),info=r.l.querySelector('small');
+      if(x.desc){const p=document.createElement('small');p.className='desc';p.textContent=x.desc;info.after(p)}
       r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
       contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!x.lista.some(y=>x.igual(y)&&podeDevolver(y));r.mais.disabled=!!x.trava});
       d.append(r.l);x.linha=r.l;

@@ -227,6 +227,27 @@ Explosivos (TNT)|40|5 Vida`.split('\n').map(l=>{const [nome,preco,dano]=l.split(
 const BALAS={'Revólver':6,'Fuzil':5,'Espingarda':2,'Garrucha':1,'Pistola automática':11,'Magnum de cano alongado':6,'Mauser C69':15,'Carabina de repetição':7,'Derringer':2,'Espingarda de cano serrado':2};
 // Ações de Combate para recarregar (pág. 56 e 58): são as mesmas para uma bala ou para todas
 const RECARGA={'Revólver':2,'Fuzil':2,'Espingarda':1,'Garrucha':2,'Pistola automática':2,'Magnum de cano alongado':2,'Mauser C69':1,'Carabina de repetição':2,'Derringer':1,'Espingarda de cano serrado':2};
+// descrição curta na loja: o que cada remédio cura e quantas Ações gasta (pág. 64 e 65). Quem cura também está em CURAS, no ficha-pronta.js
+const REMEDIOS={
+  'Adrenalina (seringa)':'Cura 3 de Vida. Usar: 1 Ação.',
+  'Álcool (frasco)':'Não cura Vida. Limpa feridas.',
+  'Arsênico (frasco)':'Não cura Vida. Diminui o efeito de venenos.',
+  'Babosa (erva)':'Não cura Vida. Para dores musculares e limpar feridas.',
+  'Boldo (erva)':'Não cura Vida. Para dor de cabeça, dor muscular e insolação.',
+  'Cavalinha (erva)':'Não cura Vida. Para venenos e indigestão.',
+  'Cânfora (pasta)':'Cura 1 de Vida. Usar: 1 Ação.',
+  'Erva-doce (erva)':'Não cura Vida. Para prisão de ventre.',
+  'Folha de salgueiro (erva)':'Não cura Vida. Para febre alta e dor de cabeça.',
+  'Gengibre (raiz)':'Não cura Vida. Para tosse, resfriado e febre.',
+  'Laxante (frasco)':'Não cura Vida. Para prisão de ventre e inchaço.',
+  'Mil-folhas (erva)':'Não cura Vida. Para nariz entupido.',
+  'Morfina (ampola)':'Não cura Vida. Anestésico para cirurgias, dá sono.',
+  'Pomada de cavalo (pasta)':'Cura 3 de Vida da montaria. Usar: só no descanso.',
+  'Tônico milagroso (frasco)':'Puxe uma carta: preta cura 3 de Vida, vermelha envenena. Usar: sem gastar Ação.',
+  'Unguento (pasta)':'Cura 1 de Vida. Usar: só no descanso.',
+  'Unguento (frasco)':'Cura 1 de Vida. Usar: só no descanso.',
+  'Unguento Cura Tudo (cura +1 Vida)':'Cura 1 de Vida. Usar: só no descanso.',
+  'Xarope de tosse (frasco)':'Não cura Vida. Para tosse.'};
 // o que cada arma especial faz além do dano (pág. 58)
 const PODER_ARMA={
   'Pistola automática':'Poder: dá 1 tiro a mais em cada Ação de Combate.',
