@@ -111,7 +111,7 @@ const tirar=(lista,serve)=>{for(let i=lista.length-1;i>=0;i--)if(serve(lista[i])
   tira();return desenha();
 }};
 const contadores=[]; // atualizam os números nas listas do catálogo
-// até 3 armas, de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
+// armas de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
 const BRANCAS=['Faca','Faca de caça','Navalha','Sabre','Lança','Machadinha','Machado de lenha','Martelo de mão'];
 const NO_COLDRE=['Revólver','Garrucha','Pistola automática','Magnum de cano alongado','Mauser C69','Derringer','Espingarda de cano serrado'];
 // uma em cada mão: só dois revólveres ou duas pistolas
@@ -129,15 +129,53 @@ const NA_BANDOLEIRA=['Fuzil','Espingarda','Carabina de repetição'];
 const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Explosivos (TNT/dinamite)':.5,'Explosivos (TNT)':.5,'Dinamite (unidade)':.5};
 const tipoArma=x=>/^(Explosivos|Dinamite)/.test(x.nome)?'explosivo':BRANCAS.includes(x.nome)?'branca':'arma';
 const qtdArmas=()=>armas.filter(x=>tipoArma(x)!=='explosivo').length;
-function alocar(lista=armas){
-  const tem=nome=>itens.filter(x=>x.nome.toLowerCase()===nome).length;
-  const livre={coldre:tem('coldre')+tem('coldre de revólver')+tem('coldre de ombro'),bandoleira:Math.min(2,tem('bandoleira')),bainha:tem('bainha')};
-  return lista.map(x=>{
-    const onde=NO_COLDRE.includes(x.nome)?'coldre':NA_BANDOLEIRA.includes(x.nome)?'bandoleira':BRANCAS.includes(x.nome)?'bainha':'';
-    if(onde&&livre[onde]>0){livre[onde]--;return{...x,onde,esp:0}}
-    return{...x,onde:'',esp:ESP_ARMA[x.nome]??1};
+const lugarDe=nome=>NO_COLDRE.includes(nome)?'coldre':NA_BANDOLEIRA.includes(nome)?'bandoleira':BRANCAS.includes(nome)?'bainha':'';
+function lugares(its){
+  const tem=nome=>its.filter(x=>String(x?.nome||'').toLowerCase()===nome).length;
+  return{coldre:tem('coldre')+tem('coldre de revólver')+tem('coldre de ombro'),bandoleira:Math.min(2,tem('bandoleira')),bainha:tem('bainha')};
+}
+// Quais armas estão à mão (os índices). As outras estão na mochila e não servem no combate até ele trocar.
+// Cabem 3 de fogo e 1 branca, com ou sem coldre, bandoleira ou bainha. Arco, estilingue e parecidas contam com as de fogo. Duas empunhadas juntas contam como 2. g: esta fica na mochila (1: por falta de vaga, 2: o jogador guardou, porque não tem coldre, bandoleira ou bainha)
+const MAX_ARMAS=20,A_MAO={arma:3,branca:1};
+function prontas(lista=armas,its=itens){
+  const comLugar=l=>{const livre=lugares(its);return l.filter(i=>livre[lugarDe(lista[i].nome)]-->0)};
+  const soltas=lista.map((_,i)=>i).filter(i=>lista[i]?.nome&&tipoArma(lista[i])!=='explosivo'&&!lista[i].g),com=comLugar(soltas);
+  const fila=[...com,...soltas.filter(i=>!com.includes(i))];
+  return Object.entries(A_MAO).flatMap(([tipo,cabem])=>fila.filter(i=>tipoArma(lista[i])===tipo).slice(0,cabem));
+}
+// das armas com esse nome, quais estão na mochila: [true, false...]
+function naMochila(nome,lista=armas,its=itens){const l=prontas(lista,its);return lista.flatMap((x,i)=>x?.nome===nome?[tipoArma(x)!=='explosivo'&&!l.includes(i)]:[])}
+// Depois da criação, o que já está à mão continua: a arma nova só fica à mão se couber. Fora do combate, quem está na mochila ocupa o lugar que vagar
+function fixarArmas(){const l=prontas();armas.forEach((x,i)=>{if(tipoArma(x)!=='explosivo'&&!l.includes(i))x.g||=1})}
+function mexerArmas(acao){
+  if(etapa!==6)return acao();
+  fixarArmas();acao();
+  const luta=nuvem.mesaDe(atual).luta;
+  Object.entries(A_MAO).forEach(([tipo,cabem])=>{
+    const soltas=armas.filter(x=>!x.g&&tipoArma(x)===tipo);
+    soltas.slice(cabem).forEach(x=>{x.g=1});
+    for(let vagas=luta?0:cabem-soltas.length;vagas>0;vagas--){
+      // primeiro a que tem coldre, bandoleira ou bainha livre. A que o jogador guardou só sai sozinha se tiver
+      const livre=lugares(itens),l=armas.filter(x=>x.g&&tipoArma(x)===tipo);armas.forEach(x=>{if(!x.g)livre[lugarDe(x.nome)]--});
+      const x=l.find(x=>livre[lugarDe(x.nome)]>0)||l.find(x=>x.g===1);if(!x)return;
+      delete x.g;
+    }
   });
 }
+function alocar(lista=armas,its=itens){
+  const livre=lugares(its),l=prontas(lista,its);
+  return lista.map((x,i)=>{
+    const onde=lugarDe(x.nome),mochila=tipoArma(x)!=='explosivo'&&!l.includes(i);
+    if(!mochila&&onde&&livre[onde]>0){livre[onde]--;return{...x,onde,esp:0,mochila}}
+    return{...x,onde:'',esp:ESP_ARMA[x.nome]??1,mochila};
+  });
+}
+// a que está à mão sem coldre, bandoleira ou bainha: ele anda com ela em mãos
+const emMaos=x=>!x.onde&&!x.mochila&&tipoArma(x)!=='explosivo';
+const semLugar=nome=>lugarDe(nome)?`sem ${lugarDe(nome)}`:'sem lugar para guardar';
+// para juntar as iguais que estão no mesmo lugar
+const porLugar=x=>x.nome+'|'+x.onde+'|'+x.mochila;
+function armasTxt(){const q=qtdArmas(),l=prontas();return`Armas: ${q}${q>l.length?`, ${l.length} à mão e ${q-l.length} na mochila`:''}.`}
 const contarBalas=q=>q+(q===1?' bala':' balas');
 // que munição cada arma de fogo usa. A caixa aberta diz no nome quantas balas sobraram
 const MUNICAO={'Fuzil':'fuzil','Carabina de repetição':'fuzil','Espingarda':'espingarda','Espingarda de cano serrado':'espingarda'};
@@ -183,7 +221,7 @@ function alocarItens(){
 const somaEsp=l=>l.reduce((s,x)=>s+x.esp,0);
 const ocupado=()=>somaEsp(alocarItens())+somaEsp(alocar());
 const balasTxt=nome=>BALAS[nome]?`, carregada com ${BALAS[nome]} ${BALAS[nome]>1?'balas':'bala'}`:'';
-const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.esp?'na mochila, '+linhasTxt(x.esp):'sem espaço';
+const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.mochila||tipoArma(x)==='explosivo'?'na mochila'+(x.esp?', '+linhasTxt(x.esp):''):`sempre em mãos, ${semLugar(x.nome)}${x.esp?', ocupa '+linhasTxt(x.esp):''}`;
 const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
 
 const acoesTxt=q=>`${q} ${q>1?'Ações':'Ação'}`;
@@ -209,7 +247,7 @@ function listar(id,lista){
     }
     const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
     r.menos.onclick=()=>tirar(lista,igual);r.menos.disabled=!lista.some(x=>igual(x)&&podeDevolver(x));
-    r.mais.onclick=()=>{const x=[...lista].reverse().find(igual),t=tabela(x.nome);querComprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
+    r.mais.onclick=()=>{const{g,...x}=[...lista].reverse().find(igual),t=tabela(x.nome);querComprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
     // caixa de munição já aberta: não se compra outra pela metade
     r.mais.disabled=!ehArma&&caixaAberta(g.nome);
     $(id).append(r.l);
@@ -217,8 +255,8 @@ function listar(id,lista){
 }
 // Depois da criação: dinheiro das sessões e armas especiais, só nas cidades do livro
 function desenhaEspeciais(){
-  const excesso=ocupado()>10.001||qtdArmas()>3;
-  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. Armas: ${qtdArmas()} de 3. Mochila: ${linhasOcupadas()} de 10 linhas.${excesso?' Passou do limite: use, venda ou tire algo em "Itens e dinheiro".':''}`;
+  const excesso=ocupado()>10.001;
+  $('carteira').textContent=`Dinheiro: ${din(sobraGrana())}. ${armasTxt()} Mochila: ${linhasOcupadas()} de 10 linhas.${excesso?' Passou do limite: use, venda ou tire algo em "Itens e dinheiro".':''}`;
   if(document.activeElement!==$('dinheiro'))$('dinheiro').value=sobraGrana();
   const cidade=$('cidade').value,x=ARMAS.find(x=>x.nome===$('armaesp').value);
   $('loja').hidden=!CIDADES.includes(cidade);
@@ -292,7 +330,7 @@ function desenhaEquip(){
   $('temmont').checked=!semMont;['mnome','pm','mont'].forEach(x=>$(x).hidden=semMont);
   $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
   listar('larmas',armas);listar('litens',itens);contadores.forEach(f=>f());
-  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${linhasOcupadas()} de 10 linhas. Armas: ${qtdArmas()} de 3.${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}${qtdArmas()>3?' Remova armas até ficar com 3.':''}`;
+  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${linhasOcupadas()} de 10 linhas. ${armasTxt()}${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}`;
   if(sobraGrana()<0)$('grana').textContent+=' O dinheiro não dá: remova algo.';
   $('desconto').hidden=!todasHabs().includes(SORRISAO);
   $('comprado').textContent='';
@@ -306,7 +344,7 @@ function impedeCompra(lista,x,cidade){
     esperam.forEach(y=>(y.arma?armas:itens).push(y));
     const sobra=sobraGrana(),mais=esperam.length?', contando o que espera o Juiz':'';
     if(centavos(x.preco)>centavos(sobra))return['Dinheiro insuficiente',`${x.nome} custa ${din(x.preco)}, e restam ${din(sobra)}${mais}.`];
-    if(lista===armas&&tipoArma(x)!=='explosivo'&&qtdArmas()>=3)return['Você já tem 3 armas',`É o máximo que ele carrega${mais}.`];
+    if(lista===armas&&armas.length>=MAX_ARMAS)return['Armas demais',`A ficha guarda até ${MAX_ARMAS} armas${mais}.`];
     const antes=ocupado();lista.push(x);
     if(ocupado()>10.001&&ocupado()>antes)return['Não há espaço na mochila',`Ela tem 10 linhas${mais}. Tire algo ou compre um coldre, um cinturão ou uma bandoleira.`];
   }finally{armas.length=qa;itens.length=qi}

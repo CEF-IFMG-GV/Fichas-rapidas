@@ -51,7 +51,7 @@ function desenha(){
   desenhaEquip();
   desenhaEspeciais();
   $('aviso').textContent='';
-  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],!semMont&&soma(mont)!==3,ocupado()>10.001||qtdArmas()>3||sobraGrana()<0];
+  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],!semMont&&soma(mont)!==3,ocupado()>10.001||sobraGrana()<0];
   // na Mesa do Juiz, a criação fica bloqueada. Ficha incompleta continua aberta, para dar para terminar
   travada=nuvem.mesaDe(atual).travada&&!falta.slice(0,5).some(Boolean);
   if(travada)etapa=6;
@@ -69,7 +69,7 @@ function desenha(){
 function oQueFalta(sa,sn){
   const pontos=q=>q===1?'Falta 1 ponto':`Faltam ${q} pontos`,h=habs.filter(Boolean).length;
   return[()=>'Falta o nome',()=>atrDemais().length?`Tire pontos: máximo ${MAX_ATR}`:pontos(sa),()=>pontos(sn),()=>h?'Falta 1 habilidade':'Faltam 2 habilidades',()=>pontos(3-soma(mont)),
-    ()=>sobraGrana()<0?'Falta dinheiro':qtdArmas()>3?'Armas demais':'Mochila cheia demais'][etapa]();
+    ()=>sobraGrana()<0?'Falta dinheiro':'Mochila cheia demais'][etapa]();
 }
 // "Voltar" do celular: cada etapa e a loja entram no histórico, e voltar desfaz um passo em vez de sair da ficha.
 // O estado guarda a ficha (f), a etapa (e), as etapas que estão embaixo (p) e se é a loja (l)
@@ -174,7 +174,7 @@ async function preencher(bytes){
     texto('text_'+['32wccf','33wbmg','34tkhm','35zgbc','36huub','37algz','38kkgy','39zhgz','40aget','31obry'][i],x.esp);
   });
   // a ficha tem 4 linhas de armas; o que passar vai junto na 4ª
-  const lin=agrupar(alocar(),x=>x.nome+'|'+x.onde).map(x=>({nome:comQtd(x)+(BALAS[x.nome]?` (${BALAS[x.nome]} balas)`:''),dano:x.dano,esp:espTxt(x.total)}));
+  const lin=agrupar(alocar(),porLugar).map(x=>({nome:comQtd(x)+(BALAS[x.nome]?` (${BALAS[x.nome]} balas)`:''),dano:x.dano,esp:espTxt(x.total)}));
   if(lin.length>4){const r=lin.splice(3);lin.push({nome:r.map(x=>x.nome).join(', '),dano:r.map(x=>x.dano).join('; '),esp:r.map(x=>x.esp).join('; ')})}
   lin.forEach((x,i)=>{
     texto('text_'+['22lrgh','19rivw','20njio','21qvus'][i],limpo(x.nome));

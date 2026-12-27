@@ -33,7 +33,7 @@ async function pdfLimpo(){
   const pr=protecao();
   if(pr){txt(`Vestindo ${pr.nome}: reduz ${pr.reduz} de cada tiro ou golpe. ${pr.pena}, já descontado.`);bolinhas('Proteção',pr.limite)}
   titulo('Armas');
-  agrupar(alocar(),x=>x.nome+'|'+x.onde).forEach(x=>{txt(`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12});
+  agrupar(alocar(),porLugar).forEach(x=>{txt(`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`,{t:12});
     // um círculo por bala, para marcar os tiros (uma fileira por arma)
     for(let i=0;BALAS[x.nome]&&i<x.qtd;i++)bolinhas('Balas',BALAS[x.nome]);
   });

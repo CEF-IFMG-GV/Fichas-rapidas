@@ -27,7 +27,7 @@ function carregar(d){
   semMont=d.semMont===true||!('mont' in d); // ficha salva antes desta opção tem montaria
   montJuiz=nuvem.idCerto(d.montJuiz)?d.montJuiz:'';
   compradas=lista(d.compradas).filter(x=>nuvem.idCerto(x?.id)).slice(-40).map(x=>({id:x.id,...(x.nome&&{nome:txt(x.nome,90),preco:num(x.preco)})}));
-  armas.splice(0,armas.length,...lista(d.armas).slice(0,20).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30)})));
+  armas.splice(0,armas.length,...lista(d.armas).slice(0,MAX_ARMAS).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30),...(x.g&&{g:x.g===2?2:1})})));
   itens.splice(0,itens.length,...lista(d.itens).slice(0,60).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({
     hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',
@@ -109,7 +109,7 @@ function puxarDoJuiz(){
   const ensinou=!todasHabs().includes(SO_NPC)&&p?.ensinadas?.includes(SO_NPC);
   if(!ensinou&&!novos.length)return;
   if(ensinou)ensinadas.push(SO_NPC);
-  novos.forEach(x=>{achados.push(x);armas.push(armaAchada(x.nome))});
+  mexerArmas(()=>novos.forEach(x=>{achados.push(x);armas.push(armaAchada(x.nome))}));
   desenha();passos.length=0;mostrarSalvo();
 }
 addEventListener('storage',e=>{puxarDoJuiz();if(e.key===CHAVE)conferirAberta()});
@@ -134,7 +134,7 @@ function mostrarLista(){
   });
 }
 // usar item, recarregar e trocar de proteção no meio da sessão. Mexe também em Vida e balas, então não entra no "Desfazer"
-function mudarNaSessao(acao){puxarDoJuiz();acao();desenha();passos.length=0;mostrarSalvo()}
+function mudarNaSessao(acao){puxarDoJuiz();mexerArmas(acao);desenha();passos.length=0;mostrarSalvo()}
 $('novo').onclick=()=>{
   carregar({});$('meus').open=false;
 };
@@ -207,11 +207,11 @@ function receber(texto,abrir){
     p.achados=[...lerAchados(p),x];p.armas=[...(Array.isArray(p.armas)?p.armas:[]),armaAchada(x.nome)];
     if(!gravar(l))return;
   }
-  if(aqui){if(!ja){achados.push(x);armas.push(armaAchada(x.nome))}desenha();passos.length=0;mostrarSalvo()}
+  if(aqui){if(!ja)mexerArmas(()=>{achados.push(x);armas.push(armaAchada(x.nome))});desenha();passos.length=0;mostrarSalvo()}
   else if(abrir)carregar(p);
   mostrarLista();
-  const cheio=atual===d.id&&(qtdArmas()>3||ocupado()>10.001);
-  avisar(ja?`${nome} já recebeu esta arma: ${x.nome}.`:`${nome} ficou com: ${x.nome}! Já está salvo na ficha.${cheio?' Passou do limite de armas ou da mochila: use ou venda algo em "Itens e dinheiro".':''}`);
+  const cheio=atual===d.id&&ocupado()>10.001;
+  avisar(ja?`${nome} já recebeu esta arma: ${x.nome}.`:`${nome} ficou com: ${x.nome}! Já está salvo na ficha.${cheio?' Passou do limite da mochila: use ou venda algo em "Itens e dinheiro".':''}`);
   return true;
 }
 const usarLink=(t,abrir)=>t.includes('#achado=')?receber(t,abrir):aprender(t,abrir);
