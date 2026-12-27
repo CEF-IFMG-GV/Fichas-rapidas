@@ -3,10 +3,10 @@
 const LETRAS_INI={A:['Ás','+1 em Testes de Violência'],K:['Rei','+1 Movimento'],Q:['Rainha','+1 Ação de Combate'],J:['Valete','+1 de Vida']};
 const letraDe=k=>String(k||'').replace(/[♠♥♦♣]/,'');
 const combateAtual=()=>etapa===6&&!naLoja?nuvem.mesaDe(atual).ini:null;
-// a ficha com o bônus da carta descartada, que vale até o fim do combate
+// a ficha com o bônus da carta descartada, que vale até o fim do combate. A Vida total é a da Mesa: o Juiz pode ter mudado lá
 function calcCombate(){
-  const c=calc(),d=nuvem.mesaDe(atual).ini?.eu.desc;
-  return{...c,vida:c.vida+(d==='J'),mov:c.mov+(d==='K'),acao:c.acao+(d==='Q')};
+  const c=calc(),{ini,luta}=nuvem.mesaDe(atual),d=ini?.eu.desc;
+  return{...c,vida:luta?.vida||c.vida+(d==='J'),mov:c.mov+(d==='K'),acao:c.acao+(d==='Q')};
 }
 const violDoAs=()=>nuvem.mesaDe(atual).ini?.eu.desc==='A'?1:0;
 

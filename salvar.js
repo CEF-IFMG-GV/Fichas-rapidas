@@ -90,7 +90,12 @@ function conferirAberta(){
   const p=ler().find(x=>x.id===atual);
   // aparelho novo: as fichas acabaram de chegar da mesa e nada foi digitado ainda
   if(!p&&semLista&&ler().length&&!$('nome').value&&document.activeElement!==$('nome'))return mostrarEscolha();
-  if(!p||JSON.stringify({...p,etapa:0,trilha:0})===semSalvar())return;
+  if(!p)return;
+  if(JSON.stringify({...p,etapa:0,trilha:0})===semSalvar()){
+    // só a Trilha mudou, em trilha.html: a Vida e o prêmio acompanham
+    if(JSON.stringify(trilhaAtual())!==JSON.stringify(JSON.parse(ultimo).trilha??null)){fixar();desenha()}
+    return;
+  }
   carregar({...p,etapa});avisar('Ficha atualizada com o que mudou em outro aparelho.');
 }
 nuvem.aoPuxar=conferirAberta;

@@ -172,7 +172,7 @@ function desenhaSessao(){
   trocar($('xp'),l.map(desenhaXp));
   $('fim-sessao').textContent=`Encerrar a sessão ${mesa.sessao}`;
 }
-$('fim-sessao').onclick=()=>perguntar(`Encerrar a sessão ${mesa.sessao}?`,'Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. Confira antes as respostas de cada personagem.','Encerrar a sessão',()=>mudar(()=>{
+$('fim-sessao').onclick=()=>perguntar(`Encerrar a sessão ${mesa.sessao}?`,(mesa.rodada?'O combate ainda está acontecendo, e continua depois. ':'')+'Soma o XP de todos, zera as Cartas de Sina e abre a próxima sessão. Confira antes as respostas de cada personagem.','Encerrar a sessão',()=>mudar(()=>{
   const s=mesa.sessao;
   pjs().forEach(c=>{c.ultimo=xpGanho(c);c.xp=xpTotal(c)+c.ultimo;delete c.respostas;delete c.sobraram});
   mesa.lista.forEach(c=>c.sina=0);mesa.sina=0;
@@ -188,6 +188,8 @@ $('mesa-arquivo').onchange=async()=>{
   const m=d?.mesa,certa=d?.tipo==='mesa-sacramento'&&m?.v===1&&Array.isArray(m.lista)&&m.lista.every(c=>c&&typeof c.id==='string'&&typeof c.nome==='string'&&['pj','npc'].includes(c.tipo)&&typeof c.carta==='string'&&[c.cartas,c.habs,c.membros].every(Array.isArray)&&c.membros.length&&c.membros.every(x=>typeof x?.nome==='string'&&typeof x.dano==='number'&&typeof x.dor==='number'&&Array.isArray(x.penas)&&x.penas.every(p=>PENAS[p?.i])));
   if(!certa)return erro();
   perguntar('Restaurar este backup?',`A Mesa volta para a sessão ${+m.sessao||1} do arquivo, com ${plural(m.lista.length,'personagem ou NPC','personagens e NPCs')}. O que está na Mesa agora e as anotações são trocados.${nuvem.conta()?.juiz?' Muda em todos os seus aparelhos.':''}`,'Restaurar',()=>{
+    // o que os jogadores já mandaram neste combate não vale de novo por cima do backup
+    m.vistos=[...new Set([...(Array.isArray(m.vistos)?m.vistos:[]),...mesa.vistos])].slice(-200);
     const antes=[CHAVE_JUIZ,CHAVE_NOTAS].map(k=>[k,localStorage.getItem(k)]);
     try{
       localStorage.setItem(CHAVE_JUIZ,JSON.stringify(m));localStorage.setItem(CHAVE_NOTAS,JSON.stringify(d.notas||{}));

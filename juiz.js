@@ -450,7 +450,7 @@ function lerPersonagem(d){
     habs:[...new Set(e.habs)],nota:nota.join(' ')};
 }
 // A ficha guardada mudou desde que o personagem entrou ou foi atualizado? c.foto é como ela estava
-const fotoFicha=p=>({nome:p.nome,nivel:p.nivel,vida:p.vida,acoes:p.acoes,mov:p.mov,viol:p.viol,defesa:p.defesa,ncartas:p.ncartas,fis:p.fis,prot:p.prot,armas:(p.armas||[]).map(x=>x.nome).sort().join(', '),habs:[...(p.habs||[])].sort().join(', ')});
+const fotoFicha=p=>({nome:p.nome,nivel:p.nivel,vida:p.vida,acoes:p.acoes,mov:p.mov,viol:p.viol,defesa:p.defesa,ncartas:p.ncartas,fis:p.fis,prot:p.prot,gp:p.gp||0,armas:(p.armas||[]).map(x=>x.nome).sort().join(', '),habs:[...(p.habs||[])].sort().join(', ')});
 const fotoAgora=ref=>{const f=acharFicha(ref);return f&&fotoFicha(lerPersonagem(f.p))};
 function oQueMudou(c){
   const nova=c.ref&&fotoAgora(c.ref);if(!nova)return'';
@@ -458,6 +458,12 @@ function oQueMudou(c){
   if(nova.nome!==velha.nome)l.push('nome');
   num.forEach(([k,t])=>{if(nova[k]!==velha[k])l.push(`${t} de ${velha[k]??'?'} para ${nova[k]}`)});
   if(nova.prot!==(velha.prot||''))l.push(nova.prot?`veste ${lerProtecao(nova.prot).nome}`:'sem proteção');
+  else if(nova.prot&&nova.prot===c.prot){
+    // o desgaste marcado na ficha. gp da foto é o maior que a ficha já teve: menos que isso é conserto
+    const p=lerProtecao(nova.prot),aqui=c.membros[0].gp||0,tinha=c.foto?.gp||0;
+    if(nova.gp>aqui||nova.gp<tinha&&nova.gp!==aqui)l.push(`a proteção aguenta ${p.limite-nova.gp} de ${p.limite}`);
+    else if(c.foto&&nova.gp>tinha)c.foto.gp=nova.gp;
+  }
   if(nova.armas!==velha.armas)l.push('armas');
   // o que o Juiz liberou já vale aqui: aprender na ficha não é novidade para a Mesa
   const outras=t=>c.habs.includes(SO_NPC)?String(t||'').split(', ').filter(x=>x!==SO_NPC).join(', '):t;
@@ -467,7 +473,7 @@ function oQueMudou(c){
 }
 function porPj({recebidos=[],gp=0,...p}){
   const ja=p.ref&&mesa.lista.find(c=>c.ref===p.ref);
-  p.foto=p.ref?fotoAgora(p.ref)||fotoFicha(p):null;
+  p.foto=p.ref?fotoAgora(p.ref)||fotoFicha({...p,gp}):null;
   mudar(()=>{
     // ensinada pelo Juiz, mas o jogador ainda não atualizou a ficha
     if(ja?.ensinou){if(p.habs?.includes(SO_NPC))delete ja.ensinou;else p.habs=[...p.habs||[],SO_NPC]}
@@ -478,8 +484,8 @@ function porPj({recebidos=[],gp=0,...p}){
       p.vida=Math.max(1,p.vida-ja.semFicha);
     }
     if(ja){
-      // se o Juiz marcou por último, vale o que a proteção já segurou aqui
-      const m=ja.membros[0];m.gp=ja.prot===p.prot&&(m.v||0)>(nuvem.uso(p.ref)?.v||0)?Math.max(m.gp||0,gp):gp;
+      // se o Juiz marcou por último, vale o que a proteção já segurou aqui, a não ser que ela tenha sido consertada na ficha
+      const m=ja.membros[0];m.gp=ja.prot===p.prot&&gp>=(ja.foto?.gp||0)&&(m.v||0)>(nuvem.uso(p.ref)?.v||0)?Math.max(m.gp||0,gp):gp;
       mudarVida(ja,[m],()=>Object.assign(ja,p));m.nome=p.nome;return`${p.nome} já estava na mesa. A ficha foi atualizada.${ja.semFicha?` Falta o jogador anotar ${ja.semFicha} de Vida perdida em "Mudanças permanentes"; aqui já está descontado.`:''}`}
     mesa.lista.push(base({tipo:'pj',...p,membros:[{...membro(p.nome),gp,vt:Date.now(),ub:{dano:0,dor:0}}]}));
     return p.nome+' entrou.';
@@ -800,6 +806,8 @@ $('avancar').onclick=()=>{
   mudar(()=>{
     if(mesa.rodada)return passarVez();
     mesa.rodada=1;mesa.luta=novoId();devolverAcoes();mesa.lista.forEach(c=>c.agiu=0);
+    // Teste de Morte e Livramento são um por combate: quem foi curado depois do último começa este com os dois
+    mesa.lista.forEach(c=>c.membros.forEach(m=>{if(!m.morto&&!semVida(c,m))Object.assign(m,{teste:false,livrou:false,so6:false})}));
     return['Começou o combate.',abrirTurno(ordem().find(vivo))].filter(Boolean).join(' ');
   });
   irParaVez();
@@ -877,6 +885,8 @@ $('encerrar').onclick=()=>perguntar(mesa.rodada?'Encerrar o combate?':'Desmontar
     const caiu=semVida(c,c.membros[0]);
     // a Vida extra do descarte acaba com o combate, mas não mata ninguém
     mudarVida(c,c.membros,()=>Object.assign(c,{cartas:[],carta:'',descarte:'',seqDesc:0,desempate:0,agiu:0,tarde:false}));
+    // morreu há mais de 1 rodada: a Carta de Sina continua sem poder reanimar depois do combate
+    c.membros.forEach(m=>{if(m.morto&&mesa.rodada>m.quando+1)m.quando=-9});
     if(!caiu)c.membros.forEach(m=>Object.assign(m,{teste:false,livrou:false,so6:false}));
     c.lembretes=(c.lembretes||[]).filter(l=>!l.combate);
     c.membros.forEach(m=>Object.assign(m,{penas:[],sit:0,gastas:0,movs:0,deve:0,rec:0,em:null}));

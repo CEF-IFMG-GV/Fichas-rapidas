@@ -55,7 +55,7 @@ async function pdfLimpo(){
   agrupar(alocarItens(),x=>x.nome+'|'+x.preco+'|'+x.onde).forEach(x=>txt(comQtd(x)+(x.onde?` (${x.onde})`:'')+(x.total?`  [${espTxt(x.total)} linha(s)]`:'')));
   return doc.save();
 }
-const arquivoNome=()=>($('nome').value.trim().toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-')||'personagem');
+const arquivoNome=()=>(semAcento($('nome').value.trim()).replace(/[^a-z0-9]+/g,'-')||'personagem');
 $('limpo').onclick=async()=>{
   $('msg').textContent='Gerando o PDF…';
   try{baixar(await pdfLimpo(),arquivoNome()+'-sessao.pdf','application/pdf');$('msg').textContent='PDF baixado. Veja nos downloads do celular.'}

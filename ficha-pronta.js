@@ -98,9 +98,9 @@ function acertarGastos(){
     voltam.forEach(y=>{armas.push({...y});ganho=(centavos(ganho)+centavos(y.preco))/100});
   });
 }
-// O bônus do Valete acabou com o combate: quem estava de pé continua de pé, como na Mesa. jv é a Vida com o bônus, só neste aparelho
+// A Vida a mais do combate (Valete, ou o que o Juiz somou) acabou: quem estava de pé continua de pé, como na Mesa. jv é a Vida com ela, só neste aparelho
 function acertarValete(){
-  const com=nuvem.mesaDe(atual).ini?.eu.desc==='J',u=usoAtual(),vida=calcCombate().vida;
+  const u=usoAtual(),vida=calcCombate().vida,com=vida>calc().vida;
   if(com){if(u.jv!==vida&&lerUso()[atual]){const l=lerUso();l[atual].jv=vida;try{localStorage.setItem(USO,JSON.stringify(l))}catch(e){}}return false}
   if(!u.jv)return false;
   if(u.dano>=vida&&u.dano<u.jv){marcar({dano:vida-1,jv:0});return true}
@@ -203,6 +203,7 @@ function usarItem(){
     if(curou)marcar({[o]:tem-curou});
     $('gastaraviso').textContent+=curou?` Curou ${curou} de ${oque}.`:' Não havia o que curar.';
   };
+  if(o==='dano'&&semVidaAgora())return perguntar('Ele está sem Vida',textoCaiu()+' Usar o item agora põe ele de pé: confirme com o Juiz.','Usar mesmo assim',usar);
   curou?usar():perguntar('Usar mesmo assim?',`Não há ${oque} para curar agora.`,'Usar',usar);
 }
 // tira uma unidade da ficha, com o que o personagem recebeu por ela
@@ -316,6 +317,12 @@ function atacarFicha(x,atirou,balas){
       // a vez pode ter passado com a janela aberta
       const q=r.golpes.length+r.erros;
       const nao=luta&&(porQueNao(nome,r.hab)||(r.gastos.length>1&&!cabeNoResto(r.gastos,resta(luta))?'As Ações e os Movimentos mudaram. Abra de novo.':''));if(nao)return $('uso-aviso').textContent=`O ataque não foi. ${nao}`;
+      // o alvo pode ter caído com a janela aberta: não gasta a bala nem a Ação
+      if(luta&&r.golpes.length){
+        const[c,...n]=r.alvo.split('|'),nome=n.join('|'),dele=l=>l.filter(y=>y.c===c),agora=dele(nuvem.mesaDe(atual).luta.alvos);
+        // sozinho no cartão, pode só ter ganhado número no nome
+        if(!agora.some(y=>y.n===nome)&&!(agora.length===1&&dele(luta.alvos).length===1))return $('uso-aviso').textContent=`O ataque não foi: ${nome} já está fora de combate. Escolha outro alvo.`;
+      }
       const id=luta?novoId():'';gastoDoJuiz={};
       if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id,luta:luta.id,ref,c,n:n.join('|'),arma:nome,...empacotar(r)})}
       if(fogo)atirou(q,id);
@@ -404,15 +411,17 @@ function desenhaPronta(){
   }
 
   ataquesAgora=[];
-  const vistas={},listaArmas=alocar().map((x,n)=>{
-    const k=vistas[x.nome]=(vistas[x.nome]??-1)+1,cabe=BALAS[x.nome],d=el('div',null,'arma');
-    d.append(el('b',x.nome),el('small',`Dano ${x.dano||'—'}, ${ondeTxt(x)}`));
+  // bombas iguais ficam em uma linha só, com a quantidade
+  const vistas={},postas=alocar(),mesmaBomba=x=>y=>ehBomba(x.nome)&&y.nome===x.nome&&y.preco===x.preco,listaArmas=postas.map((x,n)=>{
+    if(ehBomba(x.nome)&&postas.findIndex(mesmaBomba(x))!==n)return null;
+    const k=vistas[x.nome]=(vistas[x.nome]??-1)+1,cabe=BALAS[x.nome],d=el('div',null,'arma'),qtd=postas.filter(mesmaBomba(x)).length,rotulo=(qtd>1?qtd+'x ':'')+x.nome;
+    d.dataset.n=n;d.append(el('b',rotulo),el('small',`Dano ${x.dano||'—'}, ${ondeTxt(x)}`));
     if(cabe){
       const gastas=limite(u.tiros[x.nome]?.[k],cabe),qual=x.nome+(k?' '+(k+1):'');
       const por=(q,mais)=>{const v=usoAtual(),t=[...(v.tiros[x.nome]||[])];for(let i=0;i<=k;i++)t[i]=t[i]||0;t[k]=q;marcar({tiros:{...v.tiros,[x.nome]:t},rec:semRecarga(x.nome+'|'+k),...mais})};
       const p=el('div',null,'pips bala');p.setAttribute('role','img');p.setAttribute('aria-label',`${qual}: ${cabe-gastas} de ${cabe} balas`);
       for(let i=0;i<cabe;i++)p.append(el('i',null,i<cabe-gastas?'x':''));
-      const desenho=()=>$('fim').querySelectorAll('.arma')[n];
+      const desenho=()=>$('fim').querySelector(`.arma[data-n="${n}"]`);
       const atira=()=>atacarFicha(x,(q,id)=>{por(limite(limite(usoAtual().tiros[x.nome]?.[k],cabe)+q,cabe),id&&{l:comGasto({id,a:x.nome,k,q})});const l=desenho().querySelectorAll('.bala i');for(let i=1;i<=q;i++)disparo(l[cabe-gastas-i]);animar(desenho(),'coice')},cabe-gastas);
       ataquesAgora.push({nome:x.nome,info:`${cabe-gastas} de ${contarBalas(cabe)}`,pode:gastas<cabe,ir:atira});
       const b=el('div',null,'dupla igual'),atirar=botao('Atirar',atira,'sec'),
@@ -422,10 +431,10 @@ function desenhaPronta(){
       b.append(atirar,recarregar);d.append(p,b,el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(x.nome)))} de ${municaoDe(x.nome)}.`),el('small',textoRecarga(x.nome)));
       const pago=luta&&u.rec?.l===luta.id&&u.rec.g[x.nome+'|'+k];if(pago)d.append(el('small',`Recarga pela metade: ${pago} de ${custoRecarga(x.nome)} Ações.`));
     }
-    else{ataquesAgora.push({nome:x.nome,info:`Dano ${x.dano||'—'}`,pode:true,ir:()=>atacarFicha(x)});const b=botao(ehBomba(x.nome)?'Usar':'Atacar',()=>atacarFicha(x),'sec');b.setAttribute('aria-label',`${b.textContent} com ${x.nome}`);d.append(b)}
+    else{ataquesAgora.push({nome:rotulo,info:`Dano ${x.dano||'—'}`,pode:true,ir:()=>atacarFicha(x)});const b=botao(ehBomba(x.nome)?'Usar':'Atacar',()=>atacarFicha(x),'sec');b.setAttribute('aria-label',`${b.textContent} com ${x.nome}`);d.append(b)}
     if(PODER_ARMA[x.nome])d.append(el('small',PODER_ARMA[x.nome],'poder'));
     return d;
-  });
+  }).filter(Boolean);
   const bater=()=>atacarFicha({nome:DESARMADO,dano:'1 Dor'}),soco=el('div',null,'arma'),forte=contaAtaque(DESARMADO,'1 Dor',{fis:e.a[0],habs:e.habs}).modos[0].dor;
   soco.append(el('b','Desarmado'),el('small',`Dano ${forte} Dor`),botao(DESARMADO,bater,'sec'));
   ataquesAgora.push({nome:DESARMADO,info:`Dano ${forte} Dor`,pode:true,ir:bater});
