@@ -74,6 +74,10 @@ function acertarMontaria(){
   if(semMont===volta)gastoDoJuiz={ficha:atual,texto:volta?'O Juiz desfez: a montaria voltou para a ficha.':'O Juiz tirou a montaria da ficha.'};
   mudarNaSessao(()=>{semMont=!volta;montJuiz=pedido});
 }
+// fichas de antes guardavam o cavalo comprado na Mochila: ele sai de lá, sem mexer no dinheiro
+function tirarAnimais(){
+  if(itens.some(x=>ANIMAIS.includes(x.nome)))mudarNaSessao(()=>{for(let i=itens.length-1;i>=0;i--)if(ANIMAIS.includes(itens[i].nome))animais.unshift(...itens.splice(i,1))});
+}
 // Compras depois da criação: quem está na Mesa do Juiz pede, e o item só entra na ficha, e o dinheiro só sai, quando ele confirma.
 // O pedido vai como um ataque com compra: {nome, preco, esp ou dano, arma, cidade}. Se a Mesa ainda não viu, vale por 7 dias
 function pedidosDeCompra(){
@@ -84,48 +88,67 @@ function pedidosDeCompra(){
 let respostaCompra={}; // {ficha, texto}: o que o Juiz respondeu, na tela até o próximo pedido
 function acertarCompras(){
   const{compras:m,desfeitos}=nuvem.mesaDe(atual),frases=[];if(!m)return;
+  let marcas=null,semCavalo=false;
   const novas=m.r.filter(x=>!desfeitos.includes(x.id)&&!compradas.some(y=>y.id===x.id)),voltam=compradas.filter(y=>y.nome&&desfeitos.includes(y.id));
   if(!novas.length&&!voltam.length)return;
   mudarNaSessao(()=>{
     novas.forEach(x=>{
       const{nome,preco}=x;
-      if(x.ok)x.arma?armas.push({nome,preco,dano:x.dano}):itens.push({nome,preco,esp:x.esp});
-      frases.push(`O Juiz ${x.ok?'confirmou a compra':'não deixou comprar'}: ${nome} por ${din(preco)}.`);
+      if(x.ok)for(let i=0;i<(x.n||1);i++)listaDaCompra(x).push({nome,preco,...(x.arma?{dano:x.dano}:{esp:x.esp})});
+      frases.push(`O Juiz ${x.ok?'confirmou a compra':'não deixou comprar'}: ${compraTxt(x)}.`);
     });
     voltam.forEach(y=>{
-      const lista=[armas,itens].find(l=>l.some(x=>x.nome===y.nome&&x.preco===y.preco));
-      if(lista)lista.splice(lista.findLastIndex(x=>x.nome===y.nome&&x.preco===y.preco),1);
-      frases.push(`O Juiz desfez a compra: ${y.nome} por ${din(y.preco)}.${lista?'':' O item já não está na ficha: acerte com ele.'}`);
+      const igual=x=>x.nome===y.nome&&x.preco===y.preco;let faltam=y.n||1;
+      while(faltam){
+        const lista=[armas,itens,animais].find(l=>l.some(igual));if(!lista)break;
+        const i=lista.findLastIndex(igual);if(lista===armas)marcas=semArma(i,marcas)||marcas;lista.splice(i,1);faltam--;
+      }
+      // já tinha nome e pontos: a montaria sai da ficha, e o dinheiro volta
+      if(faltam&&ANIMAIS.includes(y.nome)&&!semMont){semMont=semCavalo=true;ganho=(centavos(ganho)+centavos(y.preco))/100;faltam--}
+      frases.push(`O Juiz desfez a compra: ${compraTxt(y)}.${!faltam?'':faltam===(y.n||1)?' O item já não está na ficha: acerte com ele.':` ${faltam} já não ${faltam>1?'estão':'está'} na ficha: acerte com ele.`}`);
     });
-    compradas=[...compradas.map(y=>voltam.includes(y)?{id:y.id}:y),...novas.map(({id,ok,nome,preco})=>({id,...(ok&&{nome,preco})}))].slice(-40);
+    compradas=[...compradas.map(y=>voltam.includes(y)?{id:y.id}:y),...novas.map(({id,ok,nome,preco,n})=>({id,...(ok&&{nome,preco,...(n>1&&{n})})}))].slice(-40);
     respostaCompra={ficha:atual,texto:frases.join(' ')};
   });
+  if(marcas||semCavalo)marcar({...marcas,...(semCavalo&&{montaria:0})});
   $('comprado').textContent=respostaCompra.texto;
 }
-const linhasDeCompra=()=>[...pedidosDeCompra().map(x=>`Esperando o Juiz: ${x.nome} por ${din(x.preco)}.`),...(respostaCompra.ficha===atual?[respostaCompra.texto]:[])];
-const desenhaPedidos=()=>$('pedidos').replaceChildren(...linhasDeCompra().map(t=>peca('p',t)));
+// quanto do dinheiro já está prometido nos pedidos, em centavos, e quanto sobra para gastar
+const reservado=()=>pedidosDeCompra().reduce((s,x)=>s+totalDe(x),0),dinheiroLivre=()=>(centavos(sobraGrana())-reservado())/100;
+const livreTxt=()=>din(dinheiroLivre())+(reservado()?' livres, fora o que espera o Juiz':'');
+const cancelando=id=>nuvem.ataques().some(x=>x.cancela===id&&x.ref===atual);
+function linhasDeCompra(){
+  return[...pedidosDeCompra().map(x=>{
+    const d=peca('div',null,'pedido'),vai=cancelando(x.id);d.append(peca('p',`${vai?'Cancelando':'Esperando o Juiz'}: ${compraTxt(x)}.`));
+    if(!vai){const b=tecla('Cancelar o pedido',()=>{nuvem.atacar({id:novoId(),ref:atual,cancela:x.id});desenhaPronta()},'sec');b.setAttribute('aria-label',`Cancelar o pedido: ${compraTxt(x)}`);d.append(b)}
+    return d;
+  }),...(respostaCompra.ficha===atual?[peca('p',respostaCompra.texto,'pedido')]:[])];
+}
+const desenhaPedidos=()=>$('pedidos').replaceChildren(...linhasDeCompra());
 // por quanto comprou, com a faixa do livro ao lado
 function abrirCompra(lista,x){
   // o que já não dá por outro motivo nem chega a perguntar o preço
   const nao=impedeCompra(lista,{...x,preco:0});if(nao)return informar(...nao);
-  const{d,corpo}=janela('pergunta','Comprar '+x.nome),f=faixaHoje(x.nome),campo=peca('input'),rotulo=peca('label','Por quanto comprou? ($)'),dica=peca('p'),mesa=!!nuvem.mesaDe(atual).compras;
-  campo.type='number';campo.min=0;campo.step='any';campo.inputMode='decimal';campo.value=x.preco;rotulo.append(campo);dica.setAttribute('role','status');
+  const{d,corpo}=janela('pergunta','Comprar '+x.nome),f=faixaHoje(x.nome),campo=peca('input'),rotulo=peca('label','Por quanto comprou? ($)'),qtd=peca('input'),quantas=peca('label','Quantos?'),umSo=ANIMAIS.includes(x.nome),dica=peca('p'),mesa=!!nuvem.mesaDe(atual).compras;
+  campo.type='number';campo.min=0;campo.step='any';campo.inputMode='decimal';campo.value=x.preco;rotulo.append(campo);
+  qtd.type='number';qtd.min=1;qtd.max=20;qtd.step=1;qtd.inputMode='numeric';qtd.value=1;quantas.append(qtd);dica.setAttribute('role','status');
   const valor=()=>campo.value===''||!(+campo.value>=0)?null:centavos(+campo.value)/100;
-  const reservado=()=>pedidosDeCompra().reduce((s,y)=>s+centavos(y.preco),0);
+  const n=()=>Number.isInteger(+qtd.value)&&+qtd.value>=1&&+qtd.value<=20?+qtd.value:0;
   const conferir=()=>{
-    const v=valor(),tem=(centavos(sobraGrana())-reservado())/100,falta=v!=null&&centavos(v)>centavos(tem),livre=reservado()?`${din(tem)} livres, fora o que espera o Juiz`:din(tem);
-    dica.textContent=v==null?'Escreva o preço.':falta?`O dinheiro não dá: ele tem ${livre}.`:`Ele tem ${livre}, e fica com ${din((centavos(tem)-centavos(v))/100)}.${f&&(v<f[0]||v>f[1])?' Esse preço está fora da faixa do livro.':''}`;
-    ir.disabled=v==null||falta;
+    const v=valor(),q=n(),tem=dinheiroLivre(),total=v!=null&&centavos(v)*q,falta=total>centavos(tem),livre=livreTxt();
+    rotulo.firstChild.textContent=q>1?'Por quanto comprou cada um? ($)':'Por quanto comprou? ($)';
+    dica.textContent=!q?'Escreva quantos, de 1 a 20.':v==null?'Escreva o preço.':falta?`${q>1?`São ${din(total/100)}. `:''}O dinheiro não dá: ele tem ${livre}.`:`${q>1?`São ${din(total/100)}. `:''}Ele tem ${livre}, e fica com ${din((centavos(tem)-total)/100)}.${f&&(v<f[0]||v>f[1])?' Esse preço está fora da faixa do livro.':''}`;
+    ir.disabled=!q||v==null||falta;
   };
-  const ir=tecla(mesa?'Pedir ao Juiz':'Comprar',()=>{conferir();if(ir.disabled)return;d.close();comprar(lista,{...x,preco:valor()})});
-  campo.oninput=conferir;conferir();
+  const ir=tecla(mesa?'Pedir ao Juiz':'Comprar',()=>{conferir();if(ir.disabled)return;d.close();comprar(lista,{...x,preco:valor(),...(n()>1&&{n:n()})})});
+  campo.oninput=qtd.oninput=conferir;conferir();
   if(f)corpo.append(peca('p',`Preço no livro: ${faixaTxt(f)}${todasHabs().includes(SORRISAO)?', já com os 25% de desconto':''}.`));
-  corpo.append(rotulo,dica,peca('p',mesa?'O item entra na ficha, e o dinheiro sai, quando o Juiz confirmar.':'O personagem não está na Mesa do Juiz: a compra entra na hora. Combine o preço com o Juiz.'),ir,tecla('Cancelar',()=>d.close(),'sec'));
+  corpo.append(rotulo,...(umSo?[]:[quantas]),dica,peca('p',mesa?'O item entra na ficha, e o dinheiro sai, quando o Juiz confirmar.':'O personagem não está na Mesa do Juiz: a compra entra na hora. Combine o preço com o Juiz.'),ir,tecla('Cancelar',()=>d.close(),'sec'));
 }
 // O Juiz atirou pelo personagem, ou desfez um ataque: acerta as balas e as bombas da ficha, uma vez só
 function acertarGastos(){
   if(!ler().some(x=>x.id===atual))return;
-  acertarMontaria();acertarCompras();
+  tirarAnimais();acertarMontaria();acertarCompras();
   const{usos,desfeitos}=nuvem.mesaDe(atual),u=usoAtual(),tiros=Object.fromEntries(Object.entries(u.tiros).map(([k,v])=>[k,[...v]])),frases=[],saem=[],voltam=[],devolvidas={};
   let l=u.l||[],mudou=false;
   usos.filter(x=>!desfeitos.includes(x.id)&&!l.some(y=>y.id===x.id)).forEach(x=>{
@@ -192,17 +215,28 @@ const nomeDaChave=c=>c.slice(0,c.lastIndexOf('|'));
 const chavesAMao=()=>{const l=prontas();return chavesDeArmas().filter((_,i)=>l.includes(i))};
 function duasAgora(){const d=usoAtual().duas,l=chavesAMao();return d?.length===2&&d[0]!==d[1]&&d.every(c=>l.includes(c))&&formaDupla(...d.map(nomeDaChave))?d:null}
 const duplasPossiveis=()=>{const l=chavesAMao();return l.flatMap((x,i)=>l.slice(i+1).filter(y=>formaDupla(nomeDaChave(x),nomeDaChave(y))).map(y=>[x,y]))};
+// com 0 de Vida não mexe nas armas nem na proteção. Diz o motivo e devolve true
+function semForcas(){if(!semVidaAgora())return false;desenhaPronta();$('uso-aviso').textContent=soLevantar();return true}
 function empunharDuas(){
+  if(semForcas())return;
   const l=duplasPossiveis(),por=duas=>marcar({duas},'Uma arma em cada mão. Em cada tiro, escolha a arma 1, a arma 2 ou as duas.');
   if(l.length<2)return l.length&&por(l[0]);
   const{d,corpo}=janela('escolher-arma','Quais duas armas?'),nome=c=>nomeDaChave(c)+(+c.split('|')[1]?' '+(+c.split('|')[1]+1):'');
-  l.forEach(x=>corpo.append(tecla(x.map(nome).join(' e '),()=>{d.close();por(x)},'sec')));
+  l.forEach(x=>corpo.append(tecla(x.map(nome).join(' e '),()=>{d.close();if(!semForcas())por(x)},'sec')));
   corpo.append(tecla('Cancelar',()=>d.close(),'sec'));
 }
 // Troca uma arma à mão por uma da mochila do mesmo tipo, porque as brancas têm um lugar só delas (n: qual, na lista de armas). No combate gasta 1 Ação, na vez dele; fora, nada
 const nomeDaArma=n=>{const c=chavesDeArmas()[n],k=+c.slice(c.lastIndexOf('|')+1);return nomeDaChave(c)+(k?' '+(k+1):'')};
 // Arma sem coldre, bandoleira ou bainha: ou anda sempre em mãos, ou fica na mochila. Guardar não gasta nada; pegar de volta no combate gasta 1 Ação
+// guardar passaria do limite da mochila? Então ele só pode segurar na mão
+function naoCabe(n){
+  const g=armas[n].g;armas[n].g=2;const passa=ocupado()>10.001;
+  if(g)armas[n].g=g;else delete armas[n].g;
+  return passa;
+}
 function guardarArma(n){
+  if(semForcas())return;
+  if(naoCabe(n))return void($('uso-aviso').textContent=`A mochila está cheia: ele está segurando ${nomeDaArma(n)} na mão e não pode guardar.`);
   const nome=nomeDaArma(n);
   // nenhuma outra sai da mochila sozinha no lugar dela
   mudarNaSessao(()=>{armas[n].g=2;armas.forEach(x=>{if(x.g)x.g=2})});
@@ -218,8 +252,8 @@ function pegarArma(n){
     const nao=ref!==atual||armas[n]!==vem||(sai==null?!vaga():!prontas().includes(sai))?'A ficha mudou. Tente de novo.':impede();
     if(nao)return dizer('Não trocou de arma. '+nao);
     const chaves=chavesDeArmas(),duas=duasAgora(),sainome=sai!=null&&nomeDaArma(sai),fez=()=>{fixarArmas();delete vem.g;if(sai!=null)armas[sai].g=1};
-    const antes=ocupado(),marcas=armas.map(x=>x.g);fez();
-    const cheia=ocupado()>10.001&&ocupado()>antes+.001;armas.forEach((x,i)=>{if(marcas[i])x.g=marcas[i];else delete x.g});
+    const antes=ocupadoCheio(),marcas=armas.map(x=>x.g);fez();
+    const cheia=ocupado()>10.001||ocupadoCheio()>10.001&&ocupadoCheio()>antes+.001;armas.forEach((x,i)=>{if(marcas[i])x.g=marcas[i];else delete x.g});
     if(cheia)return informar('Não há espaço na mochila',`${sai!=null?`Com ${sainome} guardado nela, passaria`:'Passaria'} de 10 linhas. Tire algo antes, ou troque por outra arma.`);
     if(nuvem.mesaDe(atual).luta)gastarNaMesa(1,sai==null?`pegou ${vem.nome} da mochila`:armas[sai].nome===vem.nome?`trocou de ${vem.nome}`:`trocou ${armas[sai].nome} por ${vem.nome}`);
     const luta=nuvem.mesaDe(atual).luta,texto=`${nome} está à mão${sai!=null?`, e ${sainome} foi para a mochila`:''}.${luta?' Gastou 1 Ação.':''}`;
@@ -232,7 +266,7 @@ function pegarArma(n){
   if(l.length)corpo.append(peca('p','Qual arma vai para a mochila no lugar dela?'));
   l.sort((x,y)=>x-y).forEach(i=>{
     const cabe=BALAS[armas[i].nome],c=chavesDeArmas()[i],b=tecla(null,troca(i),'sec opcao'),gastas=usoAtual().tiros[armas[i].nome]?.[+c.slice(c.lastIndexOf('|')+1)];
-    b.append(peca('b','Guardar '+nomeDaArma(i)),peca('small',[cabe&&`${cabe-entre(gastas,cabe)} de ${contarBalas(cabe)}`,emMaos(alocar()[i])?'em mãos':ondeTxt(alocar()[i])].filter(Boolean).join(', ')));corpo.append(b);
+    b.append(peca('b','Guardar '+nomeDaArma(i)),peca('small',[cabe&&`${cabe-entre(gastas,cabe)} de ${contarBalas(cabe)}`,emMaos(alocar()[i])?alocar()[i].segura?'segurando na mão':'em mãos':ondeTxt(alocar()[i])].filter(Boolean).join(', ')));corpo.append(b);
   });
   corpo.append(tecla('Cancelar',()=>d.close(),'sec'));
 }
@@ -337,27 +371,37 @@ function usarItem(){
   if(cura.descanso&&nuvem.mesaDe(atual).fase==null)return perguntar('O bando está na Fase de Bando?',['Este item só pode ser usado nela. Esta ficha não está na Mesa do Juiz, então o site não consegue conferir.',...(curou?[]:[nada])],'Sim, usar',usar);
   curou?usar():perguntar('Usar mesmo assim?',nada,'Usar',usar);
 }
+// A arma i vai sair da ficha: as iguais que vêm depois mudam de número. Devolve as marcas certas (balas, recarga começada, o que dá para desfazer e as duas mãos), ou null se nada muda. u: marcas de partida
+function semArma(i,u){
+  const nome=armas[i].nome,k=armas.slice(0,i).filter(y=>y.nome===nome).length,m={...usoAtual(),...u},r={};
+  const num=c=>+c.slice(c.lastIndexOf('|')+1),dela=c=>nomeDaChave(c)===nome,anda=c=>dela(c)&&num(c)>k?nome+'|'+(num(c)-1):c;
+  if(m.tiros[nome])r.tiros={...m.tiros,[nome]:m.tiros[nome].filter((_,j)=>j!==k)};
+  if(m.duas?.some(c=>dela(c)&&num(c)>=k))r.duas=m.duas.includes(nome+'|'+k)?null:m.duas.map(anda);
+  if(Object.keys(m.rec?.g||{}).some(c=>dela(c)&&num(c)>=k))r.rec={...m.rec,g:Object.fromEntries(Object.entries(m.rec.g).filter(([c])=>c!==nome+'|'+k).map(([c,v])=>[anda(c),v]))};
+  // as balas da que saiu não voltam para outra
+  if(m.l?.some(y=>y.a===nome&&y.q&&y.k>=k))r.l=m.l.map(y=>y.a!==nome||y.k<k?y:y.k===k?{...y,q:0}:{...y,k:y.k-1});
+  return Object.keys(r).length?{...u,...r}:null;
+}
 // tira uma unidade da ficha, com o que o personagem recebeu por ela
 function tirarDaFicha([lista,g],venda){
   // entre armas iguais, sai primeiro a que está na mochila
   const igual=y=>y.nome===g.nome&&y.preco===g.preco,l=lista===armas?prontas():[],naBolsa=lista===armas?lista.findLastIndex((y,j)=>igual(y)&&!l.includes(j)):-1;
-  const i=naBolsa<0?lista.findLastIndex(igual):naBolsa,duas=lista===armas?usoAtual().duas:null,k=lista.slice(0,i).filter(y=>y.nome===g.nome).length;
+  const i=naBolsa<0?lista.findLastIndex(igual):naBolsa,marcas=lista===armas&&semArma(i);
   mudarNaSessao(()=>{
     lista.splice(i,1);ganho=(centavos(ganho)-centavos(g.preco)+centavos(venda||0))/100;
     // proteção nova do mesmo tipo começa inteira
     if(prot?.gastos[g.nome])delete prot.gastos[g.nome];
   });
-  const tiros=lista===armas&&usoAtual().tiros[g.nome];
-  // as que vinham depois dela mudam de número
-  const num=c=>+c.slice(c.lastIndexOf('|')+1),anda=duas?.some(c=>nomeDaChave(c)===g.nome&&num(c)>=k);
-  if(tiros||anda)marcar({...(tiros&&{tiros:{...usoAtual().tiros,[g.nome]:tiros.filter((_,j)=>j!==k)}}),
-    ...(anda&&{duas:duas.includes(g.nome+'|'+k)?null:duas.map(c=>nomeDaChave(c)===g.nome&&num(c)>k?g.nome+'|'+(num(c)-1):c)})});
+  if(marcas)marcar(marcas);
 }
 function gastarItem(venda){
   const usa=venda==null,x=escolhidoGastar(usa?'gastaritem':'vendaritem');if(!x)return;
-  const g=x[1];tirarDaFicha(x,venda);
-  $(usa?'gastaraviso':'venderaviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.`;
+  const g=x[1],antes=segurando();tirarDaFicha(x,venda);
+  const ficou=segurando().filter(n=>!antes.includes(n));
+  $(usa?'gastaraviso':'venderaviso').textContent=`${g.nome}: ${venda==null?'saiu da ficha':'vendido por '+din(venda)}. Dinheiro: ${din(sobraGrana())}.${ficou.length?` A mochila está cheia: ele fica segurando na mão ${ficou.join(' e ')}, e não pode guardar.`:''}`;
 }
+// nomes das armas que ele segura porque não cabem na mochila
+const segurando=()=>alocar().flatMap((x,i)=>x.segura?[nomeDaArma(i)]:[]);
 $('gastaritem').onchange=()=>{sugerirUso();$('gastaraviso').textContent=''};
 $('vendaritem').onchange=()=>{sugerirVenda();$('venderaviso').textContent=''};
 // Tocar em um item da Mochila: escolhe o mesmo item em "Usar um item" e usa por lá
@@ -515,34 +559,55 @@ function escolherArma(){
 }
 // a montaria pode chegar ou ir embora no meio da campanha, também com a criação bloqueada pela Mesa
 function trocarMontaria(sem){mudarNaSessao(()=>{semMont=sem});if(usoAtual().montaria)marcar({montaria:0})}
-const ANIMAIS=['Cavalo','Mula ou burrico'];
-function novaMontaria(){
-  const{d,corpo}=janela('pergunta','Nova montaria'),nome=peca('input'),s=peca('select'),como=peca('select'),preco=peca('input'),rotulo=peca('label','Preço ($)'),dica=peca('p');
-  nome.maxLength=24;nome.placeholder='Nome da montaria';nome.setAttribute('aria-label','Nome da montaria');nome.value=$('mnome').value;
+// comprado: a montaria que já foi paga na loja e só falta ganhar nome e pontos
+function novaMontaria(comprado){
+  const{d,corpo}=janela('pergunta',comprado?`${comprado.nome}: nome e pontos`:'Nova montaria'),nome=peca('input'),s=peca('select'),como=peca('select'),preco=peca('input'),rotulo=peca('label','Preço ($)'),dica=peca('p');
+  nome.maxLength=24;nome.placeholder='Nome da montaria';nome.setAttribute('aria-label','Nome da montaria');nome.value=comprado?'':$('mnome').value;
   s.setAttribute('aria-label','Pontos da montaria');s.add(new Option('Escolha os 3 pontos',''));
   [0,1,2,3].forEach(r=>s.add(new Option(`Potência ${3-r}, Resistência ${r}`,r)));
-  if(soma(mont)===3)s.value=mont[1];
+  if(soma(mont)===3&&!comprado)s.value=mont[1];
   como.setAttribute('aria-label','Como conseguiu');[['','Como conseguiu?'],['c','Comprando'],['r','Roubando'],['g','Ganhou, domou ou recuperou']].forEach(([v,x])=>como.add(new Option(x,v)));
-  // quem já pagou pelo animal na loja não paga de novo
-  const pago=itens.find(x=>ANIMAIS.includes(x.nome));
-  preco.type='number';preco.min=0;preco.step='any';preco.inputMode='decimal';preco.value=pago?0:precoHoje('Cavalo',CATALOGO.find(x=>x.nome==='Cavalo').preco);rotulo.append(preco);dica.setAttribute('role','status');
+  if(comprado)como.value='g';
+  preco.type='number';preco.min=0;preco.step='any';preco.inputMode='decimal';preco.value=precoHoje('Cavalo',CATALOGO.find(x=>x.nome==='Cavalo').preco);rotulo.append(preco);dica.setAttribute('role','status');
   const valor=()=>preco.value===''||!(+preco.value>=0)?null:+preco.value;
   const conferir=()=>{
-    const v=valor(),compra=como.value==='c',falta=compra&&v!=null&&centavos(v)>centavos(sobraGrana());
+    const v=valor(),compra=como.value==='c',falta=compra&&v!=null&&centavos(v)>centavos(dinheiroLivre());
     rotulo.hidden=!compra;
-    dica.textContent=compra?v==null?'Escreva o preço.':falta?`O dinheiro não dá: ele tem ${din(sobraGrana())}.`:`Ele tem ${din(sobraGrana())} e fica com ${din((centavos(sobraGrana())-centavos(v))/100)}. ${pago?`${pago.nome} já está na Mochila, pago na loja: por isso o preço começa em 0.`:'É o preço da tabela para um cavalo: mude se o Juiz combinar outro.'}`
+    dica.textContent=compra?v==null?'Escreva o preço.':falta?`O dinheiro não dá: ele tem ${livreTxt()}.`:`Ele tem ${livreTxt()} e fica com ${din((centavos(dinheiroLivre())-centavos(v))/100)}. É o preço da tabela para um cavalo: mude se o Juiz combinar outro.`
       :como.value==='r'?nuvem.mesaDe(atual).travada?'O Juiz recebe um aviso na Mesa e decide se alguém viu.':'Se ele não estiver na Mesa do Juiz, conte ao Juiz: roubo de cavalo é crime.':'';
     por.disabled=!s.value||!como.value||compra&&(v==null||falta);
   };
   const por=tecla('Pôr na ficha',()=>{
     conferir();if(por.disabled)return; // o dinheiro pode ter mudado com a janela aberta
-    d.close();$('mnome').value=nome.value.trim();mont[1]=+s.value;mont[0]=3-mont[1];
+    d.close();
+    if(comprado&&(!semMont||!animais.includes(comprado)))return void($('uso-aviso').textContent='A ficha mudou. Tente de novo.');
+    // sai da lista, e o dinheiro continua gasto
+    if(comprado){animais.splice(animais.indexOf(comprado),1);ganho=(centavos(ganho)-centavos(comprado.preco))/100}
+    $('mnome').value=nome.value.trim();mont[1]=+s.value;mont[0]=3-mont[1];
     if(como.value==='c')ganho=(centavos(ganho)-centavos(valor()))/100;
     trocarMontaria(false);
     if(como.value==='r')nuvem.atacar({id:novoId(),ref:atual,rouba:nome.value.trim()||'sem nome'});
   });
   s.onchange=como.onchange=preco.oninput=conferir;conferir();
-  corpo.append(nome,s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele.'),como,rotulo,dica,por,tecla('Cancelar',()=>d.close(),'sec'));
+  corpo.append(nome,s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele.'),...(comprado?[]:[como,rotulo,dica]),por,tecla('Cancelar',()=>d.close(),'sec'));
+}
+// o que ele comprou na loja e não é a montaria em uso
+function sairAnimal(x){
+  const{d,corpo}=janela('pergunta',`${x.nome}: vendeu ou perdeu?`),campo=peca('input'),rotulo=peca('label','Vendeu por quanto? ($)');
+  campo.type='number';campo.min=0;campo.step='any';campo.inputMode='decimal';campo.value=x.preco;rotulo.append(campo);
+  const tira=v=>()=>{
+    if(v==='venda'&&(campo.value===''||!(+campo.value>=0)))return campo.focus();
+    const veio=v==='venda'?centavos(Math.min(1e6,+campo.value)):0;d.close();if(!animais.includes(x))return;
+    mudarNaSessao(()=>{animais.splice(animais.indexOf(x),1);ganho=(centavos(ganho)-centavos(x.preco)+veio)/100});
+  };
+  corpo.append(rotulo,tecla('Vendeu',tira('venda')),tecla(semMont?'Perdeu ou deu':'Perdeu, deu, ou já é a montaria da ficha',tira(''),'sec'),tecla('Cancelar',()=>d.close(),'sec'));
+}
+function linhasDeAnimais(){
+  return animais.flatMap(x=>{
+    const b=tecla('Dar nome e pontos',()=>novaMontaria(x)),s=tecla('Vendeu ou perdeu',()=>sairAnimal(x),'sec');
+    b.setAttribute('aria-label','Dar nome e pontos: '+x.nome);s.setAttribute('aria-label','Vendeu ou perdeu: '+x.nome);
+    return[peca('p',semMont?`${x.nome} já comprado: falta dar nome e pontos.`:`${x.nome} de reserva, comprado na loja. Se ele ficar sem a montaria, dá para usar este.`,'p'),...(semMont?[b]:[]),s];
+  });
 }
 function desenhaPronta(){
   if(acertarValete())return; // já redesenhou
@@ -605,13 +670,13 @@ function desenhaPronta(){
   if(quadroProt){
     const s=el('select');s.setAttribute('aria-label','Proteção vestida');s.add(new Option('Nenhuma vestida',''));
     protecoes.forEach(x=>s.add(new Option(x.nome[0].toUpperCase()+x.nome.slice(1),x.item)));
-    s.value=vestida?.item||'';s.onchange=()=>vestir({nome:s.value});quadroProt.append(s);
+    s.value=vestida?.item||'';s.onchange=()=>{if(!semForcas())vestir({nome:s.value})};quadroProt.append(s);
     if(vestida){
       const x=vestida,resta=x.limite-x.gasto,segurar=q=>vestir({gastos:{...prot?.gastos,[x.item]:x.gasto+q}},q>0&&resta===1?'A proteção quebrou! Tire ou conserte: ela não segura mais dano, mas ainda atrapalha.':'');
       quadroProt.append(medidor('Proteção',resta?`Aguenta: ${resta} de ${x.limite}`:'Quebrada',x.limite,x.gasto,'escudo',()=>segurar(1),()=>segurar(-1),resta>0,x.gasto>0),
         el('p',resta?`Cada tiro ou golpe tira ${x.reduz} a menos de você. Marque aqui o que ela segurou. Não vale para explosão.`:'Não segura mais dano. Tire ou mande consertar.'),
         el('p',`Já descontado na ficha: ${x.pena} (mínimo 1).`));
-      if(x.gasto)quadroProt.append(botao('Foi consertada',()=>vestir({gastos:{...prot?.gastos,[x.item]:0}},'Proteção consertada.'),'sec'));
+      if(x.gasto)quadroProt.append(botao('Foi consertada',()=>semForcas()||vestir({gastos:{...prot?.gastos,[x.item]:0}},'Proteção consertada.'),'sec'));
     }
   }
 
@@ -621,7 +686,7 @@ function desenhaPronta(){
     if(ehBomba(x.nome)&&postas.findIndex(mesmaBomba(x))!==n)return null;
     const k=vistas[x.nome]=(vistas[x.nome]??-1)+1,cabe=BALAS[x.nome],mao=(duas||[]).indexOf(x.nome+'|'+k)+1,d=el('div',null,'arma'),qtd=postas.filter(mesmaBomba(x)).length,rotulo=(qtd>1?qtd+'x ':'')+x.nome;
     const solta=emMaos(x);
-    d.dataset.n=n;d.append(el('b',mao?`Arma ${mao}: ${x.nome}`:x.mochila?nomeDaArma(n):rotulo),el('small',`Dano ${x.dano||'—'}, ${ondeTxt(x)}`));
+    d.dataset.n=n;d.append(el('b',mao?`Arma ${mao}: ${x.nome}`:x.mochila?nomeDaArma(n):rotulo),el('small',`Dano ${x.dano||'—'}${solta?x.esp?', ocupa '+linhasTxt(x.esp):'':', '+ondeTxt(x)}`));
     if(x.mochila){
       const pega=()=>pegarArma(n),b=botao('Pegar da mochila',pega,'sec'),balas=cabe&&`${cabe-limite(u.tiros[x.nome]?.[k],cabe)} de ${contarBalas(cabe)}`;
       b.setAttribute('aria-label',`Pegar ${nomeDaArma(n)} da mochila`);d.classList.add('guardada');
@@ -649,8 +714,8 @@ function desenhaPronta(){
     }
     else{ataquesAgora.push({nome:rotulo,info:`Dano ${x.dano||'—'}`,pode:true,ir:()=>atacarFicha(x)});const b=botao(ehBomba(x.nome)?'Usar':'Atacar',()=>atacarFicha(x),'sec');b.setAttribute('aria-label',`${b.textContent} com ${x.nome}`);d.append(b)}
     if(solta){
-      const b=botao('Guardar na mochila',()=>guardarArma(n),'sec');b.setAttribute('aria-label',`Guardar ${nomeDaArma(n)} na mochila`);
-      d.append(el('p',`Sempre em mãos: ${semLugar(x.nome)}, ele anda com ela na mão. Se guardar na mochila, sacar no combate gasta 1 Ação.`,'em-maos'),b);
+      const b=botao('Guardar na mochila',()=>guardarArma(n),'sec');b.setAttribute('aria-label',`Guardar ${nomeDaArma(n)} na mochila`);b.disabled=naoCabe(n);
+      d.append(el('p',b.disabled?`Segurando na mão, ${semLugar(x.nome)}: a mochila está cheia, e não dá para guardar.`:`Sempre em mãos: ${semLugar(x.nome)}.`,'em-maos'),b);
     }
     if(PODER_ARMA[x.nome])d.append(el('small',PODER_ARMA[x.nome],'poder'));
     return mao?null:d;
@@ -671,9 +736,11 @@ function desenhaPronta(){
     b.append(recarregar);
     d.append(b,el('small',iguais?'Cada tiro gasta 1 Ação: com as duas, são 2.':'São modelos diferentes: atire com a arma 1 e depois com a arma 2. Cada tiro gasta 1 Ação.'),
       el('small',`Recarregar gasta ${acoesTxt(custoRecarga(m1.nome))} na arma 1 e ${acoesTxt(custoRecarga(m2.nome))} na arma 2${municaoPerto()?'':', já com as 2 a mais de quem não tem coldre nem bandoleira'}.`),
-      el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(m1.nome)))} de ${municaoDe(m1.nome)}.`),botao('Voltar a usar uma arma só',()=>marcar({duas:null}),'sec'));
+      el('small',`Munição guardada: ${contarBalas(balasGuardadas(municaoDe(m1.nome)))} de ${municaoDe(m1.nome)}.`),botao('Voltar a usar uma arma só',()=>semForcas()||marcar({duas:null}),'sec'));
     listaArmas.unshift(d);
   }else if(duplasPossiveis().length)listaArmas.unshift(botao('Empunhar duas armas',empunharDuas,'sec'));
+  // a explicação aparece uma vez só, e não em cada arma
+  if(postas.some(emMaos))listaArmas.unshift(el('small','Arma sem coldre, bandoleira ou bainha fica sempre em mãos. Guardada na mochila, sacar no combate gasta 1 Ação.'));
   const bater=()=>atacarFicha({nome:DESARMADO,dano:'1 Dor'}),soco=el('div',null,'arma'),forte=contaAtaque(DESARMADO,'1 Dor',{fis:e.a[0],habs:e.habs}).modos[0].dor;
   soco.append(el('b','Desarmado'),el('small',`Dano ${forte} Dor`),botao(DESARMADO,bater,'sec'));
   ataquesAgora.push({nome:DESARMADO,info:`Dano ${forte} Dor`,pode:true,ir:bater},...guardadas.map(x=>x.ataque));
@@ -685,10 +752,10 @@ function desenhaPronta(){
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
   const topo=[titulo],lado=[combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco,...bolsa)],partes=[
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
-    semMont?quadro('Montaria',el('p','Nenhuma.'),botao('Conseguiu uma montaria',novaMontaria,'sec')):quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
+    semMont?quadro('Montaria',el('p','Nenhuma.'),botao('Conseguiu uma montaria',()=>novaMontaria(),'sec'),...linhasDeAnimais()):quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
       medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0),
-      botao('Ficou sem a montaria',()=>perguntar('Ficou sem a montaria?',`${montaria} sai da ficha. O que ele comprou continua na mochila.`,'Tirar da ficha',()=>trocarMontaria(true)),'sec')),
-    quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,...linhasDeCompra().map(t=>el('p',t,'pedido')),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.`))];
+      botao('Ficou sem a montaria',()=>perguntar('Ficou sem a montaria?',`${montaria} sai da ficha. O que ele comprou continua na mochila.`,'Tirar da ficha',()=>trocarMontaria(true)),'sec'),...linhasDeAnimais()),
+    quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,...linhasDeCompra(),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.${ocupado()>10.001?' Passou do limite: use, venda ou tire algo.':postas.some(x=>x.segura)?' Está cheia: a arma sem lugar fica na mão dele.':''}`,ocupado()>10.001?'p':''))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
   else{const a=el('a','Escolher uma trilha','b sec');a.href='trilha.html#'+atual;partes.push(quadro('Trilha de Redenção',el('p','São os 6 passos da história dele. '+PREMIO),a))}

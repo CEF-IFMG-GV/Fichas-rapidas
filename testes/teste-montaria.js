@@ -70,8 +70,12 @@ const pdf=p=>p.evaluate(async()=>{
  await abre();assert.equal(await p.inputValue('#pergunta input[type=number]'),'250');assert.match(await p.textContent('#pergunta'),/Ele tem \$300 e fica com \$50/);await foto(p,'compra');
  await p.fill('#pergunta input[type=number]','301');assert(await sim.isDisabled());assert.match(await p.textContent('#pergunta'),/não dá/);await p.fill('#pergunta input[type=number]','');assert(await sim.isDisabled());
  await p.fill('#pergunta input[type=number]','120.5');await sim.click();assert.equal(await p.evaluate(()=>sobraGrana()),179.5);assert.match(await quadro(p).textContent(),/Raio/);assert.equal(await p.evaluate(()=>nuvem.ataques().length),0);
- // já tinha pago pelo cavalo na loja
- await p.goto(U+'manifest.webmanifest');await p.goto(U+'sacramento.html#abre=heroi22222');await abre();assert.equal(await p.inputValue('#pergunta input[type=number]'),'0');await sim.click();assert.equal(await p.evaluate(()=>sobraGrana()),50);
+ // já tinha pago pelo cavalo na loja: ele não fica na Mochila, e só falta dar nome e pontos
+ await p.goto(U+'manifest.webmanifest');await p.goto(U+'sacramento.html#abre=heroi22222');assert.deepEqual(await p.evaluate(()=>[itens.length,animais.length,sobraGrana()]),[0,1,50]);
+ await quadro(p).getByRole('button',{name:'Dar nome e pontos'}).click();assert.equal(await p.locator('#pergunta input[type=number]').count(),0);await p.fill('#pergunta input','Pingo');await p.selectOption('[aria-label="Pontos da montaria"]','1');await foto(p,'comprada');await sim.click();
+ assert.match(await quadro(p).textContent(),/Pingo/);assert.deepEqual(await p.evaluate(()=>[animais.length,sobraGrana()]),[0,50]);
+ // a segunda montaria é paga
+ await quadro(p).getByText('Ficou sem a montaria').click();await p.click('#pergunta button >> nth=0');await abre();assert.equal(await p.inputValue('#pergunta input[type=number]'),'250');assert(await sim.isDisabled());
 }
 { // roubando: o Juiz recebe a pergunta, em outro aparelho e fora do combate
  const J=await ap(),A=await ap(),COD='R'+Date.now().toString(36).toUpperCase().slice(-7);

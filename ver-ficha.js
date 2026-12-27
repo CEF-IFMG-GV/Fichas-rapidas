@@ -14,7 +14,8 @@ function desenhaFicha({p,jogador}){
   const c=lerPersonagem(p),e=efetivo(),uso=nuvem.uso(p.id),vest=lerProtecao(c.prot);
   let resto=3;mont.forEach((_,i)=>{mont[i]=Math.min(resto,num(Math.floor(lista(p.mont)[i])));resto-=mont[i]});
   armas.splice(0,armas.length,...lista(p.armas).slice(0,20).map(x=>({nome:txt(x?.nome,40),preco:num(x?.preco),dano:txt(x?.dano,30),...(x?.g&&{g:x.g===2?2:1})})));
-  itens.splice(0,itens.length,...lista(p.itens).slice(0,60).map(x=>({nome:txt(x?.nome,90),preco:num(x?.preco),esp:num(x?.esp)})));
+  itens.splice(0,itens.length,...lista(p.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x?.nome,90),preco:num(x?.preco),esp:num(x?.esp)})));
+  animais.splice(0,animais.length,...lista(p.animais).filter(x=>ANIMAIS.includes(x?.nome)).map(x=>({nome:x.nome,preco:num(x.preco),esp:0})));
   ganho=Math.min(1e6,Math.max(-1e6,+p.ganho||0));
   const corpo=[],por=(titulo,...linhas)=>corpo.push(el('h3',titulo),...linhas.map(x=>typeof x==='string'?el('p',x):x));
   const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x+' ');s.append(el('b',v[i]));d.append(s)});return d};
@@ -30,7 +31,7 @@ function desenhaFicha({p,jogador}){
   por('Armas',...(armas.length?agrupar(alocar(),porLugar).map(x=>`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`):['Nenhuma.']));
   const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
   por('Itens',guardados.length?guardados.join(', ')+'.':'Nenhum.',`Dinheiro: ${din(sobraGrana())}. Mochila: ${espTxt(ocupado())} de 10 linhas.`);
-  por('Montaria',p.semMont===true?'Nenhuma.':`${txt(p.mnome,24)||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}, Vida ${6+mont[1]}.`);
+  por('Montaria',p.semMont===true?'Nenhuma.':`${txt(p.mnome,24)||'Sem nome'}: Potência ${mont[0]}, Resistência ${mont[1]}, Vida ${6+mont[1]}.`,...(animais.length?[`Comprada na loja, ainda sem nome e pontos: ${agrupar(animais,x=>x.nome).map(comQtd).join(', ')}.`]:[]));
   const t=conferirTrilha(p.trilha);
   if(t){
     const ol=el('ol');t.passos.forEach((r,i)=>ol.append(el('li',(r?preenchido(r,t.lac):'Ainda não escolhido')+(t.feito[i]?' (cumprido)':''))));
@@ -61,7 +62,7 @@ function desenhaMarcas(){
     const c=mesa.lista.find(x=>x.id===d.dataset.id),f=c&&acharFicha(c.ref);d.replaceChildren();if(!f)return;
     // armas sem coldre, bandoleira ou bainha: ele anda com elas em mãos, e o Juiz precisa saber
     const its=f.p.itens||[],soltas=alocar(f.p.armas||[],its).filter(emMaos);
-    if(soltas.length)d.append(el('p',`Sempre em mãos: ${agrupar(soltas,x=>x.nome).map(comQtd).join(', ')}.`,'em-maos'));
+    if(soltas.length)d.append(el('p',`Sempre em mãos: ${agrupar(soltas,x=>x.nome).map(comQtd).join(', ')}.${soltas.some(x=>x.segura)?' A mochila está cheia, e não dá para guardar.':''}`,'em-maos'));
     [...new Set((f.p.armas||[]).map(x=>x?.nome))].filter(x=>BALAS[x]).forEach(arma=>{
       const cabe=BALAS[arma],guardadas=balasGuardadas(municaoDe(arma),f.p.itens||[]),duas=nuvem.uso(c.ref)?.duas||[],guardada=naMochila(arma,f.p.armas,f.p.itens||[]);
       balasDoJogador(c,arma).forEach((q,i,l)=>{

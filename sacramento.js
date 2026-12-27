@@ -51,7 +51,7 @@ function desenha(){
   desenhaEquip();
   desenhaEspeciais();
   $('aviso').textContent='';
-  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],!semMont&&soma(mont)!==3,ocupado()>10.001||sobraGrana()<0];
+  const falta=[!$('nome').value.trim(),sa!==0||atrDemais().length>0,sn!==0,!habs[0]||!habs[1],!semMont&&soma(mont)!==3,ocupadoCheio()>10.001||sobraGrana()<0];
   // na Mesa do Juiz, a criação fica bloqueada. Ficha incompleta continua aberta, para dar para terminar
   travada=nuvem.mesaDe(atual).travada&&!falta.slice(0,5).some(Boolean);
   if(travada)etapa=6;

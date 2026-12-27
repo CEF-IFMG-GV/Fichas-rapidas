@@ -192,10 +192,10 @@ Bovino|10-300|0|Boi ou vaca, para leite, carne ou puxar carga.
 Canoa|20-50|0|Barco pequeno a remo, para rios e lagos.
 Carroça|15-30|0|Veículo coberto por lona, para viagens longas. Leva pessoas e até 30 linhas de itens, e precisa de animal para puxar.
 Carro|1-25|0|Não é automóvel: é uma prancha de madeira com rodas, puxada por bois ou cavalos. Leva até 20 linhas de itens.
-Cavalo|1-250|0|Animal de montaria. Depois de comprar, use "Conseguiu uma montaria" na ficha para dar nome e pontos a ele.
+Cavalo|1-250|0|Animal de montaria. Não vai para a Mochila: depois da compra, a ficha pede o nome e os pontos dele.
 Curral (dia ou semana)|1-2|0|Aluguel de um lugar que cuida da sua montaria, com banho e comida.
 Galinhas|1-3|0|Aves de criação, para ovos e carne.
-Mula ou burrico|1-100|0|Animal de montaria e de carga. Depois de comprar, use "Conseguiu uma montaria" na ficha.
+Mula ou burrico|1-100|0|Animal de montaria e de carga. Não vai para a Mochila: depois da compra, a ficha pede o nome e os pontos dele.
 Ovelha ou cordeiro|5|0|Animal de criação, para lã e carne.
 Sela|3-10|0|Assento de couro que vai no cavalo. O cavalo é vendido à parte.
 Suíno|10-30|0|Porco de criação, para carne e banha.`)];

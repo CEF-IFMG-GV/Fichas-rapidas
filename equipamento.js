@@ -32,12 +32,16 @@ Zói de coruja|Em Testes de Tradição para lembrar de um conhecimento, role 2D6
 // forte demais para ser escolhida: só um NPC ensina, quando o Juiz libera (sessao.js)
 const SO_NPC='Gatilho furioso';
 const habs=['',''],mont=[0,0],armas=[],itens=[];
+// montaria nunca vai para a Mochila. Comprada na loja, espera aqui até ele dar nome e pontos a ela (ficha-pronta.js)
+const ANIMAIS=['Cavalo','Mula ou burrico'],animais=[];
+// quantos itens a ficha guarda. Cada unidade conta 1
+const MAX_ITENS=300;
 let semMont=true; // ficha nova começa sem montaria. Os pontos ficam guardados em mont se a pessoa desmarcar
 let montJuiz=''; // último pedido do Juiz para tirar a montaria que esta ficha já cumpriu
 let compradas=[]; // respostas do Juiz que esta ficha já usou: {id, nome e preco se ele deixou}
 let ganho=0; // dinheiro que entrou (ou saiu) depois da criação
 const centavos=v=>Math.round(v*100);
-const gasto=()=>[...armas,...itens].reduce((s,x)=>s+centavos(x.preco),0)/100;
+const gasto=()=>[...armas,...itens,...animais].reduce((s,x)=>s+centavos(x.preco),0)/100;
 const sobraGrana=()=>(centavos(200)+centavos(ganho)-centavos(gasto()))/100;
 const din=v=>'$'+(Number.isInteger(v)?v:v.toFixed(2).replace('.',','));
 function espTxt(e){
@@ -106,9 +110,9 @@ function conferirProt(p){
 let naLoja=null;
 const podeDevolver=x=>!naLoja||naLoja.includes(x);
 const tirar=(lista,serve)=>{for(let i=lista.length-1;i>=0;i--)if(serve(lista[i])&&podeDevolver(lista[i])){
-  const tira=()=>{lista.splice(i,1)};
-  if(naLoja)return mudarNaSessao(tira);
-  tira();return desenha();
+  const marcas=lista===armas&&semArma(i),tira=()=>{lista.splice(i,1)};
+  naLoja?mudarNaSessao(tira):(tira(),desenha());
+  if(marcas)marcar(marcas);return;
 }};
 const contadores=[]; // atualizam os números nas listas do catálogo
 // armas de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
@@ -162,7 +166,7 @@ function mexerArmas(acao){
     }
   });
 }
-function alocar(lista=armas,its=itens){
+function lugarDasArmas(lista,its){
   const livre=lugares(its),l=prontas(lista,its);
   return lista.map((x,i)=>{
     const onde=lugarDe(x.nome),mochila=tipoArma(x)!=='explosivo'&&!l.includes(i);
@@ -170,11 +174,18 @@ function alocar(lista=armas,its=itens){
     return{...x,onde:'',esp:ESP_ARMA[x.nome]??1,mochila};
   });
 }
+// Perdeu o coldre com a mochila cheia: a arma não cabe nela, então ele fica segurando (segura), e ela não ocupa espaço
+function alocar(lista=armas,its=itens){
+  const l=lugarDasArmas(lista,its);let sobra=somaEsp(alocarItens(its))+somaEsp(l)-10;
+  for(let i=l.length-1;i>=0&&sobra>.001;i--)if(emMaos(l[i])&&l[i].esp){sobra-=l[i].esp;l[i]={...l[i],esp:0,segura:true}}
+  return l;
+}
 // a que está à mão sem coldre, bandoleira ou bainha: ele anda com ela em mãos
 const emMaos=x=>!x.onde&&!x.mochila&&tipoArma(x)!=='explosivo';
 const semLugar=nome=>lugarDe(nome)?`sem ${lugarDe(nome)}`:'sem lugar para guardar';
 // para juntar as iguais que estão no mesmo lugar
-const porLugar=x=>x.nome+'|'+x.onde+'|'+x.mochila;
+const porLugar=x=>x.nome+'|'+x.onde+'|'+x.mochila+'|'+!!x.segura;
+const SEGURANDO='segurando na mão, porque a mochila está cheia';
 function armasTxt(){const q=qtdArmas(),l=prontas();return`Armas: ${q}${q>l.length?`, ${l.length} à mão e ${q-l.length} na mochila`:''}.`}
 const contarBalas=q=>q+(q===1?' bala':' balas');
 // que munição cada arma de fogo usa. A caixa aberta diz no nome quantas balas sobraram
@@ -203,11 +214,11 @@ function gastarBalas(tipo,q){
   return q-falta;
 }
 // munição vai primeiro para o cinturão (36 de revólver) ou bandoleira (24 de fuzil/espingarda)
-function alocarItens(){
-  const tem=(...nomes)=>itens.filter(x=>nomes.includes(x.nome.toLowerCase())).length;
+function alocarItens(its=itens){
+  const tem=(...nomes)=>its.filter(x=>nomes.includes(x.nome.toLowerCase())).length;
   const cintos=tem('cinturão de bala'),bands=Math.min(2,tem('bandoleira'));
   let cinto=36*cintos,band=24*bands;
-  return itens.map(x=>{
+  return its.map(x=>{
     const m=x.nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)/);
     if(!m)return{...x,onde:''};
     const balas=+m[2];
@@ -220,8 +231,10 @@ function alocarItens(){
 }
 const somaEsp=l=>l.reduce((s,x)=>s+x.esp,0);
 const ocupado=()=>somaEsp(alocarItens())+somaEsp(alocar());
+// contando também a arma que ele está segurando: é o que vale para comprar ou guardar mais
+const ocupadoCheio=()=>somaEsp(alocarItens())+somaEsp(lugarDasArmas(armas,itens));
 const balasTxt=nome=>BALAS[nome]?`, carregada com ${BALAS[nome]} ${BALAS[nome]>1?'balas':'bala'}`:'';
-const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.mochila||tipoArma(x)==='explosivo'?'na mochila'+(x.esp?', '+linhasTxt(x.esp):''):`sempre em mãos, ${semLugar(x.nome)}${x.esp?', ocupa '+linhasTxt(x.esp):''}`;
+const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.mochila||tipoArma(x)==='explosivo'?'na mochila'+(x.esp?', '+linhasTxt(x.esp):''):x.segura?SEGURANDO:`sempre em mãos, ${semLugar(x.nome)}${x.esp?', ocupa '+linhasTxt(x.esp):''}`;
 const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
 
 const acoesTxt=q=>`${q} ${q>1?'Ações':'Ação'}`;
@@ -330,24 +343,29 @@ function desenhaEquip(){
   $('temmont').checked=!semMont;['mnome','pm','mont'].forEach(x=>$(x).hidden=semMont);
   $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
   listar('larmas',armas);listar('litens',itens);contadores.forEach(f=>f());
-  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${linhasOcupadas()} de 10 linhas. ${armasTxt()}${ocupado()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}`;
+  $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${linhasOcupadas()} de 10 linhas. ${armasTxt()}${ocupadoCheio()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}`;
   if(sobraGrana()<0)$('grana').textContent+=' O dinheiro não dá: remova algo.';
   $('desconto').hidden=!todasHabs().includes(SORRISAO);
   $('comprado').textContent='';
 }
+// compra: {nome, preco de cada, n: quantos, se for mais de 1}. totalDe vem em centavos
+const totalDe=x=>centavos(x.preco)*(x.n||1),comN=x=>(x.n>1?x.n+'x ':'')+x.nome,compraTxt=x=>`${comN(x)} por ${din(totalDe(x)/100)}`;
+const listaDaCompra=x=>x.arma?armas:ANIMAIS.includes(x.nome)?animais:itens;
 // o que impede a compra: [título, texto], ou null. Conta também o que ainda espera o Juiz
 function impedeCompra(lista,x,cidade){
   if(!cidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return['Item especial',`Só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha pronta, em "Itens e dinheiro".`];
-  const esperam=pedidosDeCompra(),qa=armas.length,qi=itens.length;
+  if(!cidade&&lista===itens&&/^(cavalo|egua|mula|burro|burrico|jumento)s?$/.test(semAcento(x.nome)))return['Montaria não vai para a Mochila','Compre "Cavalo" ou "Mula ou burrico" na lista da loja, em Animais e montaria.'];
+  const esperam=pedidosDeCompra(),qa=armas.length,qi=itens.length,qm=animais.length,por=(l,y)=>{for(let i=0;i<(y.n||1);i++)l.push(y)};
   if(esperam.length>=20)return['Muitas compras esperando','O Juiz precisa responder as que já foram pedidas.'];
   try{
-    esperam.forEach(y=>(y.arma?armas:itens).push(y));
+    esperam.forEach(y=>por(listaDaCompra(y),y));
     const sobra=sobraGrana(),mais=esperam.length?', contando o que espera o Juiz':'';
-    if(centavos(x.preco)>centavos(sobra))return['Dinheiro insuficiente',`${x.nome} custa ${din(x.preco)}, e restam ${din(sobra)}${mais}.`];
-    if(lista===armas&&armas.length>=MAX_ARMAS)return['Armas demais',`A ficha guarda até ${MAX_ARMAS} armas${mais}.`];
-    const antes=ocupado();lista.push(x);
-    if(ocupado()>10.001&&ocupado()>antes)return['Não há espaço na mochila',`Ela tem 10 linhas${mais}. Tire algo ou compre um coldre, um cinturão ou uma bandoleira.`];
-  }finally{armas.length=qa;itens.length=qi}
+    if(totalDe(x)>centavos(sobra))return['Dinheiro insuficiente',`${comN(x)} custa ${din(totalDe(x)/100)}, e restam ${din(sobra)}${mais}.`];
+    if(lista===itens&&itens.length+(x.n||1)>MAX_ITENS)return['Itens demais',`A ficha guarda até ${MAX_ITENS} itens${mais}. Use ou venda algum antes.`];
+    if(lista===armas&&armas.length+(x.n||1)>MAX_ARMAS)return['Armas demais',`A ficha guarda até ${MAX_ARMAS} armas${mais}.`];
+    const antes=ocupadoCheio();por(lista,x);
+    if(ocupadoCheio()>10.001&&ocupadoCheio()>antes)return['Não há espaço na mochila',`Ela tem 10 linhas${mais}. Tire algo ou compre um coldre, um cinturão ou uma bandoleira.`];
+  }finally{armas.length=qa;itens.length=qi;animais.length=qm}
   return null;
 }
 // na criação, o + compra na hora. Depois dela, pergunta por quanto comprou
@@ -357,11 +375,11 @@ function comprar(lista,x,cidade){
   const nao=impedeCompra(lista,x,cidade);if(nao)return void informar(...nao);
   if((naLoja||cidade)&&nuvem.mesaDe(atual).compras){
     nuvem.atacar({id:novoId(),ref:atual,compra:{...x,...(lista===armas&&{arma:1}),...(cidade&&{cidade})}});
-    respostaCompra={};desenha();$('comprado').textContent=`Pedido enviado ao Juiz: ${x.nome} por ${din(x.preco)}`;
+    respostaCompra={};desenha();$('comprado').textContent=`Pedido enviado ao Juiz: ${compraTxt(x)}`;
     return'pedido';
   }
-  if(naLoja){naLoja.push(x);mudarNaSessao(()=>lista.push(x))}else{lista.push(x);desenha()}
-  $('comprado').textContent='Comprado: '+x.nome;
+  if(naLoja){const{n=1,...um}=x,l=Array.from({length:n},()=>({...um}));naLoja.push(...l);mudarNaSessao(()=>lista.push(...l))}else{lista.push(x);desenha()}
+  $('comprado').textContent='Comprado: '+comN(x)+(naLoja&&lista===animais?'. Dê nome e pontos no quadro Montaria.':'');
   return true;
 }
 // Pesquisa da loja: vale o nome do item, a categoria e o jeito que a pessoa costuma chamar
@@ -389,12 +407,13 @@ const semAcento=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'
 // na criação vale o preço máximo; depois dela, a faixa do livro
 const precoNaLista=nome=>{const f=faixaHoje(nome);return naLoja?maiuscula(faixaTxt(f)):din(f[1])};
 function prepararEquip(){
-  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,oque:x.oque,desc:descArma(x),info:()=>ESPECIAIS.includes(x.nome)?naLoja?`${maiuscula(faixaTxt(faixa(x.nome)))}, só em ${CIDADES.join(' e ')}. Compre na ficha, em "Dinheiro e itens especiais"`:`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}`:precoNaLista(x.nome)+balasTxt(x.nome),lista:armas,igual:y=>y.nome===x.nome,trava:ESPECIAIS.includes(x.nome),comprar:()=>querComprar(armas,{nome:x.nome,preco:precoHoje(x.nome,x.preco),dano:x.dano})}))}];
+  const grupos=[{g:'Armas',itens:ARMAS.map(x=>({nome:x.nome,oque:x.oque,desc:descArma(x),info:()=>ESPECIAIS.includes(x.nome)?naLoja?`${maiuscula(faixaTxt(faixa(x.nome)))}, só em ${CIDADES.join(' e ')}. Compre na ficha, em "Dinheiro e itens especiais"`:`Bloqueado na criação: só em ${CIDADES.join(' e ')}. Até ${din(x.preco)}`:precoNaLista(x.nome)+balasTxt(x.nome),lista:armas,igual:y=>y.nome===x.nome,trava:()=>ESPECIAIS.includes(x.nome),comprar:()=>querComprar(armas,{nome:x.nome,preco:precoHoje(x.nome,x.preco),dano:x.dano})}))}];
   CATALOGO.forEach(({g,nome,preco,esp,oque})=>{
     if(grupos[grupos.length-1].g!==g)grupos.push({g,itens:[]});
-    grupos[grupos.length-1].itens.push({nome,oque:oQueE({nome,oque}),desc:REMEDIOS[nome],info:()=>precoNaLista(nome)+(esp?`, ${linhasTxt(esp)}`:''),lista:itens,igual:y=>semVestir(y.nome)===nome,comprar:()=>{
+    const animal=ANIMAIS.includes(nome);
+    grupos[grupos.length-1].itens.push({nome,oque:oQueE({nome,oque}),desc:REMEDIOS[nome],info:()=>animal&&!naLoja?'Na criação, a montaria não se compra: marque na etapa Montaria':precoNaLista(nome)+(esp?`, ${linhasTxt(esp)}`:''),lista:animal?animais:itens,trava:()=>animal&&!naLoja,igual:y=>semVestir(y.nome)===nome,comprar:()=>{
       const vestido=g==='Roupas'&&$('vestir').checked;
-      querComprar(itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
+      querComprar(animal?animais:itens,{nome:vestido?nome+' (vestindo)':nome,preco:precoHoje(nome,preco),esp:vestido?0:esp});
     }});
   });
   grupos.forEach(grupo=>{
@@ -404,7 +423,7 @@ function prepararEquip(){
       const r=linhaContador(x.nome,''),info=r.l.querySelector('small');
       [[x.desc,'desc'],[x.oque,'oque']].forEach(([t,c])=>{if(t){const p=document.createElement('small');p.className=c;p.textContent=t;info.after(p)}});
       r.mais.onclick=x.comprar;r.menos.onclick=()=>tirar(x.lista,x.igual);
-      contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!x.lista.some(y=>x.igual(y)&&podeDevolver(y));r.mais.disabled=!!x.trava});
+      contadores.push(()=>{info.textContent=x.info();const q=x.lista.filter(x.igual).length;if(r.qtd.textContent!==String(q))animar(r.qtd,'pulo');r.qtd.textContent=q;r.menos.disabled=!x.lista.some(y=>x.igual(y)&&podeDevolver(y));r.mais.disabled=!!x.trava?.()});
       d.append(r.l);x.linha=r.l;
     });
     grupo.el=d;$('catalogo').append(d);

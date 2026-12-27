@@ -8,12 +8,13 @@ function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou
 const achados=[];
 const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&nuvem.idCerto(x.id)).map(({id,nome})=>({id,nome}));
 const armaAchada=nome=>{const{dano}=ARMAS.find(x=>x.nome===nome);return{nome,preco:0,dano}};
-const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined,montJuiz:montJuiz||undefined,compradas:compradas.length?compradas:undefined});
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,animais:animais.length?animais:undefined,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined,montJuiz:montJuiz||undefined,compradas:compradas.length?compradas:undefined});
 // a trilha é editada em trilha.html: vale a que está salva
 function trilhaAtual(){const p=ler().find(x=>x.id===atual);return p?conferirTrilha(p.trilha):trilhaLida}
 
 // dados de link ou backup vêm de fora: confere tudo antes de usar
-function carregar(d){
+// soLer: só para comparar duas fichas, sem usar o que a Mesa mandou
+function carregar(d,soLer){
   marca='';passos.length=0; // o que é lido não é alteração: nada é gravado até a pessoa mexer
   const int=(v,max)=>Math.min(max,Math.max(0,Math.floor(+v)||0));
   const txt=(v,max)=>String(v||'').slice(0,max);
@@ -26,9 +27,10 @@ function carregar(d){
   resto=3;mont.forEach((_,i)=>{mont[i]=int(lista(d.mont)[i],resto);resto-=mont[i]});
   semMont=d.semMont===true||!('mont' in d); // ficha salva antes desta opção tem montaria
   montJuiz=nuvem.idCerto(d.montJuiz)?d.montJuiz:'';
-  compradas=lista(d.compradas).filter(x=>nuvem.idCerto(x?.id)).slice(-40).map(x=>({id:x.id,...(x.nome&&{nome:txt(x.nome,90),preco:num(x.preco)})}));
+  compradas=lista(d.compradas).filter(x=>nuvem.idCerto(x?.id)).slice(-40).map(x=>({id:x.id,...(x.nome&&{nome:txt(x.nome,90),preco:num(x.preco),...(x.n>1&&{n:int(x.n,20)})})}));
   armas.splice(0,armas.length,...lista(d.armas).slice(0,MAX_ARMAS).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30),...(x.g&&{g:x.g===2?2:1})})));
-  itens.splice(0,itens.length,...lista(d.itens).slice(0,60).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
+  itens.splice(0,itens.length,...lista(d.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
+  animais.splice(0,animais.length,...lista(d.animais).filter(x=>ANIMAIS.includes(x?.nome)).slice(0,20).map(x=>({nome:x.nome,preco:num(x.preco),esp:0})));
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({
     hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',
     atr:x?.atr==null?null:int(x.atr,3),ant:x?.ant==null?null:int(x.ant,7),ant2:x?.ant2==null?null:int(x.ant2,7)})));
@@ -44,7 +46,7 @@ function carregar(d){
   etapa=int(d.etapa,6);
   semLista=false;document.body.classList.remove('escolhendo');naLoja=null;
   desenha();
-  fixar();lembrarAberta();mostrarSalvo();acertarGastos();
+  fixar();lembrarAberta();mostrarSalvo();if(!soLer)acertarGastos();
 }
 // a última ficha salva que esteve aberta volta sozinha se a página recarregar
 const ABERTA='sacramento-aberta';
@@ -217,7 +219,7 @@ function receber(texto,abrir){
 const usarLink=(t,abrir)=>t.includes('#achado=')?receber(t,abrir):aprender(t,abrir);
 $('aprender').onclick=()=>{if(usarLink($('ensino').value))$('ensino').value=''};
 const resumoFicha=p=>{
-  const l=v=>Array.isArray(v)?v:[],g=[...l(p.armas),...l(p.itens)].reduce((s,x)=>s+centavos(+x?.preco||0),0);
+  const l=v=>Array.isArray(v)?v:[],g=[...l(p.armas),...l(p.itens),...l(p.animais)].reduce((s,x)=>s+centavos(+x?.preco||0),0);
   return`nível ${l(p.evo).length+1}, ${din((20000+centavos(+p.ganho||0)-g)/100)}, ${quantos(l(p.armas).length+l(p.itens).length,'arma ou item','armas e itens')}`;
 };
 function abrirLink(inicio){
@@ -233,8 +235,8 @@ function abrirLink(inicio){
     history.replaceState(null,'',location.pathname);
     const p=ler().find(x=>x.id===d.id),usar=()=>{carregar(d);gravarFicha({...estado(),trilha:conferirTrilha(d.trilha)})};
     if(!p){usar();avisar('Personagem aberto pelo link e salvo aqui.');return true}
-    carregar(d);const dele=semSalvar();carregar(p);
-    if(dele===marca)avisar('Este personagem já estava salvo aqui.');
+    carregar(d,true);const dele=semSalvar();carregar(p,true);const igual=dele===marca;acertarGastos();
+    if(igual)avisar('Este personagem já estava salvo aqui.');
     else perguntar(`${nome(p.nome)} já está salvo aqui`,['A ficha do link é diferente da que está salva.',`Salva aqui: ${resumoFicha(p)}.`,`Do link: ${resumoFicha(d)}.`],'Ficar com a salva aqui',()=>avisar('A ficha do link foi ignorada.'),
       {nao:'Trocar pela do link',aoNegar:()=>{usar();avisar('Ficha trocada pela do link.')}});
     return true;
@@ -260,10 +262,10 @@ function acolherRascunho(){
   let d;try{d=JSON.parse(localStorage.getItem(RASCUNHO))}catch(e){}
   if(!d||typeof d!=='object'||location.hash)return false;
   const p=ler().find(x=>x.id===d.id),fim=()=>localStorage.removeItem(RASCUNHO);
-  carregar(d);const dele=semSalvar();
+  carregar(d,true);const dele=semSalvar();
   if(!p){gravarFicha();if(!falhou)fim();return true}
-  carregar(p);
-  if(dele===marca)fim();
+  carregar(p,true);const igual=dele===marca;acertarGastos();
+  if(igual)fim();
   else perguntar(`${p.nome||'Seu personagem'} tinha mudanças sem salvar`,'Elas ficaram guardadas neste aparelho, da última vez que a ficha foi aberta aqui.','Salvar essas mudanças',()=>{carregar(d);gravarFicha();fim()},{nao:'Jogar fora',aoNegar:fim});
   return true;
 }
