@@ -349,18 +349,26 @@ function desenhaEquip(){
   $('comprado').textContent='';
 }
 // compra: {nome, preco de cada, n: quantos, se for mais de 1}. totalDe vem em centavos
-const totalDe=x=>centavos(x.preco)*(x.n||1),comN=x=>(x.n>1?x.n+'x ':'')+x.nome,compraTxt=x=>`${comN(x)} por ${din(totalDe(x)/100)}`;
+const totalDe=x=>centavos(x.preco)*(x.n||1),comN=x=>(x.n>1?x.n+'x ':'')+x.nome,compraTxt=x=>`${comN(x)} por ${din(totalDe(x)/100)}${x.pn?`, para ${x.pn}`:''}`;
 const listaDaCompra=x=>x.arma?armas:ANIMAIS.includes(x.nome)?animais:itens;
-// o que impede a compra: [título, texto], ou null. Conta também o que ainda espera o Juiz
+// um item que vai de uma ficha para outra (passar.js e sessao.js): só o que dá para conferir: pode vir de um link, de um backup ou de outra ficha
+function lerPassado(x){
+  const num=(v,max)=>Math.min(max,Math.max(0,+v||0)),int=(v,max)=>Math.floor(num(v,max)),nome=String(x?.nome||'').trim().slice(0,90);
+  if(!nome)return null;
+  const n=int(x.n,MAX_ARMAS),gastas=x.arma?int(x.gastas,BALAS[nome]||0):0,gp=lerProtecao(nome)?int(x.gp,9):0;
+  return{nome,preco:centavos(num(x.preco,1e6))/100,...(n>1&&{n}),...(x.arma?{arma:1,dano:String(x.dano||'').slice(0,30)}:{esp:num(x.esp,10)}),...(gastas&&{gastas}),...(gp&&{gp})};
+}
+// o que impede a compra: [título, texto], ou null. Conta também o que ainda espera o Juiz. Com x.para, o item vai para outro personagem e não ocupa lugar aqui
 function impedeCompra(lista,x,cidade){
   if(!cidade&&ESPECIAIS.some(e=>semAcento(e)===semAcento(x.nome)))return['Item especial',`Só é vendido em ${CIDADES.join(' e ')}. Compre no fim da ficha pronta, em "Itens e dinheiro".`];
   if(!cidade&&lista===itens&&/^(cavalo|egua|mula|burro|burrico|jumento)s?$/.test(semAcento(x.nome)))return['Montaria não vai para a Mochila','Compre "Cavalo" ou "Mula ou burrico" na lista da loja, em Animais e montaria.'];
   const esperam=pedidosDeCompra(),qa=armas.length,qi=itens.length,qm=animais.length,por=(l,y)=>{for(let i=0;i<(y.n||1);i++)l.push(y)};
   if(esperam.length>=20)return['Muitas compras esperando','O Juiz precisa responder as que já foram pedidas.'];
   try{
-    esperam.forEach(y=>por(listaDaCompra(y),y));
-    const sobra=sobraGrana(),mais=esperam.length?', contando o que espera o Juiz':'';
+    esperam.forEach(y=>{if(!y.para)por(listaDaCompra(y),y)});
+    const sobra=(centavos(sobraGrana())-esperam.reduce((s,y)=>s+(y.para?totalDe(y):0),0))/100,mais=esperam.length?', contando o que espera o Juiz':'';
     if(totalDe(x)>centavos(sobra))return['Dinheiro insuficiente',`${comN(x)} custa ${din(totalDe(x)/100)}, e restam ${din(sobra)}${mais}.`];
+    if(x.para)return null;
     if(lista===itens&&itens.length+(x.n||1)>MAX_ITENS)return['Itens demais',`A ficha guarda até ${MAX_ITENS} itens${mais}. Use ou venda algum antes.`];
     if(lista===armas&&armas.length+(x.n||1)>MAX_ARMAS)return['Armas demais',`A ficha guarda até ${MAX_ARMAS} armas${mais}.`];
     const antes=ocupadoCheio();por(lista,x);

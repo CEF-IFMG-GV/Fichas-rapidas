@@ -85,6 +85,17 @@ function pedidosDeCompra(){
   const indo=nuvem.ataques().filter(x=>x.compra&&x.ref===atual&&x.q>Date.now()-6048e5&&!m.v.includes(x.id)&&!m.p.some(y=>y.id===x.id)&&!m.r.some(y=>y.c===x.id));
   return[...m.p,...indo.map(x=>({...x.compra,id:x.id}))];
 }
+// tira da ficha o que o Juiz desfez. faltam: quantos já não estavam nela
+function tirarIguais(y,marcas){
+  const igual=x=>x.nome===y.nome&&x.preco===y.preco;let faltam=y.n||1,semCavalo=false;
+  while(faltam){
+    const lista=[armas,itens,animais].find(l=>l.some(igual));if(!lista)break;
+    const i=lista.findLastIndex(igual);if(lista===armas)marcas=semArma(i,marcas)||marcas;lista.splice(i,1);faltam--;
+  }
+  // já tinha nome e pontos: a montaria sai da ficha, e o dinheiro volta
+  if(faltam&&ANIMAIS.includes(y.nome)&&!semMont){semMont=semCavalo=true;ganho=(centavos(ganho)+centavos(y.preco))/100;faltam--}
+  return{faltam,marcas,semCavalo};
+}
 let respostaCompra={}; // {ficha, texto}: o que o Juiz respondeu, na tela até o próximo pedido
 function acertarCompras(){
   const{compras:m,desfeitos}=nuvem.mesaDe(atual),frases=[];if(!m)return;
@@ -94,20 +105,17 @@ function acertarCompras(){
   mudarNaSessao(()=>{
     novas.forEach(x=>{
       const{nome,preco}=x;
-      if(x.ok)for(let i=0;i<(x.n||1);i++)listaDaCompra(x).push({nome,preco,...(x.arma?{dano:x.dano}:{esp:x.esp})});
+      // para outro do bando: aqui só sai o dinheiro, e o item vai pela Mesa (passar.js)
+      if(x.ok&&x.para)ganho=(centavos(ganho)-totalDe(x))/100;
+      else if(x.ok)for(let i=0;i<(x.n||1);i++)listaDaCompra(x).push({nome,preco,...(x.arma?{dano:x.dano}:{esp:x.esp})});
       frases.push(`O Juiz ${x.ok?'confirmou a compra':'não deixou comprar'}: ${compraTxt(x)}.`);
     });
     voltam.forEach(y=>{
-      const igual=x=>x.nome===y.nome&&x.preco===y.preco;let faltam=y.n||1;
-      while(faltam){
-        const lista=[armas,itens,animais].find(l=>l.some(igual));if(!lista)break;
-        const i=lista.findLastIndex(igual);if(lista===armas)marcas=semArma(i,marcas)||marcas;lista.splice(i,1);faltam--;
-      }
-      // já tinha nome e pontos: a montaria sai da ficha, e o dinheiro volta
-      if(faltam&&ANIMAIS.includes(y.nome)&&!semMont){semMont=semCavalo=true;ganho=(centavos(ganho)+centavos(y.preco))/100;faltam--}
+      if(y.para){ganho=(centavos(ganho)+totalDe(y))/100;return void frases.push(`O Juiz desfez a compra: ${compraTxt(y)}. O dinheiro voltou.`)}
+      const r=tirarIguais(y,marcas),{faltam}=r;marcas=r.marcas;semCavalo||=r.semCavalo;
       frases.push(`O Juiz desfez a compra: ${compraTxt(y)}.${!faltam?'':faltam===(y.n||1)?' O item já não está na ficha: acerte com ele.':` ${faltam} já não ${faltam>1?'estão':'está'} na ficha: acerte com ele.`}`);
     });
-    compradas=[...compradas.map(y=>voltam.includes(y)?{id:y.id}:y),...novas.map(({id,ok,nome,preco,n})=>({id,...(ok&&{nome,preco,...(n>1&&{n})})}))].slice(-40);
+    compradas=[...compradas.map(y=>voltam.includes(y)?{id:y.id}:y),...novas.map(({id,ok,nome,preco,n,para,pn})=>({id,...(ok&&{nome,preco,...(n>1&&{n}),...(para&&{para:1,pn})})}))].slice(-40);
     respostaCompra={ficha:atual,texto:frases.join(' ')};
   });
   if(marcas||semCavalo)marcar({...marcas,...(semCavalo&&{montaria:0})});
@@ -128,27 +136,31 @@ const desenhaPedidos=()=>$('pedidos').replaceChildren(...linhasDeCompra());
 // por quanto comprou, com a faixa do livro ao lado
 function abrirCompra(lista,x){
   // o que já não dá por outro motivo nem chega a perguntar o preço
-  const nao=impedeCompra(lista,{...x,preco:0});if(nao)return informar(...nao);
+  const quem=nuvem.mesaDe(atual).compras?bando():[],nao=impedeCompra(lista,{...x,preco:0,...(quem.length&&{para:1})});if(nao)return informar(...nao);
   const{d,corpo}=janela('pergunta','Comprar '+x.nome),f=faixaHoje(x.nome),campo=peca('input'),rotulo=peca('label','Por quanto comprou? ($)'),qtd=peca('input'),quantas=peca('label','Quantos?'),umSo=ANIMAIS.includes(x.nome),dica=peca('p'),mesa=!!nuvem.mesaDe(atual).compras;
   campo.type='number';campo.min=0;campo.step='any';campo.inputMode='decimal';campo.value=x.preco;rotulo.append(campo);
   qtd.type='number';qtd.min=1;qtd.max=20;qtd.step=1;qtd.inputMode='numeric';qtd.value=1;quantas.append(qtd);dica.setAttribute('role','status');
+  // para outro do bando: quem compra paga, e o item vai para a ficha de quem recebe
+  const para=peca('select'),paraQuem=peca('label','Para quem?');para.add(new Option('Para mim',''));quem.forEach(p=>para.add(new Option(p.n,p.id)));paraQuem.append(para);
+  const outro=()=>quem.find(p=>p.id===para.value),aqui=q=>!outro()&&quem.length?impedeCompra(lista,{...x,preco:0,...(q>1&&{n:q})}):null;
   const valor=()=>campo.value===''||!(+campo.value>=0)?null:centavos(+campo.value)/100;
   const n=()=>Number.isInteger(+qtd.value)&&+qtd.value>=1&&+qtd.value<=20?+qtd.value:0;
   const conferir=()=>{
-    const v=valor(),q=n(),tem=dinheiroLivre(),total=v!=null&&centavos(v)*q,falta=total>centavos(tem),livre=livreTxt();
+    const v=valor(),q=n(),tem=dinheiroLivre(),total=v!=null&&centavos(v)*q,falta=total>centavos(tem),livre=livreTxt(),cheio=q&&aqui(q);
     rotulo.firstChild.textContent=q>1?'Por quanto comprou cada um? ($)':'Por quanto comprou? ($)';
-    dica.textContent=!q?'Escreva quantos, de 1 a 20.':v==null?'Escreva o preço.':falta?`${q>1?`São ${din(total/100)}. `:''}O dinheiro não dá: ele tem ${livre}.`:`${q>1?`São ${din(total/100)}. `:''}Ele tem ${livre}, e fica com ${din((centavos(tem)-total)/100)}.${f&&(v<f[0]||v>f[1])?' Esse preço está fora da faixa do livro.':''}`;
-    ir.disabled=!q||v==null||falta;
+    dica.textContent=!q?'Escreva quantos, de 1 a 20.':v==null?'Escreva o preço.':cheio?cheio[1]:falta?`${q>1?`São ${din(total/100)}. `:''}O dinheiro não dá: ele tem ${livre}.`:`${q>1?`São ${din(total/100)}. `:''}Ele tem ${livre}, e fica com ${din((centavos(tem)-total)/100)}.${f&&(v<f[0]||v>f[1])?' Esse preço está fora da faixa do livro.':''}`;
+    ir.disabled=!q||v==null||falta||!!cheio;
+    fim.textContent=!mesa?'O personagem não está na Mesa do Juiz: a compra entra na hora. Combine o preço com o Juiz.':outro()?`O item entra na ficha de ${outro().n}, e o dinheiro sai desta, quando o Juiz confirmar.`:'O item entra na ficha, e o dinheiro sai, quando o Juiz confirmar.';
   };
-  const ir=tecla(mesa?'Pedir ao Juiz':'Comprar',()=>{conferir();if(ir.disabled)return;d.close();comprar(lista,{...x,preco:valor(),...(n()>1&&{n:n()})})});
-  campo.oninput=qtd.oninput=conferir;conferir();
+  const fim=peca('p'),ir=tecla(mesa?'Pedir ao Juiz':'Comprar',()=>{conferir();if(ir.disabled)return;d.close();comprar(lista,{...x,preco:valor(),...(n()>1&&{n:n()}),...(outro()&&{para:outro().id,pn:outro().n})})});
+  para.onchange=campo.oninput=qtd.oninput=conferir;conferir();
   if(f)corpo.append(peca('p',`Preço no livro: ${faixaTxt(f)}${todasHabs().includes(SORRISAO)?', já com os 25% de desconto':''}.`));
-  corpo.append(rotulo,...(umSo?[]:[quantas]),dica,peca('p',mesa?'O item entra na ficha, e o dinheiro sai, quando o Juiz confirmar.':'O personagem não está na Mesa do Juiz: a compra entra na hora. Combine o preço com o Juiz.'),ir,tecla('Cancelar',()=>d.close(),'sec'));
+  corpo.append(rotulo,...(umSo?[]:[quantas]),...(quem.length?[paraQuem]:[]),dica,fim,ir,tecla('Cancelar',()=>d.close(),'sec'));
 }
 // O Juiz atirou pelo personagem, ou desfez um ataque: acerta as balas e as bombas da ficha, uma vez só
 function acertarGastos(){
   if(!ler().some(x=>x.id===atual))return;
-  tirarAnimais();acertarMontaria();acertarCompras();
+  tirarAnimais();acertarMontaria();acertarCompras();acertarPasses();
   const{usos,desfeitos}=nuvem.mesaDe(atual),u=usoAtual(),tiros=Object.fromEntries(Object.entries(u.tiros).map(([k,v])=>[k,[...v]])),frases=[],saem=[],voltam=[],devolvidas={};
   let l=u.l||[],mudou=false;
   usos.filter(x=>!desfeitos.includes(x.id)&&!l.some(y=>y.id===x.id)).forEach(x=>{
@@ -416,6 +428,7 @@ function abrirItem(nome,chave){
   corpo.append(peca('small',caixa?'A munição sai sozinha quando você toca em "Recarregar". Toque abaixo só se perdeu ou deu.':cura?'':'Ele sai da ficha, e o dinheiro não muda.'),
     usar);
   if(!$('perdi').hidden)corpo.append(tecla($('perdi').textContent,vai('perdi'),'sec'));
+  corpo.append(tecla('Passar para o bando',()=>{d.close();passarItens(chave)},'sec'));
   corpo.append(tecla('Cancelar',()=>d.close(),'sec'));
 }
 // o que aconteceu com o item também aparece na Mochila
@@ -656,6 +669,7 @@ function desenhaPronta(){
     }
   }
   if(gastoDoJuiz.ficha===atual)combate.append(el('p',gastoDoJuiz.texto,'p'));
+  combate.append(...linhasChegando());
   // o Juiz marcou e a ficha ainda não tem: o jogador atualiza com um toque
   if(j){
     const soma=j.dano!==entre(j.j.dano,j.vida)||j.dor!==j.j.dor;
@@ -750,12 +764,12 @@ function desenhaPronta(){
   const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>botao(comQtd(x)+(x.onde?` (${x.onde})`:''),()=>abrirItem(x.nome,'i|'+x.nome+'|'+x.preco),'sec'));
   const mochila=el('div',null,'na-mochila'),mochilaAviso=el('p',$('gastaraviso').textContent,'p');mochila.append(...guardados);mochilaAviso.id='mochila-aviso';mochilaAviso.setAttribute('role','status');
   const montaria=$('mnome').value.trim()||'Montaria sem nome';
-  const topo=[titulo],lado=[combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco,...bolsa)],partes=[
+  const topo=[titulo],lado=[combate,...(quadroProt?[quadroProt]:[]),quadro('Armas',...listaArmas,soco,...bolsa,...(armas.length?[botao('Passar uma arma para o bando',()=>passarItens(),'sec')]:[]))],partes=[
     quadro('Atributos',pontos(ATR,e.a)),quadro('Antecedentes',pontos(ANT,e.n)),quadro('Habilidades',...listaHabs),
     semMont?quadro('Montaria',el('p','Nenhuma.'),botao('Conseguiu uma montaria',()=>novaMontaria(),'sec'),...linhasDeAnimais()):quadro('Montaria',el('p',`${montaria}. Potência ${mont[0]}, Resistência ${mont[1]}.`),
       medidor('Vida da montaria',`Vida: ${vidaMont-danoMont} de ${vidaMont}`,vidaMont,danoMont,'vida',()=>marcar({montaria:danoMont+1}),()=>marcar({montaria:danoMont-1}),danoMont<vidaMont,danoMont>0),
       botao('Ficou sem a montaria',()=>perguntar('Ficou sem a montaria?',`${montaria} sai da ficha. O que ele comprou continua na mochila.`,'Tirar da ficha',()=>trocarMontaria(true)),'sec'),...linhasDeAnimais()),
-    quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,...linhasDeCompra(),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.${ocupado()>10.001?' Passou do limite: use, venda ou tire algo.':postas.some(x=>x.segura)?' Está cheia: a arma sem lugar fica na mão dele.':''}`,ocupado()>10.001?'p':''))];
+    quadro('Mochila',guardados.length?el('small','Toque em um item para usar.'):el('p','Vazia.'),mochila,mochilaAviso,...(armas.length||itens.length?[botao('Passar para o bando',()=>passarItens(),'sec')]:[]),...linhasSaindo(),...linhasDeCompra(),el('p',`${linhasOcupadas()} de 10 linhas ocupadas.${ocupado()>10.001?' Passou do limite: use, venda ou tire algo.':postas.some(x=>x.segura)?' Está cheia: a arma sem lugar fica na mão dele.':''}`,ocupado()>10.001?'p':''))];
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
   else{const a=el('a','Escolher uma trilha','b sec');a.href='trilha.html#'+atual;partes.push(quadro('Trilha de Redenção',el('p','São os 6 passos da história dele. '+PREMIO),a))}

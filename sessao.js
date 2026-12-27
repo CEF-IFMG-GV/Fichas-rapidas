@@ -94,6 +94,32 @@ function lerCompra(x){
   const n=Math.min(MAX_ARMAS,Math.floor(num(x?.n,20)));
   return nome?{nome,preco:centavos(num(x.preco,1e6))/100,...(n>1&&{n}),...(x.arma?{arma:1,dano:String(x.dano||'').slice(0,30)}:{esp:num(x.esp,10)}),...(CIDADES.includes(x.cidade)&&{cidade:x.cidade})}:null;
 }
+// Compra para outro do bando: guarda a ficha de quem recebe, ou '' se ele não está mais na Mesa
+const acharBando=(c,id)=>mesa.lista.find(x=>x.tipo==='pj'&&x.ref&&x.ref!==c.ref&&x.id===id);
+function compraPara(c,x){const p=acharBando(c,x.para);return{para:p?.ref||'',pn:p?.nome||String(x.pn||'').slice(0,30)||'outro personagem'}}
+// mesa.passes: o que vai de uma ficha para outra (passar.js). Não volta no "Desfazer". Depois de recebido fica só o id, para o mesmo item não ser entregue duas vezes
+const recebeu=x=>!!acharFicha(x.para)?.p.recebidos?.some?.(y=>y?.id===x.id);
+function guardarPasse(x){const l=mesa.passes;mesa.passes=[...l.map((y,i)=>i<l.length-30&&y.nome&&recebeu(y)?{id:y.id}:y),x].slice(-400)}
+function entregarPasse(c,x){
+  const y=lerPassado(x.passa);if(!y)return'';
+  const p=acharBando(c,x.passa.para),cheio=p&&mesa.passes.filter(z=>z.para===p.ref&&z.nome&&!recebeu(z)).length>=20,volta=x.passa.volta?1:!p?2:cheio?3:0;
+  guardarPasse({id:x.id,para:volta?c.ref:p.ref,de:c.ref,dc:c.id,dn:c.nome,...y,...(volta&&{volta})});
+  return volta?`${comN(y)} voltou para ${c.nome}.`:`${c.nome} passou ${comN(y)} para ${p.nome}.`;
+}
+// armas que mudaram de mão pela Mesa: se elas explicam tudo o que mudou na ficha, entram aqui sozinhas
+function armasPassadas(c,nova,velha){
+  const l=mesa.passes.filter(x=>x.arma&&!x.volta&&(x.para===c.ref&&!x.noPara&&recebeu(x)||x.de===c.ref&&!x.compra&&!x.noDe)),nomes=velha.armas.split(', ').filter(Boolean),minhas=[...(c.armas||[])];
+  // a ficha que está aqui pode ainda ser de antes das últimas
+  for(const x of l){
+    const veio=x.para===c.ref;
+    for(let i=0;i<(x.n||1);i++){
+      if(veio){nomes.push(x.nome);minhas.push({nome:x.nome,dano:x.dano});continue}
+      const a=nomes.indexOf(x.nome),b=minhas.findIndex(y=>y.nome===x.nome);if(a>=0)nomes.splice(a,1);if(b>=0)minhas.splice(b,1);
+    }
+    if([...nomes].sort().join(', ')!==nova.armas)continue;
+    l.slice(0,l.indexOf(x)+1).forEach(y=>{y[y.para===c.ref?'noPara':'noDe']=1});c.armas=minhas;velha.armas=nova.armas;return;
+  }
+}
 // dinheiro na ficha, já sem o que foi confirmado aqui e a ficha ainda não descontou. null se a ficha não está à mão
 function dinheiroDe(c){
   const p=acharFicha(c.ref)?.p;if(!p)return null;
@@ -114,7 +140,7 @@ const aVer=()=>mesa.lista.flatMap(c=>[...(c.roubos||[]).map(r=>({c,r,q:0,ver:ver
 function verCompra(id,r){
   vistosAqui.add(r.id);
   const c=mesa.lista.find(x=>x.id===id);if(!c)return;
-  const{d,corpo}=janela('compra',`${c.nome} quer comprar`),f=faixa(r.nome,c.habs.includes(SORRISAO)),tem=dinheiroDe(c),semGrana=tem!=null&&totalDe(r)>centavos(tem),faltam=aVer().length;
+  const{d,corpo}=janela('compra',`${c.nome} quer comprar`),f=faixa(r.nome,c.habs.includes(SORRISAO)),tem=dinheiroDe(c),semGrana=tem!=null&&totalDe(r)>centavos(tem),semQuem=r.para==='',faltam=aVer().length;
   d.dataset.pedido=r.id;
   const decidir=ok=>()=>{
     d.close();
@@ -124,7 +150,8 @@ function verCompra(id,r){
     const tem=dinheiroDe(c);if(ok&&tem!=null&&totalDe(r)>centavos(tem))return verCompra(id,r);
     mudar(()=>{
       c.compras=c.compras.filter(x=>x.id!==r.id);
-      const{id:pedido,q,...item}=r;c.decididas=[...(c.decididas||[]),{...item,id:novoId(),c:pedido,...(ok&&{ok:1})}].slice(-20);
+      const{id:pedido,q,...item}=r,novo=novoId();c.decididas=[...(c.decididas||[]),{...item,id:novo,c:pedido,...(ok&&{ok:1})}].slice(-20);
+      if(ok&&r.para){const{pn,cidade,...x}=item;guardarPasse({...x,id:novo,de:c.ref,dc:c.id,dn:c.nome,compra:1})}
       return ok?`${c.nome} comprou ${compraTxt(r)}.`:`${c.nome} não comprou ${comN(r)}.`;
     });
     mostrarPedidos(); // já, para o segundo toque de um toque duplo não cair na Mesa
@@ -133,10 +160,11 @@ function verCompra(id,r){
   corpo.append(peca('p',`${compraTxt(r)}${r.n>1?` (${din(r.preco)} cada)`:''}${r.cidade?`, em ${r.cidade}`:''}`,'p'),
     peca('p',f?`Preço no livro${r.n>1?', cada':''}: ${faixaTxt(f)}${c.habs.includes(SORRISAO)&&!ESPECIAIS.includes(r.nome)?', já com os 25% de desconto dele':''}.${r.preco<f[0]?' É menos que o mínimo.':r.preco>f[1]?' É mais que o máximo.':''}`:'Este item não está na lista do livro.'),
     ...(tem==null?[]:[peca('p',semGrana?`O dinheiro não dá: ${c.nome} tem ${din(tem)}. Para confirmar, ele precisa ter o dinheiro na ficha. Você pode decidir depois.`:`${c.nome} tem ${din(tem)} e fica com ${din((centavos(tem)-totalDe(r))/100)}.`)]),
+    ...(semQuem?[peca('p',`${r.pn} não está mais na Mesa, então não dá para confirmar.`)]:[]),
     ...(faltam?[peca('p',faltam>1?`Depois desta, faltam ${faltam}.`:'Depois desta, falta 1.')]:[]),
     sim,nao,tecla('Decidir depois',()=>d.close(),'sec'));
   // a próxima abre no mesmo lugar: um toque duplo não responde duas
-  [sim,nao].forEach(b=>{b.disabled=true;setTimeout(()=>{b.disabled=b===sim&&semGrana},500)});
+  [sim,nao].forEach(b=>{b.disabled=true;setTimeout(()=>{b.disabled=b===sim&&(semGrana||semQuem)},500)});
 }
 // o "Desfazer" não some com um pedido que chegou depois, e o que volta a esperar pergunta de novo
 function voltarCompras(antes){
@@ -157,7 +185,7 @@ function mostrarPedidos(){
 }
 document.addEventListener('close',()=>setTimeout(mostrarPedidos),true);
 // sem conta, a ficha e a Mesa são deste aparelho: pega o que ela mandou com a Mesa fechada
-addEventListener('DOMContentLoaded',()=>{receberAtaques(nuvem.ataques().filter(x=>x.rouba||x.compra||x.cancela));mostrarPedidos()});
+addEventListener('DOMContentLoaded',()=>{receberAtaques(nuvem.ataques().filter(x=>x.rouba||x.compra||x.cancela||x.passa));mostrarPedidos()});
 function desenhaCrimes(c){
   const d=dobra('crimes'+c.id,c.nome,din(cabeca(c)));
   const s=el('select');s.setAttribute('aria-label','Crime de '+c.nome);
@@ -281,6 +309,7 @@ $('mesa-arquivo').onchange=async()=>{
   perguntar('Restaurar este backup?',`A Mesa volta para a sessão ${+m.sessao||1} do arquivo, com ${plural(m.lista.length,'personagem ou NPC','personagens e NPCs')}. O que está na Mesa agora e as anotações são trocados.${nuvem.conta()?.juiz?' Muda em todos os seus aparelhos.':''}`,'Restaurar',()=>{
     // o que os jogadores já mandaram neste combate não vale de novo por cima do backup
     esquecerPedidos(mesa.lista);m.canceladas=mesa.canceladas;
+    m.passes=[...new Map([...(Array.isArray(m.passes)?m.passes.filter(x=>typeof x?.id==='string'):[]),...mesa.passes].map(x=>[x.id,x])).values()].slice(-400);
     m.vistos=[...new Set([...(Array.isArray(m.vistos)?m.vistos:[]),...mesa.vistos,...pedidosDe(m.lista)])].slice(-200);
     const antes=[CHAVE_JUIZ,CHAVE_NOTAS].map(k=>[k,localStorage.getItem(k)]);
     try{

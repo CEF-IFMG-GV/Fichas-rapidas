@@ -284,10 +284,16 @@ const nuvem=(()=>{
   }
   // Defesa com a cobertura (1 e 2) ou pego de surpresa (3)
   const defesaCom=(d,sit,habs)=>sit===3?(habs?.includes('Boca na botija')?d:3):d+(sit||0);
+  // a ficha só precisa saber que a compra é para outro, e não para qual ficha
+  const semPara=({para,...x})=>({...x,...(para!=null&&{para:1})});
   // o que as fichas de uma pessoa precisam saber da Mesa: quais estão nela, com a criação bloqueada, e em quem dá para bater. Só nomes
   // ataques: os ids que essa pessoa mandou, para a ficha dela saber quais já chegaram
   function daMesa(m,ids,ataques=[]){
-    const l=Array.isArray(m?.lista)?m.lista:[],meus=l.filter(c=>c.tipo==='pj'&&ids.includes(c.ref)),vistos=(m?.vistos||[]).filter(x=>ataques.includes(x)),r={};
+    const l=Array.isArray(m?.lista)?m.lista:[],meus=l.filter(c=>c.tipo==='pj'&&ids.includes(c.ref)),passes=(m?.passes||[]).filter(x=>x.nome),vistos=[...new Set([...(m?.vistos||[]),...(m?.passes||[]).map(x=>x.id)])].filter(x=>ataques.includes(x)),r={};
+    // o que outro personagem passou ou comprou para eles (passar.js). Vale também para quem já saiu da Mesa
+    const vem=passes.filter(x=>ids.includes(x.para)).map(({de,noDe,noPara,...x})=>x);if(vem.length)r.passes=vem;
+    // para quem dá para passar ou comprar: os outros personagens na Mesa, menos os mortos
+    const bando=l.filter(c=>c.tipo==='pj'&&c.ref&&!c.membros[0].morto).map(c=>({id:c.id,n:c.nome,...(ids.includes(c.ref)&&{ref:c.ref})}));if(meus.length&&bando.length)r.bando=bando;
     const trava=meus.filter(c=>!c.livre).map(c=>c.ref).sort();
     if(trava.length)r.trava=trava;
     // um NPC ensinou Gatilho furioso: a ficha mostra o botão para aprender
@@ -302,7 +308,7 @@ const nuvem=(()=>{
     if(meus.length&&m.desfeitos?.length)r.desfeitos=m.desfeitos;
     // Fase de Bando: 1 se começou, 0 se não. Quem não está na Mesa fica sem resposta
     // compras que as fichas pediram: p ainda espera o Juiz, r ele já respondeu. vistos: os pedidos que já chegaram
-    if(meus.length){r.vistos=vistos;r.compras=Object.fromEntries(meus.map(c=>[c.ref,{p:c.compras||[],r:c.decididas||[]}]))}
+    if(meus.length){r.vistos=vistos;r.compras=Object.fromEntries(meus.map(c=>[c.ref,{p:(c.compras||[]).map(semPara),r:(c.decididas||[]).map(semPara)}]))}
     if(meus.length)r.fase=Object.fromEntries(meus.map(c=>[c.ref,m.base?.fase?1:0]));
     if(m?.rodada&&m.luta&&meus.length){
       r.luta=m.luta;
@@ -480,8 +486,9 @@ const nuvem=(()=>{
       const la=lerJson(LUTA)||{},aqui=daMesa(lerJson(MESA),[id],lista(ATAQUES).map(x=>x.id)),x=la.luta&&la.acoes?.[id]?la:aqui.luta?aqui:null;
       const i=la.ini?.eu?.[id]?la.ini:aqui.ini;
       const compras=[la,aqui].filter(o=>o.compras?.[id]);
+      const unicos=l=>[...new Map(l.map(x=>[x.id,x])).values()];
       // compras: null para quem não está na Mesa
-      return{compras:compras.length?{p:compras.flatMap(o=>o.compras[id].p),r:compras.flatMap(o=>o.compras[id].r),v:compras.flatMap(o=>o.vistos||[])}:null,fase:la.fase?.[id]??aqui.fase?.[id],usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
+      return{passes:unicos([la,aqui].flatMap(o=>o.passes||[]).filter(x=>x.para===id)),bando:unicos(compras.flatMap(o=>o.bando||[]).filter(x=>x.ref!==id)),compras:compras.length?{p:compras.flatMap(o=>o.compras[id].p),r:compras.flatMap(o=>o.compras[id].r),v:compras.flatMap(o=>o.vistos||[])}:null,fase:la.fase?.[id]??aqui.fase?.[id],usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};
