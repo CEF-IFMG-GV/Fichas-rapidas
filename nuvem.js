@@ -221,11 +221,12 @@ const nuvem=(()=>{
       // Livramento usado: em qual ataque e luta
       ...(typeof x?.lv?.id==='string'&&{lv:{id:x.lv.id.slice(0,30),l:String(x.lv.l||'').slice(0,30)}})};
   }
-  // l: o que já saiu da ficha em cada ataque (balas ou bomba), para o Juiz poder desfazer. rec: recarga que ficou pela metade nesta luta
+  // l: o que já saiu da ficha em cada ataque (balas ou bomba), para o Juiz poder desfazer. rec: recarga que ficou pela metade nesta luta. duas: as armas nas duas mãos
   function lerGastos(x){
     const n=v=>Math.max(0,Math.floor(+v)||0),t=(v,q)=>String(v||'').slice(0,q),r={};
     if(Array.isArray(x?.l)&&x.l.length)r.l=x.l.filter(y=>typeof y?.id==='string').slice(-60).map(y=>({id:t(y.id,30),a:t(y.a,40),k:n(y.k),q:n(y.q),...(y.i&&{i:{nome:t(y.i.nome,40),preco:Math.max(0,+y.i.preco||0),dano:t(y.i.dano,30)}}),...(y.d&&{d:1})}));
     if(x?.rec?.g&&typeof x.rec.g==='object')r.rec={l:t(x.rec.l,30),g:Object.fromEntries(Object.entries(x.rec.g).slice(0,20).map(([k,v])=>[k.slice(0,50),n(v)]))};
+    if(Array.isArray(x?.duas)&&x.duas.length===2)r.duas=x.duas.map(y=>t(y,50));
     return r;
   }
   // Vida e Dor marcadas nos dois lados. u é a ficha e j é a Mesa. Cada lado soma só o que o outro ainda não tinha, para nada se perder.

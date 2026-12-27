@@ -258,3 +258,5 @@ main{overflow-x:clip}
 #mapa-tela:not([hidden]){display:flex;flex-direction:column}#mapa-tela>*{min-width:0}.mapa-alto{display:contents}.mapa-meio{order:1}#mapa-montar,#mapa-salvos{order:2}.mapa-baixo{order:3}#mapa-montar[open]{order:0}
 }
 @media(max-width:359px){.abas>:is(a,button){font-size:.78rem;padding:12px 0}}
+/* uma arma em cada mão */
+.arma.duas{margin:6px 0 10px;padding:8px 10px;border:2px solid var(--p);border-radius:6px;background:var(--c)}

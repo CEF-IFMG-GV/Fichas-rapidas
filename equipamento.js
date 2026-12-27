@@ -114,6 +114,17 @@ const contadores=[]; // atualizam os números nas listas do catálogo
 // até 3 armas, de fogo ou brancas (explosivos não contam). Com coldre, bandoleira ou bainha livre, não ocupa a mochila
 const BRANCAS=['Faca','Faca de caça','Navalha','Sabre','Lança','Machadinha','Machado de lenha','Martelo de mão'];
 const NO_COLDRE=['Revólver','Garrucha','Pistola automática','Magnum de cano alongado','Mauser C69','Derringer','Espingarda de cano serrado'];
+// uma em cada mão: só dois revólveres ou duas pistolas
+const DUPLA={'Revólver':'revólver','Magnum de cano alongado':'revólver','Garrucha':'pistola','Pistola automática':'pistola','Mauser C69':'pistola','Derringer':'pistola'};
+const formaDupla=(x,y)=>!!DUPLA[x]&&DUPLA[x]===DUPLA[y];
+// tira q balas da arma mais cheia. Com uma em cada mão (duas), o que passar sai da outra. l: balas em cada arma igual. Devolve [[qual, quantas]]
+function tirosDe(l,q,duas){
+  const k=l.indexOf(Math.max(...l)),r=[[k,Math.min(q,l[k])]];
+  if(duas?.includes(k))duas.filter(i=>i!==k&&l[i]>0).forEach(i=>{const falta=q-r[0][1];if(falta>0)r.push([i,Math.min(falta,l[i])])});
+  return r;
+}
+// quais das armas com esse nome estão nas mãos. duas: ['Revólver|0','Revólver|1']
+const nasMaos=(duas,nome)=>(duas||[]).filter(x=>x.startsWith(nome+'|')).map(x=>+x.slice(nome.length+1));
 const NA_BANDOLEIRA=['Fuzil','Espingarda','Carabina de repetição'];
 const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Explosivos (TNT/dinamite)':.5,'Explosivos (TNT)':.5,'Dinamite (unidade)':.5};
 const tipoArma=x=>/^(Explosivos|Dinamite)/.test(x.nome)?'explosivo':BRANCAS.includes(x.nome)?'branca':'arma';

@@ -391,16 +391,16 @@ function receberAtaques(l){
 nuvem.aoAtacar=receberAtaques;
 // recargas e remédios que vieram das fichas: se o Juiz desfizer, a Ação volta, mas a ficha continua como está
 const gastosDaFicha=new Map();
-// quantas balas a ficha do jogador mostra em cada arma com esse nome, já sem os tiros que o Juiz deu por ele e a ficha ainda não descontou (saem da mais cheia)
+// quantas balas a ficha do jogador mostra em cada arma com esse nome, já sem os tiros que o Juiz deu por ele e a ficha ainda não descontou (tirosDe, em equipamento.js)
 function balasDoJogador(c,arma){
   const cabe=BALAS[arma],f=cabe&&acharFicha(c.ref),q=(f?.p.armas||[]).filter(x=>x?.nome===arma).length;
   const u=nuvem.uso(c.ref),t=u?.tiros[arma]||[],indo=(c.usos||[]).filter(x=>x.a===arma&&!u?.l?.some(y=>y.id===x.id)).reduce((s,x)=>s+x.q,0);
-  const l=Array.from({length:q},(_,i)=>cabe-Math.min(cabe,t[i]||0)),cheia=l.indexOf(Math.max(...l));
-  if(q)l[cheia]=Math.max(0,l[cheia]-indo);
+  const l=Array.from({length:q},(_,i)=>cabe-Math.min(cabe,t[i]||0)),duas=nasMaos(u?.duas,arma);
+  if(q)tirosDe(l,indo,duas).forEach(([k,v])=>{l[k]-=v});
   return l;
 }
-// a arma mais cheia, que é de onde o tiro sai. null se não dá para saber
-const balasNaFicha=(c,arma)=>{const l=balasDoJogador(c,arma);return l.length?Math.max(...l):null};
+// a arma mais cheia, que é de onde o tiro sai, ou a soma das duas que estão nas mãos. null se não dá para saber
+const balasNaFicha=(c,arma)=>{const l=balasDoJogador(c,arma),duas=nasMaos(nuvem.uso(c.ref)?.duas,arma).filter(k=>k<l.length);return!l.length?null:duas.length>1?{q:duas.reduce((s,k)=>s+l[k],0),de:2*BALAS[arma],duas:true}:{q:Math.max(...l),de:BALAS[arma]}};
 function atacarCom(c,m){
   const f=fichaDe(c,m),npc=c.tipo==='npc',id=c.id,nome=m.nome,minha=npc?String(f.arma||'').split(':')[0]:'';
   const minhas=npc?[minha].filter(Boolean):[...new Set((c.armas||[]).map(x=>x.nome))],danos=Object.fromEntries((c.armas||[]).map(x=>[x.nome,x.dano]));
@@ -412,7 +412,7 @@ function atacarCom(c,m){
       const x=contaAtaque(arma,danos[arma]||danoDaArma(arma),{viol:(npc?f.ndc:c.viol||0)+(c.descarte==='A'?1:0),fis:c.fis||0,nivel:c.nivel||1,habs:c.habs});
       return descontar(x,arma,m.sit,m.penas.filter(p=>p.valendo).map(p=>p.i));
     },
-    habs:c.habs,nivel:c.nivel||1,alerta:(arma,alvo)=>{const b=npc?null:balasNaFicha(c,arma);return[b!=null&&(b?`Na ficha de ${nome}: ${b} de ${contarBalas(BALAS[arma])}. O tiro sai de lá.`:`Na ficha de ${nome}, essa arma está sem balas.`),longeDemais(arma,alvo)]},
+    habs:c.habs,nivel:c.nivel||1,alerta:(arma,alvo)=>{const b=npc?null:balasNaFicha(c,arma);return[b&&(b.q?`Na ficha de ${nome}: ${b.q} de ${contarBalas(b.de)}${b.duas?', somando as duas armas nas mãos. Sai primeiro da mais cheia':'. O tiro sai de lá'}.`:`Na ficha de ${nome}, essa arma está sem balas.`),longeDemais(arma,alvo)]},
     impede:(arma,hab)=>!dePe(c,m)?`${nome} está com 0 de Vida e não pode atacar.`:imobilizado(m)?PRESO:fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!podePagar(arma,recursosDe(c,m))?(ehBomba(arma)?faltaBomba(recursosDe(c,m)):'Sem Ações nesta rodada.'):'',
     ...(mesa.rodada&&{recursos:()=>recursosDe(c,m)}),balas:arma=>fogo&&arma===minha?balasDe(c,m):null,
     nota:mesa.rodada?(arma,gastos,hab)=>textoGasto(gastos,hab,[acoesDe(c,m),acoesMax(c,m)],[movDe(c,m),movMax(c)]):'As Ações só contam depois de começar o combate.',

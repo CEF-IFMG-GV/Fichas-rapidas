@@ -129,7 +129,8 @@ const danoTxt=r=>[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boole
 const somaDano=l=>l.reduce((t,g)=>({vida:t.vida+g.vida,dor:t.dor+g.dor}),{vida:0,dor:0});
 // Vários ataques de uma vez, no mesmo alvo. MAX_ATAQUES é o limite quando nada mais limita
 const MAX_ATAQUES=10;
-// x: {titulo, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa,longe,quadros}]]] (longe e quadros: a distância no mapa, se houver) ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir; texto, ou função que recebe a arma e o alvo e devolve uma lista), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
+// par: um tiro de cada arma, com uma em cada mão, sempre de 2 em 2
+// x: {titulo, par, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa,longe,quadros}]]] (longe e quadros: a distância no mapa, se houver) ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir; texto, ou função que recebe a arma e o alvo e devolve uma lista), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
 function abrirAtaque(x){
   // q ataques: e.golpes acertaram, cada um com o seu dano, e o resto errou. e.juntos: o dano muda em todos ao mesmo tempo
   const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:'',q:1,golpes:[],juntos:true,gatilho:false,quebra:'',escolhas:[],sim:new Set()};
@@ -149,6 +150,7 @@ function abrirAtaque(x){
     if(e.quebra)return 1;
     if(e.gatilho)return Math.min(20,maxGatilho());
     const r=x.recursos?.(e.arma),b=x.balas?.(e.arma);
+    if(x.par)return Math.max(2,Math.floor(Math.min(r?planejar(e.arma,MAX_ATAQUES,r).length:MAX_ATAQUES,b)/2)*2);
     return x.conta(e.arma).semProt?1:Math.max(1,Math.min(r?planejar(e.arma,20,r).length:MAX_ATAQUES,b??20));
   };
   // os erros ficam como estão, e o que mudar entra ou sai dos acertos
@@ -195,7 +197,7 @@ function abrirAtaque(x){
   }
   const liga=(texto,ligado,acao)=>{const b=tecla(texto,()=>{acao();desenhar();[...corpo.querySelectorAll('.liga')].find(y=>y.dataset.t===b.dataset.t)?.focus({preventScroll:true})},ligado?'liga':'liga sec');b.setAttribute('aria-pressed',ligado);return b};
   function desenhar(){
-    if(e.gatilho&&(!podeGatilho(e.arma,x.habs)||maxGatilho()<2)){e.gatilho=false;quantidade(1)}
+    if(e.gatilho&&(!podeGatilho(e.arma,x.habs)||maxGatilho()<2)){e.gatilho=false;quantidade(x.par?2:1)}
     if(e.quebra&&!podeQuebra(e.arma,x.habs)){e.quebra='';zerar()}
     const c=conta(),lista=(x.alvos||[]).flatMap(g=>g[1]),alvo=lista.find(y=>y.v===e.alvo),na=c.na||alvo?.defesa,impede=x.impede?.(e.arma,usando()),max=maximo();
     if(e.q>max)quantidade(max);
@@ -205,7 +207,7 @@ function abrirAtaque(x){
     if(c.modos.length>1)corpo.append(escolher('Distância',[['',c.modos.map((m,i)=>[String(i),m.t])]],String(e.modo),v=>{e.modo=+v;zerar()}));
     if(x.alvos)corpo.append(escolher('Em quem',[['',[['','Escolha o alvo']]],...x.alvos.map(([g,l])=>[g,l.map(y=>[y.v,y.nome+(y.longe?`, a ${y.longe}`:'')])])],e.alvo,v=>{e.alvo=v}));
     if(podeGatilho(e.arma,x.habs)){
-      const da=maxGatilho()>1&&!x.impede?.(e.arma,SO_NPC),b=liga(e.gatilho?`✓ Usando ${SO_NPC}`:`Usar ${SO_NPC}`,e.gatilho,()=>{e.gatilho=!e.gatilho;e.escolhas=[];quantidade(1);if(e.gatilho)quantidade(2)});
+      const da=maxGatilho()>1&&!x.impede?.(e.arma,SO_NPC),b=liga(e.gatilho?`✓ Usando ${SO_NPC}`:`Usar ${SO_NPC}`,e.gatilho,()=>{e.gatilho=!e.gatilho;e.escolhas=[];quantidade(1);if(e.gatilho||x.par)quantidade(2)});
       b.dataset.t='gatilho';b.disabled=!da&&!e.gatilho;corpo.append(b);
       if(!da)corpo.append(peca('small',x.impede?.(e.arma,SO_NPC)||`${SO_NPC} precisa de 2 balas na arma.`));
       if(e.gatilho&&!impede)gastoPorTiro(planoGatilho(e.q,recursos||LIVRE,e.escolhas),recursos||LIVRE);
@@ -223,13 +225,14 @@ function abrirAtaque(x){
         corpo.append(peca('h3','Qual efeito?'),g);
       }
     }
-    const passo=e.gatilho?2:1;
-    if(max>passo&&!impede||e.gatilho){
+    const passo=e.gatilho||x.par?2:1,tiros=passo>1;
+    if(max>passo&&!impede||tiros){
       const g=peca('div',null,'quantos');
-      const l=contador(e.gatilho?'Quantos tiros?':'Quantos ataques?',e.q,passo,max,e.gatilho?'Dois tiros a menos':'Um ataque a menos',e.gatilho?'Dois tiros a mais':'Um ataque a mais',q=>quantidade(e.q+q),passo);
+      const l=contador(tiros?'Quantos tiros?':'Quantos ataques?',e.q,passo,max,tiros?'Dois tiros a menos':'Um ataque a menos',tiros?'Dois tiros a mais':'Um ataque a mais',q=>quantidade(e.q+q),passo);
       const todos=tecla(`Todos: ${max}`,()=>{quantidade(max);desenhar();corpo.querySelector('.quantos button').focus({preventScroll:true})},'sec todos');
-      todos.disabled=e.q===max;todos.setAttribute('aria-label',`Fazer todos os ${max} ${e.gatilho?'tiros':'ataques'}`);l.append(todos);g.append(l);
+      todos.disabled=e.q===max;todos.setAttribute('aria-label',`Fazer todos os ${max} ${tiros?'tiros':'ataques'}`);l.append(todos);g.append(l);
       if(varios)g.append(contador('Quantos acertos?',k,0,e.q,'Um acerto a menos','Um acerto a mais',q=>acertos(k+q)),contador('Quantos erros?',erros,0,e.q,'Um erro a menos','Um erro a mais',q=>acertos(k-q)));
+      if(x.par)g.append(peca('small',e.q>2?`São ${e.q/2} tiros de cada arma.`:'É 1 tiro de cada arma.'));
       corpo.append(g);
     }
     const precisa=na&&Math.max(2,na-c.viol),dado=varios?'em cada dado':'no dado';
@@ -274,7 +277,7 @@ function abrirAtaque(x){
     }
     pe.append(tecla(x.alvos||x.solto?.(e.arma,e.q)?'Cancelar':'Fechar',()=>d.close(),'sec'));corpo.append(pe);
   }
-  e.dano=base();acertos(1);desenhar();d.scrollTop=0;
+  e.dano=base();acertos(1);if(x.par)quantidade(2);desenhar();d.scrollTop=0;
 }
 // O ataque que vai da ficha para a Mesa. Um só vai como sempre foi; vários levam golpes ([[vida, dor]] dos acertos), erros e gastos
 function empacotar({golpes,erros,gastos,quebra}){

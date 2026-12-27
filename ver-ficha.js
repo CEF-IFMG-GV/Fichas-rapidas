@@ -60,10 +60,10 @@ function desenhaMarcas(){
   document.querySelectorAll('.municao').forEach(d=>{
     const c=mesa.lista.find(x=>x.id===d.dataset.id),f=c&&acharFicha(c.ref);d.replaceChildren();if(!f)return;
     [...new Set((f.p.armas||[]).map(x=>x?.nome))].filter(x=>BALAS[x]).forEach(arma=>{
-      const cabe=BALAS[arma],guardadas=balasGuardadas(municaoDe(arma),f.p.itens||[]);
+      const cabe=BALAS[arma],guardadas=balasGuardadas(municaoDe(arma),f.p.itens||[]),duas=nuvem.uso(c.ref)?.duas||[];
       balasDoJogador(c,arma).forEach((q,i,l)=>{
-        const nome=arma+(l.length>1?' '+(i+1):''),x=el('div',null,'arma');
-        x.append(el('b',`${nome}: ${q} de ${contarBalas(cabe)}`),pipsBala(`${nome} de ${c.nome}`,q,cabe),el('small',`Munição guardada: ${contarBalas(guardadas)} de ${municaoDe(arma)}.`));d.append(x);
+        const nome=arma+(l.length>1?' '+(i+1):''),naMaoDele=duas.includes(arma+'|'+i),x=el('div',null,'arma');
+        x.append(el('b',`${nome}: ${q} de ${contarBalas(cabe)}`),...(naMaoDele?[el('small','Em uso, com uma arma em cada mão.')]:[]),pipsBala(`${nome} de ${c.nome}`,q,cabe),el('small',`Munição guardada: ${contarBalas(guardadas)} de ${municaoDe(arma)}.`));d.append(x);
       });
     });
   });
