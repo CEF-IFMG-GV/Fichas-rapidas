@@ -348,8 +348,8 @@ function desenhaEquip(){
   $('desconto').hidden=!todasHabs().includes(SORRISAO);
   $('comprado').textContent='';
 }
-// compra: {nome, preco de cada, n: quantos, se for mais de 1}. totalDe vem em centavos
-const totalDe=x=>centavos(x.preco)*(x.n||1),comN=x=>(x.n>1?x.n+'x ':'')+x.nome,compraTxt=x=>`${comN(x)} por ${din(totalDe(x)/100)}${x.pn?`, para ${x.pn}`:''}`;
+// compra: {nome, preco de cada, n: quantos, se for mais de 1, m: {n: nome, r: Resistência} da montaria comprada pelo quadro Montaria}. totalDe vem em centavos
+const totalDe=x=>centavos(x.preco)*(x.n||1),comN=x=>(x.n>1?x.n+'x ':'')+x.nome,compraTxt=x=>`${comN(x)}${x.m?.n?` (${x.m.n})`:''} por ${din(totalDe(x)/100)}${x.pn?`, para ${x.pn}`:''}`;
 const listaDaCompra=x=>x.arma?armas:ANIMAIS.includes(x.nome)?animais:itens;
 // um item que vai de uma ficha para outra (passar.js e sessao.js): só o que dá para conferir: pode vir de um link, de um backup ou de outra ficha
 function lerPassado(x){
@@ -381,7 +381,7 @@ const querComprar=(lista,x)=>naLoja?abrirCompra(lista,x):comprar(lista,x);
 // devolve 'pedido' se foi para o Juiz confirmar, e true se já entrou na ficha
 function comprar(lista,x,cidade){
   const nao=impedeCompra(lista,x,cidade);if(nao)return void informar(...nao);
-  if((naLoja||cidade)&&nuvem.mesaDe(atual).compras){
+  if((naLoja||cidade||x.m)&&nuvem.mesaDe(atual).compras){
     nuvem.atacar({id:novoId(),ref:atual,compra:{...x,...(lista===armas&&{arma:1}),...(cidade&&{cidade})}});
     respostaCompra={};desenha();$('comprado').textContent=`Pedido enviado ao Juiz: ${compraTxt(x)}`;
     return'pedido';

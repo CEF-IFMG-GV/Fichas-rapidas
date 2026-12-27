@@ -92,7 +92,7 @@ function verRoubo(id,r){
 function lerCompra(x){
   const num=(v,max)=>Math.min(max,Math.max(0,+v||0)),nome=String(x?.nome||'').trim().slice(0,90);
   const n=Math.min(MAX_ARMAS,Math.floor(num(x?.n,20)));
-  return nome?{nome,preco:centavos(num(x.preco,1e6))/100,...(n>1&&{n}),...(x.arma?{arma:1,dano:String(x.dano||'').slice(0,30)}:{esp:num(x.esp,10)}),...(CIDADES.includes(x.cidade)&&{cidade:x.cidade})}:null;
+  return nome?{nome,preco:centavos(num(x.preco,1e6))/100,...(n>1&&{n}),...(x.arma?{arma:1,dano:String(x.dano||'').slice(0,30)}:{esp:num(x.esp,10)}),...(CIDADES.includes(x.cidade)&&{cidade:x.cidade}),...(x.m&&ANIMAIS.includes(nome)&&{m:{n:String(x.m.n||'').slice(0,24),r:Math.floor(num(x.m.r,3))}})}:null;
 }
 // Compra para outro do bando: guarda a ficha de quem recebe, ou '' se ele não está mais na Mesa
 const acharBando=(c,id)=>mesa.lista.find(x=>x.tipo==='pj'&&x.ref&&x.ref!==c.ref&&x.id===id);
@@ -159,6 +159,7 @@ function verCompra(id,r){
   const sim=tecla('Confirmar a compra',decidir(true)),nao=tecla('Não deixar',decidir(false),'sec');
   corpo.append(peca('p',`${compraTxt(r)}${r.n>1?` (${din(r.preco)} cada)`:''}${r.cidade?`, em ${r.cidade}`:''}`,'p'),
     peca('p',f?`Preço no livro${r.n>1?', cada':''}: ${faixaTxt(f)}${c.habs.includes(SORRISAO)&&!ESPECIAIS.includes(r.nome)?', já com os 25% de desconto dele':''}.${r.preco<f[0]?' É menos que o mínimo.':r.preco>f[1]?' É mais que o máximo.':''}`:'Este item não está na lista do livro.'),
+    ...(r.m?[peca('p',`Montaria com Potência ${3-r.m.r} e Resistência ${r.m.r}.`)]:[]),
     ...(tem==null?[]:[peca('p',semGrana?`O dinheiro não dá: ${c.nome} tem ${din(tem)}. Para confirmar, ele precisa ter o dinheiro na ficha. Você pode decidir depois.`:`${c.nome} tem ${din(tem)} e fica com ${din((centavos(tem)-totalDe(r))/100)}.`)]),
     ...(semQuem?[peca('p',`${r.pn} não está mais na Mesa, então não dá para confirmar.`)]:[]),
     ...(faltam?[peca('p',faltam>1?`Depois desta, faltam ${faltam}.`:'Depois desta, falta 1.')]:[]),
