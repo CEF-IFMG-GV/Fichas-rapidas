@@ -8,7 +8,7 @@ function gravar(l){try{localStorage.setItem(CHAVE,JSON.stringify(l));nuvem.mudou
 const achados=[];
 const lerAchados=d=>(Array.isArray(d?.achados)?d.achados:[]).filter(x=>ESPECIAIS.includes(x?.nome)&&nuvem.idCerto(x.id)).map(({id,nome})=>({id,nome}));
 const armaAchada=nome=>({...ARMAS.find(x=>x.nome===nome),preco:0});
-const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined});
+const estado=()=>({v:1,id:atual,nome:$('nome').value.trim(),mnome:$('mnome').value.trim(),a,n,habs,mont,armas,itens,evo,ensinadas,ganho,achados,etapa,trilha:trilhaAtual(),premio:premio||undefined,prot:prot||undefined,perm:perm.length?perm:undefined,subindo:nova||undefined,semMont:semMont||undefined,montJuiz:montJuiz||undefined});
 // a trilha é editada em trilha.html: vale a que está salva
 function trilhaAtual(){const p=ler().find(x=>x.id===atual);return p?conferirTrilha(p.trilha):trilhaLida}
 
@@ -25,6 +25,7 @@ function carregar(d){
   habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=h!==SO_NPC&&HAB.some(x=>x[0]===h)?h:''});
   resto=3;mont.forEach((_,i)=>{mont[i]=int(lista(d.mont)[i],resto);resto-=mont[i]});
   semMont=d.semMont===true||!('mont' in d); // ficha salva antes desta opção tem montaria
+  montJuiz=nuvem.idCerto(d.montJuiz)?d.montJuiz:'';
   armas.splice(0,armas.length,...lista(d.armas).slice(0,20).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30)})));
   itens.splice(0,itens.length,...lista(d.itens).slice(0,60).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({

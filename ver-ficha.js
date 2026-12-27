@@ -67,6 +67,11 @@ function desenhaMarcas(){
       });
     });
   });
+  document.querySelectorAll('.montaria').forEach(d=>{
+    const c=mesa.lista.find(x=>x.id===d.dataset.id);d.replaceChildren();if(!c||!temMontaria(c))return;
+    if(c.semMont&&c.semMont!==acharFicha(c.ref).p.montJuiz)return void d.append(el('small','A montaria vai sair quando o jogador abrir a ficha com internet.'));
+    const b=botao('Tirar a montaria',()=>tirarMontaria(c),'sec');b.setAttribute('aria-label','Tirar a montaria de '+c.nome);d.append(b);
+  });
   document.querySelectorAll('.mudou').forEach(d=>{
     const c=mesa.lista.find(x=>x.id===d.dataset.id),t=c&&oQueMudou(c);
     d.replaceChildren();if(!t)return;

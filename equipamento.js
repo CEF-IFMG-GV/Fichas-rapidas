@@ -33,6 +33,7 @@ Zói de coruja|Em Testes de Tradição para lembrar de um conhecimento, role 2D6
 const SO_NPC='Gatilho furioso';
 const habs=['',''],mont=[0,0],armas=[],itens=[];
 let semMont=true; // ficha nova começa sem montaria. Os pontos ficam guardados em mont se a pessoa desmarcar
+let montJuiz=''; // último pedido do Juiz para tirar a montaria que esta ficha já cumpriu
 let ganho=0; // dinheiro que entrou (ou saiu) depois da criação
 const centavos=v=>Math.round(v*100);
 const gasto=()=>[...armas,...itens].reduce((s,x)=>s+centavos(x.preco),0)/100;

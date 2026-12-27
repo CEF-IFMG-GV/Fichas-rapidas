@@ -67,9 +67,17 @@ function comGasto(novo,l=usoAtual().l||[]){
 }
 const semRecarga=(chave,rec=usoAtual().rec)=>{if(!rec?.g?.[chave])return rec;const g={...rec.g};delete g[chave];return{...rec,g}};
 let gastoDoJuiz={}; // {ficha, texto}: fica na tela até a próxima ação do jogador
+// O Juiz tirou a montaria pela Mesa, ou desfez: a ficha acompanha, uma vez só por pedido
+function acertarMontaria(){
+  const{semMont:pedido,desfeitos}=nuvem.mesaDe(atual),volta=!!montJuiz&&desfeitos.includes(montJuiz);
+  if(!volta&&(!pedido||pedido===montJuiz||desfeitos.includes(pedido)))return;
+  if(semMont===volta)gastoDoJuiz={ficha:atual,texto:volta?'O Juiz desfez: a montaria voltou para a ficha.':'O Juiz tirou a montaria da ficha.'};
+  mudarNaSessao(()=>{semMont=!volta;montJuiz=pedido});
+}
 // O Juiz atirou pelo personagem, ou desfez um ataque: acerta as balas e as bombas da ficha, uma vez só
 function acertarGastos(){
   if(!ler().some(x=>x.id===atual))return;
+  acertarMontaria();
   const{usos,desfeitos}=nuvem.mesaDe(atual),u=usoAtual(),tiros=Object.fromEntries(Object.entries(u.tiros).map(([k,v])=>[k,[...v]])),frases=[],saem=[],voltam=[];
   let l=u.l||[],mudou=false;
   usos.filter(x=>!desfeitos.includes(x.id)&&!l.some(y=>y.id===x.id)).forEach(x=>{

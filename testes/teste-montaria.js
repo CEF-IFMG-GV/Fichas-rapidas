@@ -1,4 +1,4 @@
-// Montaria opcional: ficha nova sem ela, ficha antiga que não a perde, e montaria que chega ou vai embora com a criação bloqueada. Precisa de banco-de-teste.js e do site em localhost:8081.
+// Montaria opcional: ficha nova sem ela, ficha antiga que não a perde, e montaria que chega ou vai embora com a criação bloqueada, também tirada pelo Juiz. Precisa de banco-de-teste.js e do site em localhost:8081.
 const {chromium,devices}=require('playwright'),assert=require('assert');const U='http://localhost:8081/',S=process.env.FOTOS;
 const h={v:1,id:'heroi11111',nome:'Rosa',mnome:'Raio',a:[2,1,0,1],n:[1,1,0,0,0,0,0,2],habs:['Marretada','Livramento'],mont:[1,2],armas:[],itens:[],evo:[],ensinadas:[],ganho:0,achados:[],etapa:6,trilha:null};
 (async()=>{const b=await chromium.launch(),errs=[];
@@ -41,5 +41,27 @@ const pdf=p=>p.evaluate(async()=>{
  const p=await ap([h,{...h,id:'heroi22222',semMont:true}]);await p.goto(U+'juiz.html');
  const ver=id=>p.evaluate(i=>{verFicha(i);const t=$('ficha-corpo').textContent;$('ficha').close();return t},id);
  assert.match(await ver('heroi11111'),/Raio: Potência 1/);assert.match(await ver('heroi22222'),/MontariaNenhuma\./);
+}
+{ // o Juiz tira a montaria pela Mesa, com o jogador em outro aparelho
+ const J=await ap(),A=await ap(),COD='M'+Date.now().toString(36).toUpperCase().slice(-7);
+ for(const[p,n,j]of[[J,'Lucas',true],[A,'Ana',false]]){await p.goto(U+'entrar.html');await p.evaluate(a=>nuvem.entrar(a),{codigo:COD,nome:n,pin:'9999',juiz:j,criar:true})}
+ await A.goto(U+'sacramento.html');await A.evaluate(x=>{carregar(x);gravarFicha()},h);
+ await J.goto(U+'juiz.html');await J.waitForFunction(()=>nuvem.grupo().length===1);await J.evaluate(()=>{nuvem.grupo().forEach(g=>porPj(lerPersonagem(g.p)));const c=mesa.lista[0];abertos.add(c.id);ajustes.add(c.id);desenha()});
+ await A.waitForFunction(()=>nuvem.mesaDe(atual).travada);
+ const bt=J.locator('.montaria button'),tirar=async()=>{await bt.click();await J.click('#pergunta button >> nth=0')},A_=re=>A.waitForFunction(r=>new RegExp(r).test([...document.querySelectorAll('#fim .quadro')].find(x=>x.querySelector('h3')?.textContent==='Montaria')?.textContent),re);
+ await bt.scrollIntoViewIfNeeded();await foto(J,'mesa');
+ // com a ficha fechada, a Mesa avisa que falta o jogador abrir
+ await A.goto(U+'manifest.webmanifest');await bt.click();assert.match(await J.textContent('#pergunta'),/Raio sai da ficha/);await foto(J,'mesa-pergunta');await J.click('#pergunta button >> nth=0');
+ assert.match(await J.textContent('.montaria'),/quando o jogador abrir a ficha/);assert.equal(await bt.count(),0);await foto(J,'mesa-espera');
+ await A.goto(U+'sacramento.html#abre=heroi11111');await A_('Nenhuma');assert.match(await A.textContent('.em-luta'),/O Juiz tirou a montaria da ficha/);
+ await J.waitForFunction(()=>document.querySelector('.montaria').textContent==='');
+ // desfazer devolve a mesma montaria, com o nome e os pontos
+ await J.click('#desfazer');await A_('Raio. Potência 1, Resistência 2');await J.waitForSelector('.montaria button');
+ // tirou de novo, o jogador conseguiu outra: recarregar a ficha não tira a nova, e o Juiz pode tirar essa também
+ await tirar();await A_('Nenhuma');await quadro(A).getByText('Conseguiu uma montaria').click();await A.fill('#pergunta input','Pingo');await A.click('#pergunta button >> nth=0');await A_('Pingo');
+ await J.waitForSelector('.montaria button');await A.reload();await A.waitForTimeout(1500);await A_('Pingo');
+ await tirar();await A_('Nenhuma');
+ // desfazer só o último pedido traz a nova, e o pedido antigo não tira ela outra vez
+ await J.waitForFunction(()=>document.querySelector('.montaria').textContent==='');await J.click('#desfazer');await A_('Pingo');await A.waitForTimeout(1500);await A.reload();await A.waitForTimeout(800);await A_('Pingo');
 }
 assert.deepEqual(errs,[]);await b.close()})().catch(e=>{console.error(e);process.exit(1)});

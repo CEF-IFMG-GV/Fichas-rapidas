@@ -455,9 +455,16 @@ function sinaNaMorte(c,m){
   const i=d6()-1;
   // semFicha: Vida perdida aqui que o jogador ainda não anotou na ficha dele
   if(i===0){c.vida=Math.max(1,c.vida-1);c.semFicha=(c.semFicha||0)+1}
-  const anotar1=[0,1,5].includes(i)&&c.ref?' O jogador anota isso na ficha, em "Mudanças permanentes".':'';
+  const anotar1=[0,1,5].includes(i)&&c.ref?' O jogador anota isso na ficha, em "Mudanças permanentes".':i===4&&temMontaria(c)?' Para tirar da ficha, abra "Ajustar ou tirar" no cartão do personagem.':'';
   levantar(c,m,3);
   return`${m.nome} usou uma Carta de Sina e volta com 3 de Vida.${pagarLevantar(c,m)} Consequência permanente: ${SEQUELAS[i]}.${anotar1} O Juiz ganhou uma Carta de Sina.`;
+}
+
+// a montaria fica na ficha do jogador: o Juiz manda tirar, e a ficha obedece quando receber
+const temMontaria=c=>{const p=acharFicha(c.ref)?.p;return!!p&&p.semMont!==true};
+function tirarMontaria(c){
+  const nome=String(acharFicha(c.ref)?.p.mnome||'').slice(0,24)||'A montaria';
+  perguntar(`Tirar a montaria de ${c.nome}?`,`${nome} sai da ficha do jogador. Se ele conseguir outra, é só pôr de novo na ficha.`,'Tirar a montaria',()=>mudar(()=>{c.semMont=novoId();return`${c.nome} ficou sem a montaria.`}));
 }
 
 // Personagens: dado de link vem de fora, então confere tudo
@@ -724,6 +731,7 @@ function desenhaCombatente(c){
   if(c.tipo==='npc')ajustarNpc(c,aj);
   if(c.ref)aj.append(botao(c.livre?'Bloquear a criação de novo':'Liberar a criação',()=>mudar(()=>{c.livre=!c.livre;return c.livre?`${c.nome}: o jogador já pode editar a criação.`:`${c.nome}: a criação está bloqueada.`}),'sec'),
     el('small',c.livre?'O jogador pode mudar atributos, antecedentes, habilidades e a compra inicial.':'Enquanto está na Mesa, o jogador não muda a criação. Libere para corrigir um erro.'));
+  if(c.ref){const d=el('div',null,'montaria');d.dataset.id=c.id;aj.append(d)}
   if(c.tipo==='npc')aj.append(botao('Guardar '+c.nome+' para usar de novo',()=>guardarNpc({...c,q:c.membros.length,nomes:c.membros.map(m=>m.nome),fichas:misto(c)?c.membros.map(m=>m.f):null}),'sec'));
   aj.append(botao('Tirar '+c.nome+' da mesa',()=>{const tirar=()=>mudar(()=>{
     // o que acontece com o próximo (rodada nova, sangramento) também vai no aviso
@@ -858,8 +866,8 @@ $('rodada-fim').onclick=()=>{
   perguntar('Encerrar a rodada?',`Ainda não ${falta.length>1?'agiram':'agiu'}: ${falta.join(', ')}. A próxima rodada começa e todos recuperam as Ações.`,'Encerrar a rodada',ir);
 };
 $('desfazer').onclick=()=>{
-  const antes=mesa,usos=x=>x.lista.flatMap(c=>(c.usos||[]).map(y=>y.id));mesa=JSON.parse(passado.pop());
-  // o que foi desfeito agora: a ficha do jogador devolve a bala ou a bomba
+  const antes=mesa,usos=x=>x.lista.flatMap(c=>[...(c.usos||[]).map(y=>y.id),...(c.semMont?[c.semMont]:[])]);mesa=JSON.parse(passado.pop());
+  // o que foi desfeito agora: a ficha do jogador devolve a bala, a bomba ou a montaria
   const voltam=[...antes.vistos.filter(x=>!mesa.vistos.includes(x)),...usos(antes).filter(x=>!usos(mesa).includes(x))].filter(x=>!antes.desfeitos?.includes(x));
   mesa.vistos=antes.vistos;mesa.desfeitos=[...(antes.desfeitos||[]),...voltam].slice(-40);
   carimbar(antes);salvar();desenha();
