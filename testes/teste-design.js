@@ -4,7 +4,7 @@ const h=(id,nome,x={})=>({v:1,id,nome,mnome:'Raio',a:[2,1,0,1],n:[1,1,0,0,0,0,0,
 (async()=>{const b=await chromium.launch(),errs=[];
 const ap=async n=>{const c=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block'});const p=await c.newPage();p.setDefaultTimeout(7000);p.on('pageerror',e=>errs.push(n+' '+e.message));p.on('dialog',d=>{errs.push('janela do navegador');d.dismiss()});return p};
 const foto=async(p,n,full)=>{await p.waitForTimeout(350);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),n+' largura');if(S)await p.screenshot({path:`${S}/${n}.png`,fullPage:!!full})};
-const etapa=(p,n)=>p.waitForFunction(n=>etapa===n,n),falta=async(p,t)=>{assert.equal(await p.textContent('#prox'),t);assert.equal(await p.isDisabled('#prox'),t!=='Continuar')};
+const etapa=(p,n)=>p.waitForFunction(n=>etapa===n,n),falta=(p,t)=>p.waitForFunction(t=>{const b=document.getElementById('prox');return b?.textContent===t&&b.disabled===(t!=='Continuar')},t);
 await Promise.all([
 (async()=>{ // criação
  const p=await ap('criação');await p.goto(U);await p.click('a.porta >> nth=0');await falta(p,'Falta o nome');await p.fill('#nome','Zeca');await falta(p,'Continuar');await p.click('#prox');

@@ -212,6 +212,7 @@ main{overflow-x:clip}
 #ordem-combate{max-height:calc(100dvh - 32px);overflow:auto}
 @media(max-width:899px){.em-combate main{padding-left:46px}.em-combate #acoes{margin-left:-46px}}
 .mudou:not(:empty){padding:0 12px 10px}.mudou p{margin:0 0 6px;line-height:1.35}.minhas-penas{margin:8px 0;padding:8px 12px;border-left:4px solid var(--p)}.minhas-penas p{margin:2px 0;line-height:1.35}
+.livramento{margin:4px 0 10px}.livramento p{margin:4px 0;line-height:1.35}
 
 /* mapa de combate */
 #mapa{--q:calc(100%/var(--colunas,12));position:relative;width:100%;max-width:min(100%,680px,calc(var(--colunas,12)*56px));margin:8px auto;aspect-ratio:var(--colunas,12)/var(--linhas,14);container-type:inline-size;border:2px solid var(--borda);background:repeating-linear-gradient(90deg,var(--fio) 0 1px,#0000 1px var(--q)),repeating-linear-gradient(var(--fio) 0 1px,#0000 1px calc(100%/var(--linhas,14))),var(--c);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}

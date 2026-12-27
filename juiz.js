@@ -353,6 +353,14 @@ function receberAtaques(l){
       if(x.vai)return passoDaFicha(c,x.vai);
       // riscou os 6 de Dor na ficha: a penalidade já foi sorteada lá
       if(x.pena!=null){if(!PENAS[x.pena]||+x.pena===IMOBILIZADO)return'';porPena(c.membros[0],+x.pena);return`${c.nome} riscou os 6 de Dor na ficha e sofre ${PENAS[x.pena][0]} (${PENAS[x.pena][1]}).`}
+      // usou o Livramento na ficha. x.jv é a marca do Juiz que ela já tinha: se ele mexeu depois, a Dor daqui continua
+      if(x.livra){
+        const m=c.membros[0];
+        if(m.morto||m.livrou)return`${c.nome} tentou usar o Livramento na ficha, mas ${m.morto?'já tinha morrido':'já tinha usado neste combate'}.`;
+        const t=usarLivramento(c,m),dor=Math.min(5,Math.max(0,Math.floor(+x.dor)||0));
+        if((m.v||0)<=(+x.jv||0))m.dor=dor;
+        Object.assign(m,{ub:{dano:m.dano,dor},vt:Math.max(Date.now(),(m.v||0)+1,(nuvem.uso(c.ref)?.v||0)+1)});return t+(podeLivrar(c)?'':` Não era a vez de ${c.nome}.`);
+      }
       const foraDaVez=mesa.vez!==c.id;
       // recarregou ou usou um remédio na ficha
       if(x.gasta){
@@ -417,6 +425,15 @@ function atacarCom(c,m){
   });
 }
 function levantar(c,m,vida){m.morto=m.so6=false;m.dano=Math.max(0,vidaMax(c,m)-vida)}
+// Livramento (pág. 36): um por combate, só na vez de quem usa. Cai, volta com 2 de Vida e já gasta 1 Movimento para levantar. Sem Movimento, fica no chão até o próximo turno (Queda)
+const podeLivrar=c=>!mesa.rodada||mesa.vez===c.id;
+function usarLivramento(c,m){
+  const npc=c.tipo==='npc',tem=npc?acoesDe(c,m):movDe(c,m),que=npc?'1 Ação':'1 Movimento';
+  m.livrou=true;levantar(c,m,2);m.deve=0;m.penas=m.penas.filter(p=>p.i!==QUEDA);
+  const t=`${m.nome} usou Livramento, caiu e voltou com 2 de Vida.`;if(!mesa.rodada)return t;
+  if(!tem){porPena(m,QUEDA);return`${t} Não tem ${npc?'Ação':'Movimento'} para levantar agora: continua caído até o próximo turno.`}
+  (npc?gastarAcoes:gastarMov)(c,m,1);return`${t} Gastou ${que} para levantar.`;
+}
 function testeDeMorte(c,m,r){
   m.teste=true;
   // Açougueiro no duelo: só o 6 salva
@@ -582,9 +599,14 @@ function desenhaMembro(c,m,i){
   if(c.tipo==='npc'&&fichaDe(c,m).esp&&armaEspecial(fichaDe(c,m).arma))d.append(entregaArma(c,m));
   if(m.deve&&!caido&&!m.morto)d.append(el('p',`Acabou de voltar: no começo do próximo turno, gasta ${custoLevantar(c)} para levantar.`,'p'));
   if(m.teste)d.append(el('p','Já fez o Teste de Morte neste combate.','p'));
+  if(m.livrou)d.append(el('p','Já usou o Livramento neste combate.','p'));
   if(caido){
-    d.append(el('p',m.teste?'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':`Caiu! Faça o Teste de Morte: ${m.so6?'só o 6':'1 ou 6'} no dado e ainda está vivo.`,'p'));
-    if(tem(c,'Livramento')&&!m.livrou)d.append(botao('Usar Livramento (recupera 2 de Vida)',()=>mudar(()=>{m.livrou=true;levantar(c,m,2);return m.nome+' usou Livramento e voltou com 2 de Vida.'})));
+    const livra=tem(c,'Livramento')&&!m.livrou;
+    d.append(el('p',m.teste?livra?'Caiu de novo e não pode fazer outro Teste de Morte, mas ainda tem o Livramento.':'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':`Caiu! Faça o Teste de Morte: ${m.so6?'só o 6':'1 ou 6'} no dado e ainda está vivo.`,'p'));
+    if(livra){
+      const b=botao('Usar Livramento (volta com 2 de Vida)',()=>mudar(()=>usarLivramento(c,m)));b.disabled=!podeLivrar(c);
+      d.append(b,el('small',podeLivrar(c)?`Já gasta ${c.tipo==='npc'?'1 Ação':'1 Movimento'} para levantar.`:`O Livramento só pode ser usado na vez de ${c.nome}.`));
+    }
     if(!m.teste){
       d.append(botao('Rolar o Teste de Morte',()=>mudar(()=>testeDeMorte(c,m,d6()))));
       const s=el('select');s.setAttribute('aria-label','Resultado do dado de '+m.nome);

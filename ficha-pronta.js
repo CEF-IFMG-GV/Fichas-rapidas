@@ -49,7 +49,7 @@ function sortearPena(){
 // ataques desta luta que saíram desta ficha. ja: a Mesa recebeu. Mesa em versão antiga não diz, então não se sabe
 function meusAtaques(luta){
   if(!luta?.vistos)return[];
-  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte&&!x.cobre&&!x.vai&&!x.gasta).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
+  return nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&!x.descarte&&!x.cobre&&!x.vai&&!x.gasta&&!x.livra).map(x=>({...x,ja:luta.vistos.includes(x.id)}));
 }
 // "Revólver, 3 ataques: 2 acertos em Zé (2 de Vida) e 1 erro"
 function textoMeuAtaque(x){
@@ -280,7 +280,7 @@ function resta(luta){
   const r={acoes:luta.acoes[0],mov:luta.mov[0],habs:todasHabs()};
   meusAtaques(luta).filter(x=>!x.ja).forEach(x=>desempacotar(x).gastos.forEach(g=>gastarUm(r,g)));
   nuvem.ataques().filter(x=>x.ref===atual&&x.luta===luta.id&&x.gasta&&!luta.vistos?.includes(x.id)).forEach(x=>{r.acoes-=x.gasta});
-  r.mov-=passoIndo(luta)?.custo||0;
+  r.mov-=passoIndo(luta)?.custo||0;if(livramentoIndo(luta))r.mov--;
   r.acoes=Math.max(0,r.acoes);r.mov=Math.max(0,r.mov);return r;
 }
 // por que não dá para atacar agora, ou '' se dá
@@ -298,7 +298,37 @@ function porQueNao(nome,hab){
 }
 // conta também o que o Juiz marcou e a ficha ainda não aceitou
 const semVidaAgora=()=>{const vida=calcCombate().vida;return(doJuizAgora()?.dano??entre(usoAtual().dano,vida))>=vida};
-const textoCaiu=()=>todasHabs().includes('Livramento')&&!nuvem.mesaDe(atual).luta?.livrou?'Caiu! Se ainda não usou o Livramento neste combate, volte com 2 de Vida, sem Teste de Morte.':'Caiu! Faça o Teste de Morte com o Juiz.';
+const textoCaiu=()=>{const l=livramento(true);return l&&!l.usado?`Caiu! ${l.espera?'Na sua vez, toque':'Toque'} em "Usar Livramento" para voltar com 2 de Vida, sem Teste de Morte.`:'Caiu! Faça o Teste de Morte com o Juiz.'};
+// Livramento (pág. 36): um por combate, só na vez de quem usa. Na Mesa do Juiz, quem sabe se já foi usado é ela. Fora de lá, a ficha guarda em lv {id, luta} até o jogador dizer que é outro combate. null para quem não tem
+const livramentoIndo=luta=>nuvem.ataques().some(x=>x.ref===atual&&x.luta===luta.id&&x.livra&&!(luta.vistos||[]).includes(x.id));
+function livramento(caiu=semVidaAgora()){
+  if(!todasHabs().includes('Livramento'))return null;
+  const{luta,ini,desfeitos}=nuvem.mesaDe(atual),lv=usoAtual().lv;
+  const indo=!!luta&&livramentoIndo(luta);
+  // o que foi usado em um combate da Mesa que já acabou só conta para quem ainda está sem Vida
+  const vez=ini?.ordem.find(y=>y.vez);
+  // espera: por que ainda não dá, quando é a vez de outro
+  return{luta,indo,caiu,espera:luta&&ini&&!vez?.eu?vez?`É a vez de ${vez.n}. Você usa o Livramento na sua.`:'Você usa o Livramento na sua vez.':'',fora:!!ini?.ordem.find(y=>y.eu)?.fora,usado:luta?luta.livrou||indo:!!lv&&!desfeitos.includes(lv.id)&&(!lv.l||caiu)};
+}
+function usarLivramento(){
+  const l=livramento();if(!l||l.usado||l.fora||l.espera||!l.caiu)return desenhaPronta();
+  const levanta=!l.luta||resta(l.luta).mov>0,{dor}=vidaAgora(),id=novoId(),dano=Math.max(0,calcCombate().vida-2);gastoDoJuiz={};
+  if(l.luta)nuvem.atacar({id,luta:l.luta.id,ref:atual,livra:1,dor,jv:nuvem.doJuiz(atual)?.v||0});
+  marcar({dano,lv:{id,l:l.luta?.id||''}},'Usou o Livramento: caiu e voltou com 2 de Vida. '+(!l.luta?'Gaste 1 Movimento para levantar.':levanta?'Já gastou 1 Movimento para levantar.':'Você não tem Movimento para levantar agora: continua caído até o próximo turno.'));
+  animar($('fim').querySelector('.em-luta'),'tremer');
+}
+function blocoLivramento(){
+  const l=livramento();if(!l)return null;
+  const d=peca('div',null,'livramento');
+  if(l.usado){
+    d.append(peca('p',`Livramento já usado neste combate. Se cair de novo, faça o Teste de Morte.${l.indo?' Mandando para a Mesa do Juiz.':''}`));
+    if(!l.luta)d.append(tecla('Já é outro combate',()=>marcar({lv:0},'O Livramento pode ser usado de novo.'),'sec'));
+    return d;
+  }
+  const b=tecla('Usar Livramento',usarLivramento,l.caiu&&!l.espera?'':'sec');b.disabled=!l.caiu||l.fora||!!l.espera;
+  d.append(b,peca('small',l.fora?'Você está fora de combate.':!l.caiu?'Ainda não usado neste combate. Libera na sua vez, se a Vida chegar a 0.':l.espera||'Volta com 2 de Vida, sem Teste de Morte, e já gasta 1 Movimento para levantar.'));
+  return d;
+}
 const alertaAtaque=()=>semVidaAgora()?'Ele está caído: veja com o Juiz antes de atacar.':'';
 // Ataque: com o personagem em combate na Mesa do Juiz, escolhe o alvo e o dano vai para lá. Sem isso, mostra o que rolar e o dano
 // atirou(quantos) tira as balas da arma, que tem balas
@@ -370,9 +400,9 @@ function desenhaPronta(){
   const aviso=el('p',null,'p');aviso.id='uso-aviso';aviso.setAttribute('role','status');
   const numeros=el('div',null,'numeros');
   [['Defesa',luta?.defesa??c.defesa],['Movimentos',luta?`${resta(luta).mov} de ${luta.mov[1]}`:c.mov],['Ações',luta?`${resta(luta).acoes} de ${luta.acoes[1]}`:c.acao],['Dinheiro',din(sobraGrana())]].forEach(([t,v])=>{const d=el('div');d.append(el('b',v),el('span',t));numeros.append(d)});
-  const carta=blocoCarta(),combate=quadro('Em combate',numeros,
+  const carta=blocoCarta(),livra=blocoLivramento(),combate=quadro('Em combate',numeros,
     medidor('Vida',`Vida: ${c.vida-dano} de ${c.vida}`,c.vida,dano,'vida',()=>ferir(1),()=>ferir(-1),dano<c.vida,dano>0),
-    medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>{const{dor,junto}=vidaAgora();marcar({dor:Math.max(0,dor-1)},junto.trim())},doer,dor>0,dano<c.vida),aviso,...(carta?[carta]:[]));
+    medidor('Dor',`Dor: ${dor} de 6`,6,dor,'dor',()=>{const{dor,junto}=vidaAgora();marcar({dor:Math.max(0,dor-1)},junto.trim())},doer,dor>0,dano<c.vida),aviso,...(livra?[livra]:[]),...(carta?[carta]:[]));
   combate.classList.add('em-luta');
   // em combate na Mesa: penalidades, cobertura e se o último ataque chegou
   if(luta){
@@ -392,7 +422,7 @@ function desenhaPronta(){
     combate.append(el('p',`O Juiz marcou${soma?', e somando com o que você marcou fica':''}: Vida ${c.vida-j.dano} de ${c.vida}, Dor ${j.dor} de 6.${j.prot?` A proteção segurou, e ainda aguenta ${j.prot.resta}.`:''}`,'p'),
       botao('Atualizar com o que o Juiz marcou',()=>{const x=doJuizAgora();if(x)aceitarDoJuiz(x,x.dano>=c.vida?textoCaiu():'Vida e Dor atualizadas.')}));
   }
-  if(dano||dor||danoMont)combate.append(botao('Limpar Vida e Dor',()=>perguntar('Limpar Vida e Dor?','A Vida volta ao máximo e a Dor zera. As balas ficam como estão.','Limpar',()=>{vidaAgora();marcar({dano:0,dor:0,montaria:0})}),'sec'));
+  if(dano||dor||danoMont)combate.append(botao('Limpar Vida e Dor',()=>perguntar('Limpar Vida e Dor?','A Vida volta ao máximo e a Dor zera. As balas ficam como estão.','Limpar',()=>{vidaAgora();marcar({dano:0,dor:0,montaria:0,lv:0})}),'sec'));
   const protecoes=minhasProtecoes(itens),vestida=protecao();
   // muda a proteção guardada na ficha
   const vestir=(m,texto)=>{mudarNaSessao(()=>{prot={nome:vestida?.item||'',gastos:{...prot?.gastos},...m}});$('uso-aviso').textContent=texto||''};

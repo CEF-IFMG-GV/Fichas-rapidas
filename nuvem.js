@@ -217,7 +217,9 @@ const nuvem=(()=>{
   function lerMarca(x){
     const n=v=>Math.max(0,Math.floor(+v)||0),t=x?.tiros&&typeof x.tiros==='object'&&!Array.isArray(x.tiros)?x.tiros:{};
     return{dano:n(x?.dano),dor:n(x?.dor),montaria:n(x?.montaria),v:n(x?.v??x?.q),tiros:Object.fromEntries(Object.entries(t).filter(([,l])=>Array.isArray(l)).map(([k,l])=>[k,l.map(n)])),q:n(x?.q),
-      ...(x?.vj!=null&&{vj:n(x.vj),b:par(x.b)}),...(x?.vt&&{vt:n(x.vt),ub:par(x.ub)}),...lerGastos(x)};
+      ...(x?.vj!=null&&{vj:n(x.vj),b:par(x.b)}),...(x?.vt&&{vt:n(x.vt),ub:par(x.ub)}),...lerGastos(x),
+      // Livramento usado: em qual ataque e luta
+      ...(typeof x?.lv?.id==='string'&&{lv:{id:x.lv.id.slice(0,30),l:String(x.lv.l||'').slice(0,30)}})};
   }
   // l: o que já saiu da ficha em cada ataque (balas ou bomba), para o Juiz poder desfazer. rec: recarga que ficou pela metade nesta luta
   function lerGastos(x){
