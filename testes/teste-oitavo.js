@@ -40,10 +40,9 @@ await caso('6 Trilha marcada em outra aba muda a ficha aberta',async()=>{const A
 })(),(async()=>{
 await caso('2 Vida total mudada na Mesa vale na ficha durante o combate',async()=>{const[J,A]=await mesa('OITAVODOIS');
  await J.evaluate(()=>mudar(()=>{eu()[0].vida-=1;ferir(...eu(),eu()[0].vida)}));await fim(A,'O Juiz marcou: Vida 0 de 7');await A.click('text=Atualizar com o que o Juiz marcou');assert(await A.evaluate(()=>semVidaAgora()));
- // 8: curar caído pergunta antes, e cancelar não gasta o item
+ // 8: com 0 de Vida não usa item em si mesmo, e o item não sai da ficha
  const usa=()=>A.evaluate(()=>{const s=document.getElementById('gastaritem');s.value=[...s.options].find(o=>/Cânfora/.test(o.text)).value;s.onchange();document.getElementById('usei').click()});
- await usa();assert.match(await A.textContent('#pergunta'),/Ele está sem Vida/);await foto(A,'curar-caido');await A.click('#pergunta .sec');assert.deepEqual(await A.evaluate(()=>[itens.length,semVidaAgora()]),[2,true]);
- await usa();await A.click('#pergunta button:not(.sec)');assert.deepEqual(await A.evaluate(()=>[itens.length,semVidaAgora()]),[1,false])});
+ await usa();assert.match(await A.textContent('#gastaraviso'),/Não usou\. Com 0 de Vida/);assert.deepEqual(await A.evaluate(()=>[itens.length,semVidaAgora()]),[2,true]);});
 await caso('2 Vida a mais dada pelo Juiz acaba com o combate e ninguém cai',async()=>{const[J,A]=await mesa('OITAVOMAIS');
  await J.evaluate(()=>mudar(()=>{eu()[0].vida=10}));await A.waitForFunction(()=>calcCombate().vida===10);await A.evaluate(()=>marcar({dano:9}));await A.waitForTimeout(800);
  await encerra(J);await A.waitForFunction(()=>!nuvem.mesaDe(atual).luta);await fim(A,'Vida: 1 de 8')});

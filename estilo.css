@@ -24,7 +24,7 @@ input,select{margin:6px 0;color:var(--t);width:100%;font:inherit;padding:12px;bo
 [hidden]{display:none!important}
 summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .oculto{position:absolute;width:1px;height:1px;opacity:0}
-.marca{display:flex;gap:10px;align-items:center;min-height:44px}.marca input{width:24px;height:24px;margin:0}
+.marca{display:flex;gap:10px;align-items:center;min-height:44px}.marca input{flex:none;width:24px;height:24px;margin:0}
 .l button{font-size:.9rem}.l button:first-of-type:not([aria-label]){width:80px}
 .hab{position:relative;margin:8px 0;border:2px solid var(--borda);background:var(--c)}
 .hab .nome{margin:0;border:0;padding:12px 52px 12px 12px;background:none;color:var(--t);text-align:left}
@@ -60,7 +60,7 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 
 .abas{display:flex;gap:8px}.abas a{margin:6px 0;padding:12px 2px;font-size:.95rem}.abas [aria-current]{border-color:var(--p);background:var(--p);color:#fdf5e3}
 .pj{margin:8px 0;padding:0 10px;border:2px solid var(--borda);background:var(--c)}.pj summary span{float:right;color:var(--v)}
-.pj .l{padding:4px 0;border:0;border-bottom:1px solid var(--fio)}.pj p{margin:6px 0}.pj .marca{line-height:1.3}.pj .marca input{flex:none}
+.pj .l{padding:4px 0;border:0;border-bottom:1px solid var(--fio)}.pj p{margin:6px 0}.pj .marca{line-height:1.3}
 .pj textarea{width:100%;min-height:180px;margin:0 0 10px;padding:10px;border:2px solid var(--borda);background:var(--campo);color:var(--t);font:inherit;resize:vertical}
 .l button.por{width:92px;font-size:.9rem}#npcs .l div,#mapa-guardados .l div{min-width:0;overflow-wrap:anywhere}
 .barra.so-aviso #avancar{display:none}.barra.so-aviso .dupla button{flex:1}

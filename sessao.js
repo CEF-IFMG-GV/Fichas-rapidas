@@ -44,9 +44,9 @@ function anotar(s,texto){
   try{localStorage.setItem(CHAVE_NOTAS,JSON.stringify(notas));nuvem.mudou()}catch(e){$('aviso').textContent='Este navegador não deixou salvar as anotações. Copie o texto antes de sair.'}
 }
 
-function guardarNpc({nome,ndc,esp,vida,acoes,defesa=5,arma,prot='',nota,q,nomes,fichas,soltos}){
+function guardarNpc({nome,ndc,esp,liv,vida,acoes,defesa=5,arma,prot='',nota,q,nomes,fichas,soltos}){
   mudar(()=>{
-    const x={id:novoId(),nome,ndc,esp,vida,acoes,defesa,arma,prot,nota,q,nomes,fichas,soltos},i=mesa.npcs.findIndex(y=>y.nome.toLowerCase()===nome.toLowerCase());
+    const x={id:novoId(),nome,ndc,esp,liv,vida,acoes,defesa,arma,prot,nota,q,nomes,fichas,soltos},i=mesa.npcs.findIndex(y=>y.nome.toLowerCase()===nome.toLowerCase());
     if(i<0){mesa.npcs.push(x);return nome+' foi guardado.'}
     mesa.npcs[i]={...x,id:mesa.npcs[i].id};return nome+' já estava guardado e foi atualizado.';
   });
@@ -143,7 +143,7 @@ function desenhaNota(s){
   t.oninput=()=>anotar(s,t.value);
   d.append(t);return d;
 }
-const resumoNpc=x=>x.fichas?`Grupo de ${x.q}: ${x.nomes.join(', ')}`:`${x.esp?'Especial, ':''}NdC ${x.ndc}, Vida ${x.vida}, ${plural(x.acoes,'Ação','Ações')}${x.q>1?x.soltos?`, ${x.q} separados`:`, grupo de ${x.q}`:''}${x.arma?`. ${x.arma}`:''}${x.prot?`. Veste ${lerProtecao(x.prot)?.nome}`:''}${x.nota?`. ${x.nota}`:''}`;
+const resumoNpc=x=>x.fichas?`Grupo de ${x.q}: ${x.nomes.join(', ')}`:`${x.esp?'Especial, ':''}NdC ${x.ndc}, Vida ${x.vida}, ${plural(x.acoes,'Ação','Ações')}${x.q>1?x.soltos?`, ${x.q} separados`:`, grupo de ${x.q}`:''}${x.esp&&x.liv?'. Tem Livramento':''}${x.arma?`. ${x.arma}`:''}${x.prot?`. Veste ${lerProtecao(x.prot)?.nome}`:''}${x.nota?`. ${x.nota}`:''}`;
 function desenhaNpc(x){
   const l=el('div',null,'l'),t=el('div');t.append(el('b',x.nome),el('small',resumoNpc(x)));
   const por=botao('Pôr no combate',()=>porNpc(x),'por'),tirar=botao('✕',()=>perguntar(`Apagar ${x.nome}?`,'Ele sai dos NPCs guardados. Quem já está no combate continua lá.','Apagar',()=>mudar(()=>{mesa.npcs=mesa.npcs.filter(y=>y.id!==x.id);return x.nome+' foi apagado dos guardados.'})),'sec');

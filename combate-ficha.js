@@ -16,7 +16,7 @@ function descartarCarta(x){
   const[nome,bonus]=LETRAS_INI[letraDe(x.eu.k)],luta=x.luta,k=x.eu.k,ref=atual;
   perguntar(`Descartar ${k}?`,`Você ganha ${bonus} até o fim do combate, mas passa a ser o último a agir.${x.rodada?' O seu turno acaba agora.':''}`,'Descartar',()=>{
     const y=nuvem.mesaDe(atual).ini;
-    if(atual!==ref||!y||y.luta!==luta||y.eu.k!==k||!y.eu.pode||y.eu.desc)return $('uso-aviso').textContent='Não deu para descartar: o combate já mudou.';
+    if(atual!==ref||!y||y.luta!==luta||y.eu.k!==k||!y.eu.pode||y.eu.desc||semVidaAgora())return $('uso-aviso').textContent='Não deu para descartar: o combate já mudou.';
     const id=novoId();pedido={chave:chavePedido(y),id};nuvem.atacar({id,luta,ref,descarte:k});desenhaPronta();
   });
 }
@@ -29,8 +29,8 @@ function blocoCarta(){
   if(!l)return d;
   // a Mesa já recebeu e a carta continua aqui: o Juiz desfez, e dá para pedir de novo
   if(pedido?.chave===chavePedido(x)&&!x.vistos.includes(pedido.id)){d.append(peca('small','Pedido enviado. Vale assim que a Mesa do Juiz receber.'));return d}
-  const b=tecla(x.rodada?'Descartar e acabar o meu turno':'Descartar agora',()=>descartarCarta(x),'sec');b.disabled=!x.eu.pode;
-  d.append(b);if(!x.eu.pode)d.append(peca('small','Você pode descartar no fim do seu turno, em qualquer rodada.'));
+  const b=tecla(x.rodada?'Descartar e acabar o meu turno':'Descartar agora',()=>descartarCarta(x),'sec');b.disabled=!x.eu.pode||semVidaAgora();
+  d.append(b);if(semVidaAgora())d.append(peca('small','Com 0 de Vida, não dá para descartar.'));else if(!x.eu.pode)d.append(peca('small','Você pode descartar no fim do seu turno, em qualquer rodada.'));
   return d;
 }
 // quem ainda joga antes, nesta rodada
@@ -55,7 +55,7 @@ function listaOrdem(){
 }
 // O mapa que o Juiz montou. Na vez dele, o jogador move o próprio boneco: toca no quadro, confere quanto gasta e confirma. Quem está fora do mapa não aparece
 const LUGARES=['','parcial','completa','parede','escolha'];
-const possoEscolher=m=>{const y=m?.b.find(y=>y.eu);return!!y&&!y.fora&&y.sit!==3&&LUGARES[m.o[y.p[1]*m.t[0]+y.p[0]]]==='escolha'};
+const possoEscolher=m=>{const y=m?.b.find(y=>y.eu);return!!y&&!y.fora&&!semVidaAgora()&&y.sit!==3&&LUGARES[m.o[y.p[1]*m.t[0]+y.p[0]]]==='escolha'};
 function escolherCobertura(luta,sit){
   const ref=atual,d=peca('div',null,'minha-cobertura'),b=peca('div',null,'dupla igual');
   const indo=nuvem.ataques().filter(x=>x.ref===ref&&x.luta===luta.id&&x.cobre&&!luta.vistos.includes(x.id)).at(-1),qual=indo?indo.cobre:sit;
@@ -147,9 +147,10 @@ function desenhaCombate(){
   if(!x){document.getElementById('ordem-combate')?.close();return}
   faixa.classList.toggle('minha-vez',agora.vez);
   const mapa=nuvem.mesaDe(atual).luta?.mapa,botoes=peca('div',null,'dupla igual');
-  if(agora.vez&&!eu.fora)botoes.append(tecla('Atacar',escolherArma,'sec'));
-  if(mapa)botoes.append(tecla(agora.vez?'Mover no mapa':possoEscolher(mapa)?'Ver o mapa e escolher a cobertura':'Ver o mapa',verMapa,'sec'));
-  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)),...(botoes.children.length?[botoes]:[]));
+  const caiu=!!eu&&!eu.fora&&semVidaAgora();
+  if(agora.vez&&!eu.fora&&!caiu)botoes.append(tecla('Atacar',escolherArma,'sec'));
+  if(mapa)botoes.append(tecla(agora.vez&&!caiu?'Mover no mapa':possoEscolher(mapa)?'Ver o mapa e escolher a cobertura':'Ver o mapa',verMapa,'sec'));
+  faixa.replaceChildren(peca('b',x.rodada?`Em combate, rodada ${x.rodada}`:'O combate vai começar'),peca('span',textoVez(x)),...(caiu?[peca('span',soLevantar())]:[]),...(botoes.children.length?[botoes]:[]));
   linha.style.setProperty('--q',x.ordem.length);
   linha.setAttribute('aria-label','Ver a ordem do combate. '+textoVez(x));
   linha.replaceChildren(...x.ordem.map(y=>peca('i',y.d?'fim':letraDe(y.k)||'?',[y.vez&&'vez',y.eu&&'eu',(y.ja||y.fora)&&'ja'].filter(Boolean).join(' '))));

@@ -128,6 +128,7 @@ function impedeAcao(){
 // põe na arma o que houver guardado. No combate, gasta as Ações da recarga; quem não tem tantas em um turno continua no próximo. depois(faltam) recebe quantas balas ainda faltam nela
 function recarregarArma(nome,k,gastas,por,depois){
   const tipo=municaoDe(nome),ha=balasGuardadas(tipo),chave=nome+'|'+k,custo=custoRecarga(nome),dizer=t=>{$('uso-aviso').textContent=t};
+  if(semVidaAgora())return dizer('Não recarregou. '+soLevantar());
   const ir=acao=>{
     const luta=nuvem.mesaDe(atual).luta;if(!luta)return acao();
     const nao=impedeAcao();if(nao)return dizer('Não recarregou. '+nao);
@@ -192,18 +193,17 @@ function machucado(o){const u=usoAtual(),max={dano:calcCombate().vida,dor:5,mont
 function usarItem(){
   const x=escolhidoGastar(),cura=x&&x[0]===itens&&curaDe(x[1].nome);
   if(!cura)return gastarItem(null);
-  const nao=cura.acao?impedeAcao():'';if(nao)return $('gastaraviso').textContent='Não usou. '+nao;
+  const impede=()=>semVidaAgora()?soLevantar():cura.acao?impedeAcao():'',nao=impede();if(nao)return $('gastaraviso').textContent='Não usou. '+nao;
   if(cura.o!=='montaria')vidaAgora();
   const {o,q}=cura,tem=machucado(o),curou=Math.min(q,tem),oque={dano:'Vida',dor:'Dor',montaria:'Vida da montaria'}[o];
   const usar=()=>{
-    // a vez pode ter passado com a pergunta aberta
-    const nao=cura.acao?impedeAcao():'';if(nao)return $('gastaraviso').textContent='Não usou. '+nao;
+    // a vez pode ter passado com a pergunta aberta, ou ele pode ter caído
+    const nao=impede();if(nao)return $('gastaraviso').textContent='Não usou. '+nao;
     if(cura.acao)gastarNaMesa(cura.acao,'usou '+x[1].nome);
     gastarItem(null);
     if(curou)marcar({[o]:tem-curou});
     $('gastaraviso').textContent+=curou?` Curou ${curou} de ${oque}.`:' Não havia o que curar.';
   };
-  if(o==='dano'&&semVidaAgora())return perguntar('Ele está sem Vida',textoCaiu()+' Usar o item agora põe ele de pé: confirme com o Juiz.','Usar mesmo assim',usar);
   curou?usar():perguntar('Usar mesmo assim?',`Não há ${oque} para curar agora.`,'Usar',usar);
 }
 // tira uma unidade da ficha, com o que o personagem recebeu por ela
@@ -241,6 +241,7 @@ new MutationObserver(()=>{const m=$('mochila-aviso');if(m)m.textContent=$('gasta
 $('usei').onclick=usarItem;
 $('perdi').onclick=()=>{
   const x=escolhidoGastar(),veneno=x&&curaDe(x[1].nome)?.nao;
+  if(veneno&&semVidaAgora())return $('gastaraviso').textContent='Não usou. '+soLevantar();
   gastarItem(null);if(veneno)$('gastaraviso').textContent+=' Não curou, e ele está envenenado: veja com o Juiz.';
 };
 $('vendi').onclick=()=>{
@@ -331,6 +332,8 @@ function blocoLivramento(){
   return d;
 }
 const SEM_VIDA='Com 0 de Vida, o personagem está caído e não pode atacar.';
+// com 0 de Vida não se faz mais nada
+const soLevantar=()=>{const l=livramento(true);return`Com 0 de Vida, o personagem só pode ${l&&!l.usado?'usar o Livramento ou ':''}fazer o Teste de Morte.`};
 // Ataque: com o personagem em combate na Mesa do Juiz, escolhe o alvo e o dano vai para lá. Sem isso, mostra o que rolar e o dano
 // atirou(quantos) tira as balas da arma, que tem balas
 function atacarFicha(x,atirou,balas){

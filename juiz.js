@@ -95,7 +95,7 @@ function carimbar(antes){
 function mudar(acao){
   passado.push(JSON.stringify(mesa));if(passado.length>40)passado.shift();
   const antes=retrato(),texto=acao()||'';
-  numerarNpcs();
+  matarNpcs();numerarNpcs();
   carimbar(JSON.parse(passado.at(-1)));
   salvar();desenha();animarMesa(antes);
   $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
@@ -135,8 +135,9 @@ const valor=c=>14-CARTAS.indexOf(c.carta.replace(/[♠♥♦♣]/,''));
 const figura=c=>c.carta.replace(/[♠♥♦♣]/,'');
 const tem=(c,h)=>c.habs.includes(h);
 // num grupo com NPCs diferentes, cada membro leva a própria ficha em m.f; senão vale a do cartão
+// liv: o Juiz deu Livramento a este NPC Especial
 const FICHA=['ndc','esp','vida','acoes','defesa','arma','prot','nota'];
-const soFicha=x=>Object.fromEntries(FICHA.map(k=>[k,x[k]]));
+const soFicha=x=>({...Object.fromEntries(FICHA.map(k=>[k,x[k]])),liv:!!(x.esp&&x.liv)});
 const fichaDe=(c,m)=>m.f||c;
 const misto=c=>c.membros.some(m=>m.f);
 const vidaMax=(c,m)=>fichaDe(c,m).vida+(c.descarte==='J'?1:0);
@@ -202,6 +203,10 @@ function descartar(c){
 function naoMatar(c,m){if(!m.morto&&m.dano>=vidaMax(c,m))m.dano=vidaMax(c,m)-1}
 // muda a Vida total: quem já tinha caído continua caído, e quem está de pé continua de pé
 const semVida=(c,m)=>m.dano>=vidaMax(c,m);
+// com 0 de Vida não faz nada: o jogador só tem o Livramento e o Teste de Morte. O NPC morre na hora, a não ser o Especial que ainda tem o Livramento
+const dePe=(c,m)=>!m.morto&&!semVida(c,m);
+const temLivramento=(c,m)=>!m.livrou&&(c.tipo==='npc'?!!(fichaDe(c,m).esp&&fichaDe(c,m).liv):tem(c,'Livramento'));
+const matarNpcs=()=>mesa.lista.forEach(c=>{if(c.tipo==='npc')c.membros.forEach(m=>{if(!m.morto&&semVida(c,m)&&!temLivramento(c,m)){m.morto=true;m.quando=mesa.rodada}})});
 function mudarVida(c,membros,mudanca){
   const cairam=membros.filter(m=>semVida(c,m));mudanca();
   membros.forEach(m=>{if(cairam.includes(m))m.dano=vidaMax(c,m);else naoMatar(c,m)});
@@ -290,6 +295,7 @@ function ferir(c,m,q){
   const max=vidaMax(c,m);
   m.dano=Math.min(max,Math.max(0,m.dano+q));
   if(m.dano<max){m.morto=false;return''}
+  if(c.tipo==='npc'&&!m.morto&&temLivramento(c,m))return m.nome+' caiu, mas ainda pode usar o Livramento na vez dele.';
   if(c.tipo==='npc'){if(!m.morto){m.morto=true;m.quando=mesa.rodada}return m.nome+' está fora de combate.'}
   return m.morto?'':m.nome+' caiu!';
 }
@@ -348,7 +354,7 @@ function receberAtaques(l){
       const c=mesa.lista.find(y=>y.tipo==='pj'&&y.ref===x.ref),alvo=acharMembro(x.c,x.n);
       if(!c)return'';
       // o jogador descartou a carta de letra pela ficha dele
-      if(x.descarte)return c.carta===x.descarte&&!c.descarte&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
+      if(x.descarte)return c.carta===x.descarte&&!c.descarte&&dePe(c,c.membros[0])&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
       if(x.cobre)return coberturaDaFicha(c,+x.cobre);
       if(x.vai)return passoDaFicha(c,x.vai);
       // riscou os 6 de Dor na ficha: a penalidade já foi sorteada lá
@@ -403,13 +409,13 @@ function atacarCom(c,m){
       return descontar(x,arma,m.sit,m.penas.filter(p=>p.valendo).map(p=>p.i));
     },
     habs:c.habs,nivel:c.nivel||1,alerta:(arma,alvo)=>{const b=npc?null:balasNaFicha(c,arma);return[b!=null&&(b?`Na ficha de ${nome}: ${b} de ${contarBalas(BALAS[arma])}. O tiro sai de lá.`:`Na ficha de ${nome}, essa arma está sem balas.`),longeDemais(arma,alvo)]},
-    impede:(arma,hab)=>imobilizado(m)?PRESO:fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!podePagar(arma,recursosDe(c,m))?(ehBomba(arma)?faltaBomba(recursosDe(c,m)):'Sem Ações nesta rodada.'):'',
+    impede:(arma,hab)=>!dePe(c,m)?`${nome} está com 0 de Vida e não pode atacar.`:imobilizado(m)?PRESO:fogo&&arma===minha&&!balasDe(c,m)?'Acabaram as balas: precisa recarregar.':mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!podePagar(arma,recursosDe(c,m))?(ehBomba(arma)?faltaBomba(recursosDe(c,m)):'Sem Ações nesta rodada.'):'',
     ...(mesa.rodada&&{recursos:()=>recursosDe(c,m)}),balas:arma=>fogo&&arma===minha?balasDe(c,m):null,
     nota:mesa.rodada?(arma,gastos,hab)=>textoGasto(gastos,hab,[acoesDe(c,m),acoesMax(c,m)],[movDe(c,m),movMax(c)]):'As Ações só contam depois de começar o combate.',
     feito:x=>{
     // um ataque de jogador pode ter chegado com a janela aberta: confere de novo
     const agora=acharMembro(id,nome),[aid,...resto]=x.alvo.split('|'),quem=x.alvo&&acharMembro(aid,resto.join('|')),q=x.golpes.length+x.erros;
-    const nao=!agora?'já não está no combate':agora.m.morto?'já está fora de combate':imobilizado(agora.m)?'está imobilizado':
+    const nao=!agora?'já não está no combate':agora.m.morto?'já está fora de combate':semVida(agora.c,agora.m)?'está com 0 de Vida':imobilizado(agora.m)?'está imobilizado':
       mesa.rodada&&!cabeNoResto(x.gastos,recursosDe(agora.c,agora.m))?'já não tem Ações para isso':fogo&&x.arma===minha&&balasDe(agora.c,agora.m)<q?'já não tem balas para isso':
       x.golpes.length&&(!quem||quem.m.morto)?'o alvo já está fora de combate':'';
     if(nao)return $('aviso').textContent=`O ataque não foi: ${nao.startsWith('o alvo')?nao:nome+' '+nao}.`;
@@ -425,14 +431,14 @@ function atacarCom(c,m){
   });
 }
 function levantar(c,m,vida){m.morto=m.so6=false;m.dano=Math.max(0,vidaMax(c,m)-vida)}
-// Livramento (pág. 36): um por combate, só na vez de quem usa. Cai, volta com 2 de Vida e já gasta 1 Movimento para levantar. Sem Movimento, fica no chão até o próximo turno (Queda)
+// Livramento (pág. 36): um por combate e só na vez de quem usa. Cai, volta com 2 de Vida e já gasta 1 Movimento (o NPC, 1 Ação) para levantar. Sem ele, fica no chão até o próximo turno (Queda)
 const podeLivrar=c=>!mesa.rodada||mesa.vez===c.id;
 function usarLivramento(c,m){
-  const npc=c.tipo==='npc',tem=npc?acoesDe(c,m):movDe(c,m),que=npc?'1 Ação':'1 Movimento';
+  const npc=c.tipo==='npc',tem=npc?acoesDe(c,m):movDe(c,m);
   m.livrou=true;levantar(c,m,2);m.deve=0;m.penas=m.penas.filter(p=>p.i!==QUEDA);
   const t=`${m.nome} usou Livramento, caiu e voltou com 2 de Vida.`;if(!mesa.rodada)return t;
   if(!tem){porPena(m,QUEDA);return`${t} Não tem ${npc?'Ação':'Movimento'} para levantar agora: continua caído até o próximo turno.`}
-  (npc?gastarAcoes:gastarMov)(c,m,1);return`${t} Gastou ${que} para levantar.`;
+  (npc?gastarAcoes:gastarMov)(c,m,1);return`${t} Gastou ${npc?'1 Ação':'1 Movimento'} para levantar.`;
 }
 function testeDeMorte(c,m,r){
   m.teste=true;
@@ -576,7 +582,7 @@ function desenhaMembro(c,m,i){
     const chave=c.id+':'+i,aberto=membrosAbertos.has(chave),l=el('div',null,'linha'),t=el('button',null,'topo'),q=el('span',null,'quem');
     q.append(el('b',m.nome),el('small',resumoMembro(c,m)));t.append(q);t.setAttribute('aria-expanded',aberto);
     t.onclick=()=>{aberto?membrosAbertos.delete(chave):membrosAbertos.add(chave);desenha()};
-    l.append(t);if(!m.morto)l.append(botaoAtacar(c,m));d.append(l);
+    l.append(t);if(dePe(c,m))l.append(botaoAtacar(c,m));d.append(l);
     if(!aberto)return d;
   }
   if(m.f)d.append(el('p',`NdC ${m.f.ndc}${m.f.esp?' Especial':''}. ${textoNpc(c,m.f)}${m.f.nota?' '+m.f.nota:''}`));
@@ -601,13 +607,13 @@ function desenhaMembro(c,m,i){
   if(m.teste)d.append(el('p','Já fez o Teste de Morte neste combate.','p'));
   if(m.livrou)d.append(el('p','Já usou o Livramento neste combate.','p'));
   if(caido){
-    const livra=tem(c,'Livramento')&&!m.livrou;
-    d.append(el('p',m.teste?livra?'Caiu de novo e não pode fazer outro Teste de Morte, mas ainda tem o Livramento.':'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':`Caiu! Faça o Teste de Morte: ${m.so6?'só o 6':'1 ou 6'} no dado e ainda está vivo.`,'p'));
+    const livra=temLivramento(c,m),npc=c.tipo==='npc';
+    d.append(el('p',npc?'Caiu! Use o Livramento na vez dele ou toque em "Morreu".':m.teste?livra?'Caiu de novo e não pode fazer outro Teste de Morte, mas ainda tem o Livramento.':'Caiu de novo e não pode fazer outro Teste de Morte: morre, a não ser que use uma Carta de Sina.':`Caiu! Faça o Teste de Morte: ${m.so6?'só o 6':'1 ou 6'} no dado e ainda está vivo.`,'p'));
     if(livra){
       const b=botao('Usar Livramento (volta com 2 de Vida)',()=>mudar(()=>usarLivramento(c,m)));b.disabled=!podeLivrar(c);
-      d.append(b,el('small',podeLivrar(c)?`Já gasta ${c.tipo==='npc'?'1 Ação':'1 Movimento'} para levantar.`:`O Livramento só pode ser usado na vez de ${c.nome}.`));
+      d.append(b,el('small',podeLivrar(c)?`Já gasta ${npc?'1 Ação':'1 Movimento'} para levantar.`:`O Livramento só pode ser usado na vez de ${c.nome}.`));
     }
-    if(!m.teste){
+    if(!npc&&!m.teste){
       d.append(botao('Rolar o Teste de Morte',()=>mudar(()=>testeDeMorte(c,m,d6()))));
       const s=el('select');s.setAttribute('aria-label','Resultado do dado de '+m.nome);
       s.add(new Option('Ou diga quanto deu no dado da mesa',''));for(let i=1;i<7;i++)s.add(new Option(i,i));
@@ -637,7 +643,7 @@ function desenhaCarta(c,caixa){
       s.onchange=()=>mudar(()=>{c.cartas=[];c.carta=s.value;c.desempate=0});nota.append(s);
     }
     if(c.carta&&mesa.lista.some(x=>x!==c&&empatados(x,c)))nota.append(botao('Desempate: '+c.nome+' age antes',()=>mudar(()=>{c.desempate=++mesa.seq}),'sec'));
-    if(BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id))
+    if(BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)&&c.membros.some(m=>dePe(c,m)))
       nota.append(botao(mesa.rodada?`Descartar ${c.carta} e passar a vez`:`Descartar ${c.carta}`,()=>mudar(()=>descartar(c)),'sec'),el('small',`Ganha ${BONUS[figura(c)]}, mas vai para o fim da ordem.`));
   }
   if(nota.childNodes.length)caixa.append(nota);
@@ -647,7 +653,7 @@ function campoNumero(rotulo,v,min,max,aoMudar){
   i.onchange=()=>mudar(()=>aoMudar(Math.min(max,Math.max(min,Math.floor(+i.value)||min))));
   l.append(i);return l;
 }
-const textoNpc=(c,f)=>{const mais=k=>c.descarte===k?1:0;return`Testes: 1d6+${f.ndc+mais('A')}. ${plural(acoesNpc(f)+mais('K')+mais('Q'),'Ação','Ações')} por turno.${f.arma?` ${f.arma}.`:''}`};
+const textoNpc=(c,f)=>{const mais=k=>c.descarte===k?1:0;return`Testes: 1d6+${f.ndc+mais('A')}. ${plural(acoesNpc(f)+mais('K')+mais('Q'),'Ação','Ações')} por turno.${f.arma?` ${f.arma}.`:''}${f.esp&&f.liv?' Tem Livramento.':''}`};
 function campoTexto(rotulo,v,aoMudar){
   const l=el('label',rotulo),i=el('input');i.maxLength=30;i.value=v;i.autocomplete='off';
   i.onchange=()=>{const t=i.value.trim();if(t&&t!==v)mudar(()=>aoMudar(t));else i.value=v};
@@ -674,6 +680,9 @@ function campoProt(f,membros){
 function camposFicha(c,f,membros){
   const g=el('div',null,'grade');
   g.append(campoNumero('Vida total',f.vida,1,60,v=>mudarVida(c,membros,()=>{f.vida=v})),campoNumero('Defesa',f.defesa,1,9,v=>{f.defesa=v}),campoNumero('Ações',f.acoes,1,20,v=>{f.acoes=v}),...(c.tipo==='npc'?[campoProt(f,membros)]:[]));
+  if(c.tipo==='npc'&&f.esp){
+    const l=el('label',null,'marca larga'),i=el('input');i.type='checkbox';i.checked=!!f.liv;i.onchange=()=>mudar(()=>{f.liv=i.checked});l.append(i,' Tem Livramento');g.append(l);
+  }
   return g;
 }
 function desenhaCombatente(c){
@@ -878,7 +887,7 @@ $('arma').add(new Option('Sem arma definida',''));
 ARMAS.forEach(x=>$('arma').add(new Option(`${x.nome}: ${x.dano}`,`${x.nome}: ${x.dano}`)));
 // NPC comum não usa arma especial
 function travaArmas(){
-  const esp=$('especial').checked;
+  const esp=$('especial').checked;$('npcliv-linha').hidden=!esp;
   [...$('arma').options].forEach(o=>{if(armaEspecial(o.value)){o.disabled=!esp;o.textContent=o.value+(esp?'':' (só NPC Especial)')}});
   if(!esp&&armaEspecial($('arma').value))$('arma').value='';
 }
@@ -898,7 +907,7 @@ function porNpc(guardado){
 }
 function lerFormulario(){
   const ndc=+$('ndc').value,esp=$('especial').checked,q=inteiro('qtd',1,12),soltos=q>1&&!$('emgrupo').checked;
-  return{nome:$('npcnome').value.trim()||(esp?'Vilão':q>1&&!soltos?'Capangas':'Capanga'),ndc,esp,...fichaNpc(ndc,esp),arma:$('arma').value,prot:$('npcprot').value,nota:$('npcnota').value.trim(),q,soltos,
+  return{nome:$('npcnome').value.trim()||(esp?'Vilão':q>1&&!soltos?'Capangas':'Capanga'),ndc,esp,liv:esp&&$('npcliv').checked,...fichaNpc(ndc,esp),arma:$('arma').value,prot:$('npcprot').value,nota:$('npcnota').value.trim(),q,soltos,
     nomes:q>1?[...$('npcnomes').children].map(i=>i.value.trim()):[]};
 }
 function npcDoFormulario(){
