@@ -108,7 +108,7 @@ function acertarCompras(){
       // para outro do bando: aqui só sai o dinheiro, e o item vai pela Mesa (passar.js)
       if(x.ok&&x.para)ganho=(centavos(ganho)-totalDe(x))/100;
       // montaria já com nome e pontos: vira a da ficha, se ele ainda não tem outra
-      else if(x.ok&&x.m&&semMont){$('mnome').value=x.m.n;mont[1]=x.m.r;mont[0]=3-x.m.r;semMont=false;semCavalo=true;ganho=(centavos(ganho)-centavos(preco))/100}
+      else if(x.ok&&x.m&&semMont){$('mnome').value=x.m.n;mont[1]=x.m.r;mont[0]=x.m.p??3-x.m.r;semMont=false;montComprada=true;semCavalo=true;ganho=(centavos(ganho)-centavos(preco))/100}
       else if(x.ok)for(let i=0;i<(x.n||1);i++)listaDaCompra(x).push({nome,preco,...(x.arma?{dano:x.dano}:{esp:x.esp})});
       frases.push(`O Juiz ${x.ok?'confirmou a compra':'não deixou comprar'}: ${compraTxt(x)}.`);
     });
@@ -578,11 +578,17 @@ function trocarMontaria(sem){mudarNaSessao(()=>{semMont=sem});if(usoAtual().mont
 function novaMontaria(comprado){
   const{d,corpo}=janela('pergunta',comprado?`${comprado.nome}: nome e pontos`:'Nova montaria'),nome=peca('input'),s=peca('select'),como=peca('select'),preco=peca('input'),rotulo=peca('label','Preço ($)'),dica=peca('p');
   nome.maxLength=24;nome.placeholder='Nome da montaria';nome.setAttribute('aria-label','Nome da montaria');nome.value=comprado?'':$('mnome').value;
-  s.setAttribute('aria-label','Pontos da montaria');s.add(new Option('Escolha os 3 pontos',''));
-  [0,1,2,3].forEach(r=>s.add(new Option(`Potência ${3-r}, Resistência ${r}`,r)));
-  if(soma(mont)===3&&!comprado)s.value=mont[1];
-  como.setAttribute('aria-label','Como conseguiu');[['','Como conseguiu?'],['c','Comprando'],['r','Roubando'],['g','Ganhou, domou ou recuperou']].forEach(([v,x])=>como.add(new Option(x,v)));
+  s.setAttribute('aria-label','Pontos da montaria');  como.setAttribute('aria-label','Como conseguiu');[['','Como conseguiu?'],['c','Comprando'],['r','Roubando'],['g','Ganhou, domou ou recuperou']].forEach(([v,x])=>como.add(new Option(x,v)));
+  // comprada: o bando pode ter pagado por um animal mais fraco, com menos de 3 pontos
+  const menos=()=>!!comprado||como.value==='c';
+  const porPontos=()=>{
+    const antes=s.value,l=total=>Array.from({length:total+1},(_,r)=>new Option(`Potência ${total-r}, Resistência ${r}`,`${total-r},${r}`)),grupo=(t,l)=>{const g=peca('optgroup');g.label=t;g.append(...l);return g};
+    s.replaceChildren(new Option(menos()?'Escolha os pontos, até 3':'Escolha os 3 pontos',''),...(menos()?[grupo('3 pontos',l(3)),grupo('2 pontos',l(2)),grupo('1 ponto',l(1)),grupo('Sem pontos',l(0))]:l(3)));
+    s.value=antes;if(s.selectedIndex<0)s.value='';
+  };
   if(comprado)como.value='g';
+  porPontos();if(soma(mont)===3&&!comprado)s.value=mont.join();
+  const pontos=()=>s.value.split(',').map(Number);
   preco.type='number';preco.min=0;preco.step='any';preco.inputMode='decimal';preco.value=precoHoje('Cavalo',CATALOGO.find(x=>x.nome==='Cavalo').preco);rotulo.append(preco);dica.setAttribute('role','status');
   const valor=()=>preco.value===''||!(+preco.value>=0)?null:+preco.value;
   const conferir=()=>{
@@ -598,19 +604,19 @@ function novaMontaria(comprado){
     if(comprado&&(!semMont||!animais.includes(comprado)))return void($('uso-aviso').textContent='A ficha mudou. Tente de novo.');
     // na Mesa do Juiz, a compra espera ele confirmar, como na loja
     if(como.value==='c'&&nuvem.mesaDe(atual).compras){
-      const x={nome:'Cavalo',preco:centavos(valor())/100,esp:0,m:{n:nome.value.trim(),r:+s.value}};
+      const x={nome:'Cavalo',preco:centavos(valor())/100,esp:0,m:{n:nome.value.trim(),p:pontos()[0],r:pontos()[1]}};
       if(comprar(animais,x)){desenhaPronta();$('uso-aviso').textContent=`Pedido enviado ao Juiz: ${compraTxt(x)}.`}
       return;
     }
     // sai da lista, e o dinheiro continua gasto
     if(comprado){animais.splice(animais.indexOf(comprado),1);ganho=(centavos(ganho)-centavos(comprado.preco))/100}
-    $('mnome').value=nome.value.trim();mont[1]=+s.value;mont[0]=3-mont[1];
+    $('mnome').value=nome.value.trim();[mont[0],mont[1]]=pontos();montComprada=menos();
     if(como.value==='c')ganho=(centavos(ganho)-centavos(valor()))/100;
     trocarMontaria(false);
     if(como.value==='r')nuvem.atacar({id:novoId(),ref:atual,rouba:nome.value.trim()||'sem nome'});
   });
-  s.onchange=como.onchange=preco.oninput=conferir;conferir();
-  corpo.append(nome,s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele.'),...(comprado?[]:[como,rotulo,dica]),por,tecla('Cancelar',()=>d.close(),'sec'));
+  como.onchange=()=>{porPontos();conferir()};s.onchange=preco.oninput=conferir;conferir();
+  corpo.append(nome,...(comprado?[]:[como]),s,peca('p','Potência é a força e a velocidade do animal. Cada ponto de Resistência dá +1 de Vida a ele. Comprado, ele pode ter menos de 3 pontos.'),...(comprado?[]:[rotulo,dica]),por,tecla('Cancelar',()=>d.close(),'sec'));
 }
 // o que ele comprou na loja e não é a montaria em uso
 function sairAnimal(x){

@@ -37,6 +37,7 @@ const ANIMAIS=['Cavalo','Mula ou burrico'],animais=[];
 // quantos itens a ficha guarda. Cada unidade conta 1
 const MAX_ITENS=300;
 let semMont=true; // ficha nova começa sem montaria. Os pontos ficam guardados em mont se a pessoa desmarcar
+let montComprada=false; // só a montaria comprada pode ter menos de 3 pontos
 let montJuiz=''; // último pedido do Juiz para tirar a montaria que esta ficha já cumpriu
 let compradas=[]; // respostas do Juiz que esta ficha já usou: {id, nome e preco se ele deixou}
 let ganho=0; // dinheiro que entrou (ou saiu) depois da criação
@@ -341,14 +342,14 @@ function desenhaEquip(){
   desenhaHabs();
   linhas('mont',[['Potência','Força e velocidade do animal'],['Resistência','Cada ponto: +1 de Vida da montaria']],mont,3-soma(mont),3);
   $('temmont').checked=!semMont;['mnome','pm','mont'].forEach(x=>$(x).hidden=semMont);
-  $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}`;
+  $('pm').textContent=`Pontos para distribuir: ${3-soma(mont)}${montComprada&&soma(mont)<3?'. Foi comprada, então pode ficar com menos de 3.':''}`;
   listar('larmas',armas);listar('litens',itens);contadores.forEach(f=>f());
   $('grana').textContent=`Dinheiro restante: ${din(sobraGrana())}. Mochila: ${linhasOcupadas()} de 10 linhas. ${armasTxt()}${ocupadoCheio()>10.001?' Passou do limite: remova algo ou compre um coldre.':''}`;
   if(sobraGrana()<0)$('grana').textContent+=' O dinheiro não dá: remova algo.';
   $('desconto').hidden=!todasHabs().includes(SORRISAO);
   $('comprado').textContent='';
 }
-// compra: {nome, preco de cada, n: quantos, se for mais de 1, m: {n: nome, r: Resistência} da montaria comprada pelo quadro Montaria}. totalDe vem em centavos
+// compra: {nome, preco de cada, n: quantos, se for mais de 1, m: {n: nome, p: Potência, r: Resistência} da montaria comprada pelo quadro Montaria}. totalDe vem em centavos
 const totalDe=x=>centavos(x.preco)*(x.n||1),comN=x=>(x.n>1?x.n+'x ':'')+x.nome,compraTxt=x=>`${comN(x)}${x.m?.n?` (${x.m.n})`:''} por ${din(totalDe(x)/100)}${x.pn?`, para ${x.pn}`:''}`;
 const listaDaCompra=x=>x.arma?armas:ANIMAIS.includes(x.nome)?animais:itens;
 // um item que vai de uma ficha para outra (passar.js e sessao.js): só o que dá para conferir: pode vir de um link, de um backup ou de outra ficha

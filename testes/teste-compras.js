@@ -67,13 +67,19 @@ const fica=(p,v)=>p.waitForFunction(x=>JSON.stringify([sobraGrana(),armas.length
  const J=await ap(),A=await ap(),COD='M'+Date.now().toString(36).toUpperCase().slice(-7);
  for(const[p,n,j]of[[J,'Lucas',true],[A,'Ana',false]]){await p.goto(U+'entrar.html');await p.evaluate(a=>nuvem.entrar(a),{codigo:COD,nome:n,pin:'9999',juiz:j,criar:true})}
  await A.goto(U+'sacramento.html');await A.evaluate(x=>{carregar(x);gravarFicha()},{...h,ganho:200});await J.goto(U+'juiz.html');await J.waitForFunction(()=>nuvem.grupo().length===1);await J.evaluate(()=>nuvem.grupo().forEach(g=>porPj(lerPersonagem(g.p))));await A.waitForFunction(()=>nuvem.mesaDe(atual).compras);
- const pedir=async()=>{await A.click('#fim >> text=Conseguiu uma montaria');await A.fill('#pergunta input >> nth=0','Trovão');await A.selectOption('[aria-label="Pontos da montaria"]','2');await A.selectOption('[aria-label="Como conseguiu"]','c');await A.fill(preco,'150');assert.equal(await sim(A).textContent(),'Pedir ao Juiz');await foto(A,'montaria');await sim(A).click();await J.waitForSelector('#compra[open]');await J.waitForTimeout(600)};
+ const pedir=async(pts='1,2')=>{await A.click('#fim >> text=Conseguiu uma montaria');await A.fill('#pergunta input >> nth=0','Trovão');await A.selectOption('[aria-label="Como conseguiu"]','c');await A.selectOption('[aria-label="Pontos da montaria"]',pts);await A.fill(preco,'150');assert.equal(await sim(A).textContent(),'Pedir ao Juiz');await foto(A,'montaria');await sim(A).click();await J.waitForSelector('#compra[open]');await J.waitForTimeout(600)};
  const mont=v=>A.waitForFunction(x=>JSON.stringify([sobraGrana(),semMont,semMont?'':$('mnome').value+mont.join(),animais.length,pedidosDeCompra().length])===x,JSON.stringify(v));
  await pedir();await mont([400,true,'',0,1]);assert.match(await A.textContent('#fim'),/Esperando o Juiz confirmar: Cavalo \(Trovão\) por \$150/);assert.match(await J.textContent('#compra'),/Cavalo \(Trovão\) por \$150.*Potência 1 e Resistência 2/s);await foto(J,'juiz-montaria');
  await J.click('#compra button >> nth=1');await mont([400,true,'',0,0]);
  await pedir();await J.click('#compra button >> nth=0');await mont([250,false,'Trovão1,2',0,0]);await A.reload();await A.waitForTimeout(1000);await mont([250,false,'Trovão1,2',0,0]);
  // desfez: a montaria sai, o dinheiro volta e a pergunta também
  await J.click('#desfazer');await mont([400,true,'',0,1]);await J.waitForSelector('#compra[open]');await J.waitForTimeout(600);await J.click('#compra button >> nth=0');await mont([250,false,'Trovão1,2',0,0]);
+ // comprada com menos de 3 pontos: a ficha continua completa, e a criação continua bloqueada
+ await A.evaluate(()=>{ganho+=150;trocarMontaria(true)});await pedir('0,1');assert.match(await J.textContent('#compra'),/Potência 0 e Resistência 1/);await J.click('#compra button >> nth=0');await mont([250,false,'Trovão0,1',0,0]);
+ await A.reload();await A.waitForTimeout(1000);await mont([250,false,'Trovão0,1',0,0]);assert.deepEqual(await A.evaluate(()=>[travada,etapa,montComprada]),[true,6,true]);assert.match(await A.textContent('#fim'),/Vida: 7 de 7/);
+ // só a comprada: nas outras formas continuam os 3
+ await A.evaluate(()=>trocarMontaria(true));await A.click('#fim >> text=Conseguiu uma montaria');const op=()=>A.locator('[aria-label="Pontos da montaria"] option').count();assert.equal(await op(),5);
+ await A.selectOption('[aria-label="Como conseguiu"]','c');assert.equal(await op(),11);await A.selectOption('[aria-label="Pontos da montaria"]','0,0');await A.selectOption('[aria-label="Como conseguiu"]','g');assert.equal(await A.inputValue('[aria-label="Pontos da montaria"]'),'');assert(await sim(A).isDisabled());
 }
 { // sem conta: ficha e Mesa no mesmo aparelho
  const p=await ap();await p.goto(U+'manifest.webmanifest');await p.evaluate(x=>localStorage.setItem('sacramento-personagens',JSON.stringify([x])),h);await p.goto(U+'juiz.html');await p.evaluate(()=>porPj(lerPersonagem(nuvem.fichas()[0])));
