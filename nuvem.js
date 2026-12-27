@@ -299,6 +299,8 @@ const nuvem=(()=>{
     const semMont=meus.filter(c=>c.semMont).map(c=>[c.ref,c.semMont]);
     if(semMont.length)r.semMont=Object.fromEntries(semMont);
     if(meus.length&&m.desfeitos?.length)r.desfeitos=m.desfeitos;
+    // Fase de Bando: 1 se começou, 0 se não. Quem não está na Mesa fica sem resposta
+    if(meus.length)r.fase=Object.fromEntries(meus.map(c=>[c.ref,m.base?.fase?1:0]));
     if(m?.rodada&&m.luta&&meus.length){
       r.luta=m.luta;r.vistos=vistos;
       r.pj=Object.fromEntries(meus.map(c=>{const x=c.membros[0];const mov=c.mov+(c.descarte==='K'?1:0);return[c.ref,{sit:x.sit||0,mov:[Math.max(0,mov-(x.movs||0)),mov],sobra:x.sobra||0,def:defesaCom(c.defesa,x.sit,c.habs),viol:c.viol||0,vida:c.vida+(c.descarte==='J'?1:0),...(x.livrou&&{livrou:1}),penas:(x.penas||[]).map(p=>[p.i,p.valendo?1:0])}]}));
@@ -474,7 +476,7 @@ const nuvem=(()=>{
     mesaDe:id=>{
       const la=lerJson(LUTA)||{},aqui=daMesa(lerJson(MESA),[id],lista(ATAQUES).map(x=>x.id)),x=la.luta&&la.acoes?.[id]?la:aqui.luta?aqui:null;
       const i=la.ini?.eu?.[id]?la.ini:aqui.ini;
-      return{usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
+      return{fase:la.fase?.[id]??aqui.fase?.[id],usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};

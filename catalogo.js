@@ -242,11 +242,11 @@ const REMEDIOS={
   'Laxante (frasco)':'Não cura Vida. Para prisão de ventre e inchaço.',
   'Mil-folhas (erva)':'Não cura Vida. Para nariz entupido.',
   'Morfina (ampola)':'Não cura Vida. Anestésico para cirurgias, dá sono.',
-  'Pomada de cavalo (pasta)':'Cura 3 de Vida da montaria. Usar: só no descanso.',
+  'Pomada de cavalo (pasta)':'Cura 3 de Vida da montaria. Usar: só na Fase de Bando.',
   'Tônico milagroso (frasco)':'Puxe uma carta: preta cura 3 de Vida, vermelha envenena. Usar: sem gastar Ação.',
-  'Unguento (pasta)':'Cura 1 de Vida. Usar: só no descanso.',
-  'Unguento (frasco)':'Cura 1 de Vida. Usar: só no descanso.',
-  'Unguento Cura Tudo (cura +1 Vida)':'Cura 1 de Vida. Usar: só no descanso.',
+  'Unguento (pasta)':'Cura 1 de Vida. Usar: só na Fase de Bando.',
+  'Unguento (frasco)':'Cura 1 de Vida. Usar: só na Fase de Bando.',
+  'Unguento Cura Tudo (cura +1 Vida)':'Cura 1 de Vida. Usar: só na Fase de Bando.',
   'Xarope de tosse (frasco)':'Não cura Vida. Para tosse.'};
 // o que cada arma especial faz além do dano (pág. 58)
 const PODER_ARMA={

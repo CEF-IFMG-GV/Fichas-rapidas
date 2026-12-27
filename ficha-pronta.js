@@ -173,7 +173,8 @@ function escolhidoGastar(qual='gastaritem'){
 function sugerirUso(){
   const x=escolhidoGastar();$('usei').disabled=!x;
   const cura=x&&x[0]===itens&&curaDe(x[1].nome);
-  $('curadica').textContent=cura?cura.texto:'';
+  const nao=cura?.descanso?impedeDescanso():'';
+  $('curadica').textContent=cura?cura.texto+(nao&&' '+nao):'';
   $('usei').textContent=cura?(cura.nao?'Carta preta: curou':'Usei para curar'):'Usei ou perdi';
   $('perdi').hidden=!cura;$('perdi').textContent=cura?.nao||'Perdi ou dei, sem curar';
 }
@@ -192,16 +193,22 @@ function sugerirVenda(){
 const CURAS=[
   [/^Adrenalina/,{o:'dano',q:3,acao:1,texto:'Gasta 1 Ação de Combate e cura 3 de Vida na hora. Depois do combate, perde 1 Ação de Combate e 1 Movimento até descansar.'}],
   [/^Cânfora/,{o:'dano',q:1,acao:1,texto:'Gasta 1 Ação de Combate e cura 1 de Vida.'}],
-  [/^Unguento/,{o:'dano',q:1,texto:'Usado durante o descanso, cura 1 de Vida.'}],
-  [/^Pomada de cavalo/,{o:'montaria',q:3,texto:'Usada durante o descanso, cura 3 de Vida da montaria.'}],
+  [/^Unguento/,{o:'dano',q:1,descanso:1,texto:'Só na Fase de Bando: cura 1 de Vida.'}],
+  [/^Pomada de cavalo/,{o:'montaria',q:3,descanso:1,texto:'Só na Fase de Bando: cura 3 de Vida da montaria.'}],
   [/^Tônico milagroso/,{o:'dano',q:3,nao:'Carta vermelha: não curou',texto:'Faça um Teste de Sorte com uma carta. Se for preta, cura 3 de Vida na hora. Se for vermelha, não cura e o personagem fica envenenado.'}]];
 const curaDe=nome=>CURAS.find(([r])=>r.test(nome))?.[1];
+// remédio de descanso só na Fase de Bando, que o Juiz começa na Mesa. Diz por que não dá, ou ''
+function impedeDescanso(){
+  const{fase,luta}=nuvem.mesaDe(atual);
+  return luta?'O combate ainda não acabou.':fase===0?'O Juiz ainda não começou a Fase de Bando.':'';
+}
+const impedeCura=cura=>semVidaAgora()?soLevantar():cura.acao?impedeAcao():cura.descanso?impedeDescanso():'';
 // quanto dá para curar agora
 function machucado(o){const u=usoAtual(),max={dano:calcCombate().vida,dor:5,montaria:semMont?0:6+mont[1]}[o];return Math.min(max,Math.max(0,Math.floor(+u[o])||0))}
 function usarItem(){
   const x=escolhidoGastar(),cura=x&&x[0]===itens&&curaDe(x[1].nome);
   if(!cura)return gastarItem(null);
-  const impede=()=>semVidaAgora()?soLevantar():cura.acao?impedeAcao():'',nao=impede();if(nao)return $('gastaraviso').textContent='Não usou. '+nao;
+  const impede=()=>impedeCura(cura),nao=impede();if(nao)return $('gastaraviso').textContent='Não usou. '+nao;
   if(cura.o!=='montaria')vidaAgora();
   const {o,q}=cura,tem=machucado(o),curou=Math.min(q,tem),oque={dano:'Vida',dor:'Dor',montaria:'Vida da montaria'}[o];
   const usar=()=>{
@@ -212,7 +219,10 @@ function usarItem(){
     if(curou)marcar({[o]:tem-curou});
     $('gastaraviso').textContent+=curou?` Curou ${curou} de ${oque}.`:' Não havia o que curar.';
   };
-  curou?usar():perguntar('Usar mesmo assim?',`Não há ${oque} para curar agora.`,'Usar',usar);
+  const nada=`Não há ${oque} para curar agora.`;
+  // fora da Mesa do Juiz, só o jogador sabe se é a Fase de Bando
+  if(cura.descanso&&nuvem.mesaDe(atual).fase==null)return perguntar('O bando está na Fase de Bando?',['Este item só pode ser usado nela. Esta ficha não está na Mesa do Juiz, então o site não consegue conferir.',...(curou?[]:[nada])],'Sim, usar',usar);
+  curou?usar():perguntar('Usar mesmo assim?',nada,'Usar',usar);
 }
 // tira uma unidade da ficha, com o que o personagem recebeu por ela
 function tirarDaFicha([lista,g],venda){
@@ -239,8 +249,10 @@ function abrirItem(nome,chave){
   const{d,corpo}=janela('item-mochila',nome),cura=$('curadica').textContent,caixa=lerCaixa(chave.split('|')[1]);
   const vai=id=>()=>{d.close();if($('gastaritem').value!==chave)return;$(id).click()};
   if(cura)corpo.append(peca('p',cura));
+  const remedio=curaDe(chave.split('|')[1]),usar=tecla(caixa?'Perdi ou dei':$('usei').textContent,vai('usei'));
+  usar.disabled=!!remedio?.descanso&&!!impedeDescanso();
   corpo.append(peca('small',caixa?'A munição sai sozinha quando você toca em "Recarregar". Toque abaixo só se perdeu ou deu.':cura?'':'Ele sai da ficha, e o dinheiro não muda.'),
-    tecla(caixa?'Perdi ou dei':$('usei').textContent,vai('usei')));
+    usar);
   if(!$('perdi').hidden)corpo.append(tecla($('perdi').textContent,vai('perdi'),'sec'));
   corpo.append(tecla('Cancelar',()=>d.close(),'sec'));
 }
