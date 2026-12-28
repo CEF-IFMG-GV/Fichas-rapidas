@@ -68,8 +68,8 @@ function contaAtaque(nome,dano,{viol=0,fis=0,nivel=1,habs=[]}){
   if(nome==='Revólver'&&tem('Dedo quente')){viol++;dicas.push('Dedo quente: +1 no teste, já somado.');confirmar.push({hab:'Dedo quente',pergunta:'O alvo está sem cobertura?',vida:mais})}
   if((nome==='Fuzil'||nome==='Arco e flecha')&&tem('Zói de gavião')){viol++;dicas.push('Zói de gavião: +1 no teste, já somado.');confirmar.push({hab:'Zói de gavião',pergunta:'Está distante o suficiente ou em posição vantajosa?',vida:mais})}
   if(['Faca','Faca de caça','Navalha','Derringer'].includes(nome)&&tem('Ataque sacana'))confirmar.push({hab:'Ataque sacana',pergunta:'Pegou o alvo de surpresa, com a arma escondida?',vida:mais});
-  if(['Faca','Lança','Machadinha'].includes(nome)&&tem('Armas da natureza')&&fis)confirmar.push({hab:'Armas da natureza',pergunta:'A arma é rústica?',vida:fis});
-  if(nome===DESARMADO&&tem('Marretada')&&fis){somar(fis);dicas.push(`Marretada: +${fis} de Dor, já somado.`)}
+  if(['Faca','Lança','Machadinha'].includes(nome)&&tem('Armas da natureza')&&fis>0)confirmar.push({hab:'Armas da natureza',pergunta:'A arma é rústica?',vida:fis});
+  if(nome===DESARMADO&&tem('Marretada')&&fis>0){somar(fis);dicas.push(`Marretada: +${fis} de Dor, já somado.`)}
   if(naMao(nome)&&tem('Fúria dos aflitos')){somar(3);dicas.push('Fúria dos aflitos: +3 de Dor, já somado.')}
   if(nome==='Zarabatana')dicas.push('O veneno do dardo age à parte: veja com o Juiz.');
   const bomba=ehBomba(nome);
@@ -236,7 +236,7 @@ function abrirAtaque(x){
       corpo.append(g);
     }
     const precisa=na&&Math.max(2,na-c.viol),dado=varios?'em cada dado':'no dado';
-    corpo.append(peca('p',`Role ${varios?`${e.q} dados, cada um 1d6`:'1d6'} + ${c.viol}${na?`. ${c.na?`O teste pede ${na}`:`A Defesa é ${na}`}: ${precisa>6?'com esse bônus, nem o 6 alcança':`acerta com ${precisa} ou mais ${dado}`}`:' contra a Defesa do alvo'}. Tirar 1 é sempre falha.`,'conta'));
+    corpo.append(peca('p',`Role ${varios?`${e.q} dados, cada um 1d6`:'1d6'} ${maisMenos(c.viol,' ')}${na?`. ${c.na?`O teste pede ${na}`:`A Defesa é ${na}`}: ${precisa>6?`com ${c.viol<0?'essa penalidade':'esse bônus'}, nem o 6 alcança`:`acerta com ${precisa} ou mais ${dado}`}`:' contra a Defesa do alvo'}. Tirar 1 é sempre falha.`,'conta'));
     if(k){
       corpo.append(peca('h3',!varios?'Dano se acertar':k>1?'Dano de cada acerto':'Dano do acerto'));
       if(e.juntos)corpo.append(linhaDano(e.dano,'',(t,q)=>{e.dano[t]+=q;e.golpes.forEach(g=>{g[t]=e.dano[t]})}));

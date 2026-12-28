@@ -18,12 +18,12 @@ function desenhaFicha({p,jogador}){
   animais.splice(0,animais.length,...lista(p.animais).filter(x=>ANIMAIS.includes(x?.nome)).map(x=>({nome:x.nome,preco:num(x.preco),esp:0})));
   ganho=Math.min(1e6,Math.max(-1e6,+p.ganho||0));
   const corpo=[],por=(titulo,...linhas)=>corpo.push(el('h3',titulo),...linhas.map(x=>typeof x==='string'?el('p',x):x));
-  const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x+' ');s.append(el('b',v[i]));d.append(s)});return d};
+  const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x+' ');s.append(el('b',comMenos(v[i])));d.append(s)});return d};
   corpo.push(el('p',`${jogador?`De ${jogador}. `:''}Nível ${e.nivel}. É a última versão que o jogador salvou.`));
   por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${uso.montaria&&!p.semMont?` A montaria perdeu ${uso.montaria} de Vida.`:''}`]:[]),...(c.nota?[c.nota]:[]),...(vest?[`Vestindo ${vest.nome}: ${c.gp<vest.limite?`reduz ${vest.reduz} de cada tiro ou golpe e aguenta mais ${vest.limite-c.gp}`:'quebrada, não segura mais dano'}. ${vest.pena}, já descontado.`]:[]));
   por('Atributos',pontos(NOMES_ATR,e.a));
   por('Antecedentes',pontos(NOMES_ANT,e.n));
-  if(perm.length)por('Mudanças permanentes',...perm.map(x=>textoPerm(x,NOMES_ATR,NOMES_ANT)));
+  if(perm.length)por('Mudanças permanentes',...permJuntas().map(x=>textoPerm(x,NOMES_ATR,NOMES_ANT)));
   por('Habilidades',...(c.habs.length?c.habs.map(h=>{
     const d=el('details'),v=e.habs.filter(x=>x===h).length;
     d.append(el('summary',v>1?`${h} (${v} vezes)`:h),el('p',HAB.find(x=>x[0]===h)[1]));return d;

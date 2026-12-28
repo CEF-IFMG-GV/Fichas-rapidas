@@ -1,0 +1,35 @@
+// O Juiz troca a arma do NPC que já está na mesa: no cartão, no grupo e na janela de ataque
+const {chromium,devices}=require('playwright'),assert=require('assert');const U='http://localhost:8081/',S=process.env.FOTOS;
+const NPC={nome:'Bandido',ndc:3,esp:false,vida:9,acoes:4,defesa:5,arma:'',prot:'',nota:'',q:1};
+(async()=>{const b=await chromium.launch(),errs=[];let ruim=0;
+const mesaNova=async(npc,luta=true)=>{const c=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block'}),p=await c.newPage();p.setDefaultTimeout(7000);p.on('pageerror',e=>errs.push(e.message));
+ await p.goto(U+'juiz.html');await p.evaluate(([npc,luta])=>{porPj({ref:'',nome:'Rosa',vida:6,acoes:2,mov:2,viol:0});porNpc(npc);mudar(()=>{mesa.lista.forEach(c=>{c.carta=c.tipo==='npc'?'K♥':'5♣'})});if(luta)document.getElementById('avancar').click();else{abertos.add(mesa.lista[1].id);desenha()}
+  window.ele=(i=0)=>{const c=mesa.lista.find(c=>c.tipo==='npc'),m=c.membros[i];return{arma:fichaDe(c,m).arma,balas:balasDe(c,m),acoes:acoesDe(c,m),misto:misto(c)}}},[npc,luta]);return p};
+const caso=async(n,f)=>{try{await f();console.log('ok',n)}catch(e){ruim++;console.log('RUIM',n,e.stack.split('\n').slice(0,6).join(' / '))}};
+const foto=async(p,n)=>{assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),n+' largura');if(S){await p.waitForTimeout(500);await p.screenshot({path:`${S}/${n}.png`,fullPage:true})}};
+const atacar=async(p,arma,quem='Bandido')=>{await p.click(`[aria-label="Atacar com ${quem}"]`);if(arma)await p.selectOption('#ataque label:has-text("Com o quê") select',arma);await p.selectOption('#ataque label:has-text("Em quem") select',{label:'Rosa'})};
+const aviso=p=>p.textContent('#aviso');
+await caso('no cartão: troca sem gastar Ação, e as balas de cada arma são lembradas',async()=>{const p=await mesaNova(NPC),arma='[aria-label="Arma de Bandido"]';
+ await p.selectOption(arma,'Revólver: 1 Vida');assert.deepEqual(await p.evaluate(()=>ele()),{arma:'Revólver: 1 Vida',balas:6,acoes:4,misto:false});assert.match(await aviso(p),/Bandido agora usa Revólver/);await foto(p,'troca-cartao');
+ await atacar(p);await p.click('#ataque >> text=Acertou');assert.equal((await p.evaluate(()=>ele())).balas,5);
+ const fuzil=await p.$eval(arma,s=>[...s.options].find(o=>o.value.startsWith('Fuzil:')).value);await p.selectOption(arma,fuzil);assert.equal((await p.evaluate(()=>ele())).balas,5);
+ await p.selectOption(arma,'Revólver: 1 Vida');assert.deepEqual(await p.evaluate(()=>ele()),{arma:'Revólver: 1 Vida',balas:5,acoes:3,misto:false});
+ await p.click('#desfazer');assert.match((await p.evaluate(()=>ele())).arma,/^Fuzil/);
+ assert(await p.$eval(arma,s=>[...s.options].find(o=>o.value.startsWith('Mauser')).disabled));
+ await p.selectOption(arma,'');assert.equal((await p.evaluate(()=>ele())).balas,0)});
+await caso('na janela de ataque: arma de fogo passa a ser a do NPC e conta as balas',async()=>{const p=await mesaNova({...NPC,arma:'Navalha: 3 Dor'});
+ await atacar(p,'Espingarda');assert(!await p.$('#ataque option[value^="Mauser"]'));await foto(p,'troca-ataque');await p.click('#ataque >> text=Acertou');
+ let e=await p.evaluate(()=>ele());assert.match(e.arma,/^Espingarda:/);assert.deepEqual([e.balas,e.acoes],[1,3]);assert.match(await aviso(p),/Bandido trocou de arma\..*Resta 1 bala/);
+ await atacar(p);await p.click('#ataque >> text=Acertou');assert.equal((await p.evaluate(()=>ele())).balas,0);
+ await p.selectOption('[aria-label="Arma de Bandido"]','Navalha: 3 Dor');await atacar(p,'Espingarda');assert.match(await p.textContent('#ataque'),/Espingarda está sem balas/)});
+await caso('grupo: um só, todos, e um tiro com outra arma',async()=>{const p=await mesaNova({...NPC,nome:'Capangas',arma:'Revólver: 1 Vida',q:3});
+ await p.click('.membro .topo >> nth=1');await p.selectOption('[aria-label="Arma de Capanga 2"]','Garrucha: '+await p.evaluate(()=>danoDaArma('Garrucha')));
+ assert.deepEqual(await p.evaluate(()=>[0,1,2].map(i=>ele(i).arma.split(':')[0])),['Revólver','Garrucha','Revólver']);assert.equal(await p.$eval('[aria-label="Arma de todos de Capangas"]',s=>s.value),'-');await foto(p,'troca-grupo');
+ await atacar(p,'Fuzil','Capanga 3');await p.click('#ataque >> text=Acertou');assert.deepEqual(await p.evaluate(()=>[0,1,2].map(i=>ele(i).balas)),[6,1,4]);
+ await p.selectOption('[aria-label="Arma de todos de Capangas"]','Revólver: 1 Vida');assert.deepEqual(await p.evaluate(()=>[ele(1).balas,ele(2).balas,ele().misto]),[6,6,false])});
+await caso('antes do combate e NPC Especial com arma especial',async()=>{const p=await mesaNova({...NPC,esp:true,liv:false},false);
+ const v=await p.$eval('[aria-label="Arma de Bandido"]',s=>[...s.options].find(o=>o.value.startsWith('Mauser')).value);await p.selectOption('[aria-label="Arma de Bandido"]',v);
+ assert.equal((await p.evaluate(()=>ele())).balas,15);assert.match(await p.textContent('#ordem'),/Mauser C69: 15 de 15 balas/)});
+await caso('formulário de NPC novo continua travando arma especial',async()=>{const p=await mesaNova(NPC);
+ assert.deepEqual(await p.evaluate(()=>{const s=$('arma'),o=()=>[...s.options].find(x=>x.value.startsWith('Mauser')),r=[o().disabled];$('especial').checked=true;$('especial').onchange();r.push(o().disabled);s.value=o().value;$('especial').checked=false;$('especial').onchange();r.push(s.value);return r}),[true,false,''])});
+await b.close();assert.deepEqual(errs,[]);process.exit(ruim?1:0)})().catch(e=>{console.error(e);process.exit(1)});

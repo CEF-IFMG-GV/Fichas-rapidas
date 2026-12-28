@@ -52,7 +52,7 @@ await f.fill('#busca','cantil');await f.click('#catalogo [aria-label="Comprar Ca
 await p.click('#compra button >> nth=0');await f.waitForFunction(v=>sobraGrana()===v,antes-5);await foto('loja',f);assert(await f.evaluate(()=>ler().find(x=>x.id===atual).itens.some(i=>i.nome==='Cantil')));
 assert(await f.isDisabled('#litens [aria-label="Tirar Cantil"]'));await f.click('#volta');assert(await f.isVisible('.cartaz'));assert(await f.isHidden('#volta'));
 // Juiz libera
-const ana=p.locator('.comb',{hasText:'Ana'}).first();await ana.locator('.topo').click();await ana.locator('details summary').click();await ana.locator('text=Liberar a criação').click();
+const ana=p.locator('.comb',{has:p.locator('.topo b',{hasText:/^Ana$/})});await ana.locator('.topo').click();await ana.locator('details summary').click();await ana.locator('text=Liberar a criação').click();
 await f.waitForFunction(()=>!document.getElementById('volta').hidden);await f.click('#volta');assert.match(await f.textContent('#pergunta'),/ficha original/);await f.click('#pergunta >> text=Editar a criação >> nth=-1');assert.match(await f.textContent('#passo-nome'),/Etapa 6/);await f.click('#prox');
 await ana.locator('text=Bloquear a criação').click();await f.waitForFunction(()=>document.getElementById('volta').hidden);
 await f.goto(U+'index.html');assert.equal(await f.locator('#recentes a.sec').count(),1);await f.click('.porta >> nth=0');await f.waitForURL(/sacramento/);await f.waitForSelector('#lista button');assert(await f.isVisible('#lista'));

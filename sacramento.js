@@ -22,7 +22,7 @@ const soma=v=>v.reduce((x,y)=>x+y,0);
 const totalAnt=()=>4+a[2];
 // com a Trilha cumprida, +2 de Vida (a Mesa do Juiz conta igual)
 const calc=()=>{const e=efetivo(),redimido=cumprida(trilhaAtual()),p=protecao();
-  return{defesa:e.habs.includes('Fúria dos aflitos')?4:5,vida:Math.max(1,6+e.a[0]+parrudo()+e.vida+(redimido?2:0)),mov:penalizar(1+e.a[1],p?.mov),acao:penalizar(1+e.a[3],p?.acao)}};
+  return{defesa:e.habs.includes('Fúria dos aflitos')?4:5,vida:Math.max(1,6+e.a[0]+parrudo()+e.vida+(redimido?2:0)),mov:penalizar(umMais(e.a[1]),p?.mov),acao:penalizar(umMais(e.a[3]),p?.acao)}};
 
 function linhas(caixa,itens,valores,sobra,max){
   $(caixa).innerHTML='';
@@ -152,7 +152,7 @@ async function preencher(bytes){
   texto('text_7mjum',c.mov);texto('text_8ejwm',c.acao);
   texto('text_9kngf',c.defesa);texto('text_74xwsz','0/'+c.vida);
   const nomes=f.getFields().map(x=>x.getName());
-  ANT.forEach((x,i)=>x[2].split(' ').slice(0,e.n[i]).forEach(num=>
+  ANT.forEach((x,i)=>x[2].split(' ').slice(0,Math.max(0,e.n[i])).forEach(num=>
     {
     const cx=f.getCheckBox(nomes.find(k=>k.startsWith(`checkbox_${num}`)&&!/\d/.test(k[9+num.length]||'')));
     cx.check();
@@ -161,7 +161,9 @@ async function preencher(bytes){
     doc.getPage(0).drawCircle({x:r.x+r.width/2,y:r.y+r.height/2,size:3,color:PDFLib.rgb(.62,.11,.07)});
   }));
   if(e.habs.length>3)f.getTextField('textarea_11lkas').setFontSize(7);
-  texto('textarea_11lkas',e.habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[2].replace(/−/g,'-')).join('\n'));
+  // a ficha oficial só tem caixas para marcar: Antecedente negativo vai escrito junto das Habilidades
+  const negativos=ANT.map((x,i)=>e.n[i]<0?`${x[0]} ${e.n[i]}`:'').filter(Boolean);
+  texto('textarea_11lkas',[...e.habs.map(h=>h+': '+HAB.find(x=>x[0]===h)[2].replace(/−/g,'-')),...(negativos.length?['Antecedentes: '+negativos.join(', ')]:[])].join('\n'));
   const limpo=s=>s.replace(/[^\x20-\x7E\u00A0-\u00FF]/g,'');
   // sem montaria, os campos dela ficam em branco: o arquivo oficial já vem com zeros
   [limpo($('mnome').value),...montAgora(),'0/'+vidaDaMontaria()].forEach((v,i)=>texto(['text_52roeh','text_53qekg','text_72patf','text_73jqtw'][i],semMont?'':v));

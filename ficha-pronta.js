@@ -466,22 +466,26 @@ function desenhaPerm(){
     s.add(new Option('O que mudou?',''));s.add(new Option('Vida','v'));
     [['Atributos','a'],['Antecedentes','n']].forEach(([t,k],i)=>{const g=document.createElement('optgroup');g.label=t;nomes[i].forEach((x,j)=>g.append(new Option(x,k+j)));s.append(g)});
   }
-  $('permanentes').querySelector('summary').textContent=`Mudanças permanentes${perm.length?` (${perm.length})`:''}`;
-  $('permlista').replaceChildren(...perm.map(x=>{
+  const juntas=permJuntas();
+  $('permanentes').querySelector('summary').textContent=`Mudanças permanentes${juntas.length?` (${juntas.length})`:''}`;
+  $('permlista').replaceChildren(...juntas.map(x=>{
     const t=textoPerm(x,...nomes),d=document.createElement('div'),p=document.createElement('p'),b=botao('✕',()=>{
-      perguntar('Tirar esta mudança?',t,'Tirar',()=>{mudarNaSessao(()=>perm.splice(perm.indexOf(x),1));$('permaviso').textContent='Mudança tirada.'});
+      // uma de cada vez, começando pela última
+      const ultima=x.l.at(-1),sobra=x.q-ultima.q;
+      perguntar(sobra?'Tirar 1 ponto desta mudança?':'Tirar esta mudança?',sobra?`${t}. Vai ficar ${maisMenos(sobra)}.`:t,'Tirar',()=>{mudarNaSessao(()=>perm.splice(perm.indexOf(ultima),1));$('permaviso').textContent=sobra?`Agora é ${maisMenos(sobra)}.`:'Mudança tirada.'});
     },'sec');
     d.className='pena';p.textContent=t;b.setAttribute('aria-label','Tirar a mudança '+t);d.append(p,b);return d;
   }));
   const v=permValor(),a=s.value;
-  $('permmenos').disabled=v==null||perm.length>=60||v<=(a==='v'?1:0);
+  $('permmenos').disabled=v==null||perm.length>=60||a==='v'&&v<=1;
   $('permmais').disabled=v==null||perm.length>=60||(a[0]==='n'&&v>=5);
 }
+const MINIMO_1={a1:'Movimentos ficam',a3:'Ações de Combate ficam'};
 function mudarParaSempre(q){
   const alvo=$('permalvo').value;if(!alvo)return;
   const x={alvo,q,motivo:$('permmotivo').value.trim(),nv:evo.length+1};mudarNaSessao(()=>perm.push(x));
   $('permmotivo').value='';
-  $('permaviso').textContent=`${$('permalvo').selectedOptions[0].text} agora é ${permValor()}.${alvo==='a2'?` Intelecto dá ponto de Antecedente: ${q<0?'tire':'some'} 1 de um deles também.`:''}`;
+  $('permaviso').textContent=`${$('permalvo').selectedOptions[0].text} agora é ${comMenos(permValor())}.${permValor()<0&&MINIMO_1[alvo]?` ${MINIMO_1[alvo]} no mínimo, que é 1.`:''}${alvo==='a2'?` Intelecto dá ponto de Antecedente: ${q<0?'tire':'some'} 1 de um deles também.`:''}`;
 }
 $('permalvo').onchange=()=>{$('permaviso').textContent='';desenhaPerm()};
 $('permmenos').onclick=()=>mudarParaSempre(-1);$('permmais').onclick=()=>mudarParaSempre(1);
@@ -698,7 +702,7 @@ function desenhaPronta(){
     l.append(t,b('−',menos,podeMenos),b('+',mais,podeMais));return l;
   }
   const quadro=(titulo,...dentro)=>{const d=el('div',null,'quadro');d.append(el('h3',titulo),...dentro);return d};
-  const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x[0]);if(!v[i])s.className='zero';s.append(el('b',v[i]));d.append(s)});return d};
+  const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x[0]);if(!v[i])s.className='zero';s.append(el('b',comMenos(v[i])));d.append(s)});return d};
   const titulo=el('div',null,'cartaz');titulo.append(el('h2',$('nome').value.trim()||'Sem nome'),el('p','Nível '+e.nivel));
 
   const bloco=()=>$('fim').querySelector('.em-luta'),circulo=(classe,i)=>bloco().querySelectorAll(`.${classe} i`)[i];

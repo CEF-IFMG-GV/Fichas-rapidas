@@ -19,11 +19,22 @@ function lerPerm(l){
   perm.splice(0,perm.length,...(Array.isArray(l)?l:[]).slice(0,60).filter(x=>/^(v|a[0-3]|n[0-7])$/.test(x?.alvo)&&(x.q===1||x.q===-1))
     .map(x=>({alvo:x.alvo,q:x.q,motivo:String(x.motivo||'').slice(0,60),nv:Math.min(6,Math.max(1,Math.floor(+x.nv)||1))})));
 }
-const textoPerm=(x,atr,ant)=>`${x.q>0?'+1':'−1'} ${x.alvo==='v'?'de Vida':'em '+(x.alvo[0]==='a'?atr:ant)[x.alvo[1]]}${x.motivo?`: ${x.motivo}`:''}`;
+// na tela, pontos perdidos (ou ganhos) no mesmo lugar viram uma linha só: {alvo, q somado, motivo, l: as mudanças}. Guardados, continuam um a um, por causa do nível
+function permJuntas(){
+  const g=[];
+  perm.forEach(x=>{const y=g.find(z=>z.alvo===x.alvo&&z.q>0===x.q>0);if(y){y.q+=x.q;y.l.push(x)}else g.push({alvo:x.alvo,q:x.q,l:[x]})});
+  g.forEach(y=>{y.motivo=[...new Set(y.l.map(x=>x.motivo).filter(Boolean))].join(', ')});return g;
+}
+const textoPerm=(x,atr,ant)=>`${maisMenos(x.q)} ${x.alvo==='v'?'de Vida':'em '+(x.alvo[0]==='a'?atr:ant)[x.alvo[1]]}${x.motivo?`: ${x.motivo}`:''}`;
+// Atributo e Antecedente podem ficar negativos. Movimentos e Ações (1 + pontos) nunca ficam abaixo de 1
+const umMais=pontos=>Math.max(1,1+pontos);
+const comMenos=v=>String(v).replace('-','−');
+// o que se soma ao dado: '+ 2' ou '− 1'
+const maisMenos=(v,esp='')=>(v<0?'−':'+')+esp+Math.abs(v);
 function efetivo(){
   const at=[...a],an=[...n];let vida=0;
   // cada mudança conta a partir do nível em que aconteceu: o Físico perdido depois não tira Vida dos níveis de antes
-  const mudar1=x=>{if(x.alvo==='v')return vida+=x.q;const l=x.alvo[0]==='a'?at:an,i=x.alvo[1];l[i]=Math.max(0,l[i]+x.q)};
+  const mudar1=x=>{if(x.alvo==='v')return vida+=x.q;const l=x.alvo[0]==='a'?at:an,i=x.alvo[1];l[i]+=x.q};
   evo.forEach((x,i)=>{
     perm.filter(y=>y.nv===i+1).forEach(mudar1);
     const r=NIVEIS[i+2];
