@@ -359,6 +359,31 @@ function textoAtaque(quem,arma,alvo,{golpes,erros,semProt,quebra}){
   if(i<k)frases.push(`${k-i===1?'O outro acerto não contou':`Os outros ${k-i} acertos não contaram`}, porque ${alvo.m.nome} já tinha caído.`);
   return`${quem} atacou ${q} vezes${como}: ${quantos(k,'acerto','acertos')} em ${alvo.m.nome}${erros?` e ${quantos(erros,'erro','erros')}`:''}. ${frases.join(' ')}`;
 }
+function tirarDaMesa(c){
+  // o que acontece com o próximo (rodada nova, sangramento) também vai no aviso
+  const passou=mesa.vez===c.id?passarVez():'';
+  mesa.lista=mesa.lista.filter(x=>x.id!==c.id);
+  // o que esperava o Juiz não se perde: se o personagem voltar em até 7 dias, a Mesa pergunta de novo
+  esquecerPedidos([c]);
+  if(mesa.vez===c.id)mesa.vez=null;
+  if(!mesa.lista.length)mesa.rodada=0;
+  return c.nome+' saiu da mesa.'+(c.tipo==='pj'&&(c.crimes||c.xp)?' Os crimes e o XP saíram junto: "Desfazer" traz de volta.':'')+(passou&&mesa.vez?' '+passou:'');
+}
+// O jogador excluiu a ficha: o personagem sai da Mesa sozinho. mesa.excluidos guarda quem já saiu assim, para o "Desfazer" do Juiz valer
+function tirarExcluidos(ids){
+  const feitos=mesa.excluidos||[],ficam=feitos.filter(x=>ids.includes(x)),saem=mesa.lista.filter(c=>c.tipo==='pj'&&ids.includes(c.ref)&&!ficam.includes(c.ref));
+  if(!saem.length){
+    // a ficha voltou a existir: se for excluída de novo, sai de novo
+    if(ficam.length===feitos.length)return false;
+    mesa.excluidos=ficam;salvar();return true;
+  }
+  deFora(()=>mudar(()=>{
+    mesa.excluidos=[...ficam,...saem.map(c=>c.ref)];
+    return saem.map(c=>`A ficha de ${c.nome} foi excluída. ${tirarDaMesa(c)}`).join(' ');
+  }));
+  return true;
+}
+nuvem.aoExcluir=tirarExcluidos;
 // o que chega da ficha dos jogadores. vistos não volta no "Desfazer", para o mesmo ataque não valer duas vezes
 function receberAtaques(l){
   // compra e roubo de montaria valem fora do combate. Ficam à espera se o personagem ainda não está na Mesa, por até 7 dias
@@ -555,6 +580,8 @@ function porPj({recebidos=[],gp=0,...p}){
       // se o Juiz marcou por último, vale o que a proteção já segurou aqui, a não ser que ela tenha sido consertada na ficha
       const m=ja.membros[0];m.gp=ja.prot===p.prot&&gp>=(ja.foto?.gp||0)&&(m.v||0)>(nuvem.uso(p.ref)?.v||0)?Math.max(m.gp||0,gp):gp;
       mudarVida(ja,[m],()=>Object.assign(ja,p));m.nome=p.nome;return`${p.nome} já estava na mesa. A ficha foi atualizada.${ja.semFicha?` Falta o jogador anotar ${ja.semFicha} de Vida perdida em "Mudanças permanentes"; aqui já está descontado.`:''}`}
+    // o Juiz pôs na Mesa alguém que já tinha sido excluído (por um link, por exemplo): fica
+    if(p.ref&&nuvem.excluidas().includes(p.ref))mesa.excluidos=[...new Set([...(mesa.excluidos||[]),p.ref])];
     mesa.lista.push(base({tipo:'pj',...p,membros:[{...membro(p.nome),gp,vt:Date.now(),ub:{dano:0,dor:0}}]}));
     return p.nome+' entrou.';
   });
@@ -786,16 +813,7 @@ function desenhaCombatente(c){
     el('small',c.livre?'O jogador pode mudar atributos, antecedentes, habilidades e a compra inicial.':'Enquanto está na Mesa, o jogador não muda a criação. Libere para corrigir um erro.'));
   if(c.ref){const d=el('div',null,'montaria');d.dataset.id=c.id;aj.append(d)}
   if(c.tipo==='npc')aj.append(botao('Guardar '+c.nome+' para usar de novo',()=>guardarNpc({...c,q:c.membros.length,nomes:c.membros.map(m=>m.nome),fichas:misto(c)?c.membros.map(m=>m.f):null}),'sec'));
-  aj.append(botao('Tirar '+c.nome+' da mesa',()=>{const tirar=()=>mudar(()=>{
-    // o que acontece com o próximo (rodada nova, sangramento) também vai no aviso
-    const passou=mesa.vez===c.id?passarVez():'';
-    mesa.lista=mesa.lista.filter(x=>x.id!==c.id);
-    // o que esperava o Juiz não se perde: se o personagem voltar em até 7 dias, a Mesa pergunta de novo
-    esquecerPedidos([c]);
-    if(mesa.vez===c.id)mesa.vez=null;
-    if(!mesa.lista.length)mesa.rodada=0;
-    return c.nome+' saiu da mesa.'+(c.tipo==='pj'&&(c.crimes||c.xp)?' Os crimes e o XP saíram junto: "Desfazer" traz de volta.':'')+(passou&&mesa.vez?' '+passou:'');
-  });
+  aj.append(botao('Tirar '+c.nome+' da mesa',()=>{const tirar=()=>mudar(()=>tirarDaMesa(c));
   if(c.tipo!=='pj')return tirar();
   perguntar(`Tirar ${c.nome} da mesa?`,'O XP, os crimes, as Cartas de Sina e a Vida e a Dor marcadas aqui saem junto. A ficha do jogador não muda.'+(pedidosDe([c]).length?' Há um pedido dele esperando você: se ele voltar para a Mesa, a pergunta aparece de novo.':''),'Tirar da mesa',tirar);
   },'sec'));
@@ -926,7 +944,7 @@ $('desfazer').onclick=()=>{
   const voltam=[...antes.vistos.filter(x=>!mesa.vistos.includes(x)),...usos(antes).filter(x=>!usos(mesa).includes(x))].filter(x=>!antes.desfeitos?.includes(x));
   // o que os jogadores passaram continua passado; só a compra confirmada volta
   mesa.passes=antes.passes.filter(x=>!(x.compra&&voltam.includes(x.id)));
-  mesa.canceladas=antes.canceladas;mesa.vistos=[...new Set([...antes.vistos,...pedidosDe(mesa.lista)])];mesa.desfeitos=[...(antes.desfeitos||[]),...voltam].slice(-40);
+  mesa.canceladas=antes.canceladas;mesa.excluidos=antes.excluidos;mesa.vistos=[...new Set([...antes.vistos,...pedidosDe(mesa.lista)])];mesa.desfeitos=[...(antes.desfeitos||[]),...voltam].slice(-40);
   antes.lista.forEach(c=>{const r=mesa.lista.find(x=>x.id===c.id)?.roubos;r?.forEach(x=>{if(!c.roubos?.some(y=>y.id===x.id))vistosAqui.delete(x.id)})});
   voltarCompras(antes);
   carimbar(antes);salvar();desenha();

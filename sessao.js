@@ -37,7 +37,9 @@ nuvem.aoMudarGrupo=()=>{conferirEnsino();deFora(desenhaFidelidade);desenhaSalvos
 // combate começado antes de existir o ataque pela ficha
 function garantirLuta(){if(mesa.rodada&&!mesa.luta){mesa.luta=novoId();salvar()}}
 // a ficha pode estar aberta em outra aba deste aparelho
-addEventListener('storage',e=>{if(e.key===CHAVE_JUIZ||e.key===CHAVE_NOTAS)nuvem.aoPuxarMesa();if(e.key==='sacramento-ataques')receberAtaques(nuvem.ataques())});
+addEventListener('storage',e=>{if(e.key===CHAVE_JUIZ||e.key===CHAVE_NOTAS)nuvem.aoPuxarMesa();if(e.key==='sacramento-ataques')receberAtaques(nuvem.ataques());if(e.key==='sacramento-excluidas')excluidosAqui()});
+// Mesa e ficha no mesmo aparelho. Com o código da mesa, quem chama é nuvem.js, depois de acertar a Mesa com a dos outros aparelhos
+function excluidosAqui(){if(!nuvem.conta()?.juiz)tirarExcluidos(nuvem.excluidas())}
 function anotar(s,texto){
   notas[s]={data:notas[s]?.data||new Date().toLocaleDateString('pt-BR'),texto};
   if(!texto.trim())delete notas[s];

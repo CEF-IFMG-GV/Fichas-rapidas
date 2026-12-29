@@ -7,7 +7,7 @@ const nuvem=(()=>{
   const BANCO='https://fichas-rapidas-default-rtdb.firebaseio.com';
   const CONTAS='https://identitytoolkit.googleapis.com/v1/accounts:';
   const RENOVAR='https://securetoken.googleapis.com/v1/token';
-  const FICHAS='sacramento-personagens',MESA='sacramento-juiz',NOTAS='sacramento-juiz-notas',GRUPO='sacramento-grupo',CONTA='sacramento-nuvem',USO='sacramento-uso',AVISOS='sacramento-do-juiz',LUTA='sacramento-luta',ATAQUES='sacramento-ataques';
+  const FICHAS='sacramento-personagens',MESA='sacramento-juiz',NOTAS='sacramento-juiz-notas',GRUPO='sacramento-grupo',CONTA='sacramento-nuvem',USO='sacramento-uso',AVISOS='sacramento-do-juiz',LUTA='sacramento-luta',ATAQUES='sacramento-ataques',EXCLUIDAS='sacramento-excluidas';
   // as marcas de Vida, Dor e balas vão em um registro só, ao lado das fichas da pessoa
   const MARCAS='marcas';
   // sem conferir o tipo, uma ficha sem id passaria: a palavra "undefined" cabe na regra
@@ -349,7 +349,8 @@ const nuvem=(()=>{
   // A Mesa aberta usa os ataques dos jogadores e grava na hora. Se outro aparelho do Juiz usou antes, o banco recusa e vale o de lá
   async function usarAtaques(tk,tudo){
     const l=Object.values(tudo.fichas||{}).flatMap(f=>f[MARCAS]?lerAtaques(f[MARCAS]):[]),antes=localStorage.getItem(MESA);
-    if(!l.length||!api.aoAtacar?.(l))return;
+    const atacou=l.length&&api.aoAtacar?.(l),saiu=api.aoExcluir?.(excluidas());
+    if(!atacou&&!saiu)return;
     const depois=localStorage.getItem(MESA),texto=textoMesa(),c=conta();
     try{const m=await enviar(c,tk,'juiz',c.mesa,{d:texto});alterarConta(x=>{x.mesa={m,h:resumo(texto)}})}
     catch(e){if(e.tipo==='negado'&&antes&&localStorage.getItem(MESA)===depois){por(MESA,antes);api.aoPuxarMesa?.()}throw e}
@@ -371,8 +372,15 @@ const nuvem=(()=>{
     if(mudouAqui&&mudouLa&&r&&escolha!=='daqui'){conflito=true;return}
     if(mudouAqui||escolha==='daqui'){const m=await enviar(c,tk,'juiz',r,{d:texto});alterarConta(x=>{x.mesa={m,h}})}
   }
+  // fichas que alguém excluiu: as que o banco marca como apagadas e as excluídas neste aparelho. Uma que voltou (backup, link) não conta
+  let apagadasLa=[];
+  function excluidas(){
+    const vivas=new Set([...lista(FICHAS).map(p=>p?.id),...(conta()?.juiz?lista(GRUPO).map(x=>x.p.id):[])]);
+    return[...new Set([...(conta()?.juiz?apagadasLa:[]),...lista(EXCLUIDAS)])].filter(id=>ID.test(id)&&!vivas.has(id));
+  }
   function atualizarGrupo(c,tudo){
     const l=[];
+    apagadasLa=Object.values(tudo.fichas||{}).flatMap(f=>Object.keys(f).filter(id=>f[id]?.x===true));
     for(const[uid,fichas]of Object.entries(tudo.fichas||{}))if(uid!==c.uid){
       const marcas=fichas[MARCAS]?lerMarcas(fichas[MARCAS]):{};
       for(const f of Object.values(fichas))
@@ -482,7 +490,7 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,defesaCom,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,naoSalvou:null,porId:p=>semId(p)?porId(p,[]):p,idCerto:ID.test,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,defesaCom,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,aoExcluir:null,excluidas,excluiu:id=>{try{por(EXCLUIDAS,[...lista(EXCLUIDAS).filter(x=>x!==id),id].slice(-60))}catch(e){}},naoSalvou:null,porId:p=>semId(p)?porId(p,[]):p,idCerto:ID.test,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
     doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?{...lerMarca(m),prot:String(m.prot||''),gp:Math.max(0,Math.floor(+m.gp)||0)}:null},
     // a Mesa pode estar na internet ou neste mesmo aparelho
     mesaDe:id=>{

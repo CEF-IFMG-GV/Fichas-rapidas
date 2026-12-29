@@ -541,4 +541,4 @@ document.querySelectorAll('[data-sorteio]').forEach(b=>b.onclick=()=>{
   const[nome,...l]=SORTEIOS[b.dataset.sorteio],r=l.map(sorteio);
   $('regras-saida').textContent=`${nome}: ${r.length>1?`${r[0]} ${r[1]} e acordou ${r[2]}`:r[0]}.`;
 });
-garantirLuta();previa();desenha();receberAtaques(nuvem.ataques());
+garantirLuta();previa();desenha();receberAtaques(nuvem.ataques());excluidosAqui();

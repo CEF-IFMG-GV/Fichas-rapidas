@@ -84,6 +84,7 @@ function mostrarSalvo(){
   $('salvo').className=falhou?'p':'';
   $('salvo').hidden=salva&&!falhou&&!!nuvem.conta(); // quem está em uma mesa já lê isso no alto
   $('desfazer').hidden=!passos.length;
+  $('excluir').hidden=!salva;
 }
 $('desfazer').onclick=desfazerFicha;
 $('mnome').addEventListener('input',guardarFicha);
@@ -117,6 +118,18 @@ function puxarDoJuiz(){
 }
 addEventListener('storage',e=>{puxarDoJuiz();if(e.key===CHAVE)conferirAberta()});
 const avisar=t=>$('aviso').textContent=t;
+// excluir pela lista ou pelo botão no fim da ficha aberta
+function excluirFicha(p){
+  const naMesa=nuvem.mesaDe(p.id).compras;
+  perguntar(`Excluir ${p.nome||'este personagem'}?`,['Não dá para desfazer.'+(nuvem.conta()?' Some de todos os seus aparelhos.':''),...(naMesa?['O personagem também sai da Mesa do Juiz.']:[])],'Excluir',()=>{
+    if(!gravar(ler().filter(x=>x.id!==p.id)))return;
+    nuvem.excluiu(p.id);
+    // a ficha excluída sai da tela, para não voltar na próxima mudança
+    if(p.id===atual){carregar({});if(ler().length)mostrarEscolha();scrollTo(0,0)}
+    mostrarLista();avisar(`Personagem excluído: ${p.nome||'Sem nome'}.`);
+  });
+}
+$('excluir').onclick=()=>{const p=ler().find(x=>x.id===atual);if(p)excluirFicha(p)};
 function mostrarLista(){
   const l=ler();$('lista').innerHTML='';
   if(!l.length)$('lista').textContent='Nenhum personagem salvo neste aparelho.';
@@ -127,12 +140,7 @@ function mostrarLista(){
     if((p.etapa??6)<6)d.querySelector('small').textContent=`Parou na etapa ${p.etapa+1} de 7: ${ETAPAS[p.etapa]}`;
     const [abrir,apagar]=d.querySelectorAll('button');
     abrir.onclick=()=>{carregar(p);$('meus').open=false;scrollTo(0,0)};
-    apagar.onclick=()=>perguntar(`Excluir ${p.nome||'este personagem'}?`,'Não dá para desfazer.'+(nuvem.conta()?' Some de todos os seus aparelhos.':''),'Excluir',()=>{
-      if(!gravar(ler().filter(x=>x.id!==p.id)))return;
-      // a ficha excluída sai da tela, para não voltar na próxima mudança
-      if(p.id===atual){carregar({});if(ler().length)mostrarEscolha()}
-      mostrarLista();
-    });
+    apagar.onclick=()=>excluirFicha(p);
     $('lista').append(d);
   });
 }
