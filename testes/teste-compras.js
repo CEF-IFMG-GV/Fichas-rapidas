@@ -54,7 +54,7 @@ const fica=(p,v)=>p.waitForFunction(x=>JSON.stringify([sobraGrana(),armas.length
  await loja(A);await J.evaluate(()=>informar('Outra janela',''));await pede(A,'faca','Faca',3);await pede(A,'cantil','Cantil',4);await J.waitForFunction(()=>mesa.lista.flatMap(c=>c.compras||[]).length===2);
  await J.click('#pergunta button');await aberta('Faca');await J.waitForTimeout(600);await bt(0).dblclick();await aberta('Cantil');
  // decidir depois deixa o botão no cartão
- await bt(2).click();await J.waitForTimeout(900);await fechada();await J.waitForFunction(()=>mesa.lista[0].armas.map(x=>x.nome).join()==='Revólver,Faca');assert.doesNotMatch(await J.textContent('#ordem'),/A ficha mudou/);await foto(J,'depois');await fica(A,[175,2,1,1]);
+ await bt(2).click();await J.waitForTimeout(900);await fechada();await J.waitForFunction(()=>mesa.lista.find(c=>c.nome==='Rosa').armas.map(x=>x.nome).join()==='Revólver,Faca');assert.doesNotMatch(await J.textContent('#ordem'),/A ficha mudou/);await foto(J,'depois');await fica(A,[175,2,1,1]);
  // desfazer a compra confirmada: o item sai, o pedido volta, e o outro não se perde
  await J.click('#desfazer');await aberta('Faca');await fica(A,[178,1,1,2]);assert.match(await A.textContent('#pedidos'),/desfez a compra: Faca/);await J.waitForTimeout(600);await bt(0).click();await fica(A,[175,2,1,1]);
  await J.click('text=Compra a confirmar: Cantil por $4');await bt(0).click();await fica(A,[171,2,2,0]);

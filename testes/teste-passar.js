@@ -81,7 +81,7 @@ await caso('comprar para outro: paga quem compra, o Juiz confirma e pode desfaze
  await J.waitForSelector('#compra[open]');await J.waitForTimeout(600);await J.click('#compra button >> nth=0');await fica(A,[191,'','Peso',0]);await fica(B,[200,'','Corda (5m),Corda (5m)',0]);
  // arma para outro: não aparece como mudança na ficha de quem pagou
  await A.evaluate(()=>{naLoja=[];comprar(armas,{nome:'Faca',preco:2,dano:'3 Dor',para:bando()[0].id,pn:'Zeca'});naLoja=null;desenha()});await J.waitForSelector('#compra[open]');await J.waitForTimeout(600);await J.click('#compra button >> nth=0');
- await fica(B,[200,'Faca','Corda (5m),Corda (5m)',0]);await J.waitForFunction(()=>mesa.lista.map(c=>c.armas.map(x=>x.nome).join()).join('|')==='|Faca');
+ await fica(B,[200,'Faca','Corda (5m),Corda (5m)',0]);await J.waitForFunction(()=>['Rosa','Zeca'].map(n=>mesa.lista.find(c=>c.nome===n).armas.map(x=>x.nome).join()).join('|')==='|Faca');
  assert(await A.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
 assert.deepEqual(errs,[]);await b.close();process.exit(ruins?1:0)})().catch(e=>{console.error(e);process.exit(1)});
