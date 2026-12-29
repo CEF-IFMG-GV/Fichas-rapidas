@@ -49,7 +49,7 @@ const fichaNpc=(ndc,esp)=>({vida:ndc*(esp?6:3),acoes:ndc+(esp?3:1)});
 
 // Estado. rodada 0 = preparação
 const CHAVE_JUIZ='sacramento-juiz';
-const novo=()=>({v:1,rodada:0,luta:'',vistos:[],desfeitos:[],vez:null,seq:0,sina:0,canceladas:[],passes:[],lista:[],sessao:1,npcs:[],duelo:null,mapa:{colunas:12,linhas:14,obj:{}},mapas:[],
+const novo=()=>({v:1,rodada:0,luta:'',vistos:[],desfeitos:[],vez:null,seq:0,sina:0,canceladas:[],passes:[],lista:[],historico:[],sessao:1,npcs:[],duelo:null,mapa:{colunas:12,linhas:14,obj:{}},mapas:[],
   base:{nome:'',caixa:0,npcs:[],prazo:0,sina:0,saidas:0,seguidas:0,fase:null}});
 let mesa=novo();
 function lerMesa(){mesa=novo();try{const d=JSON.parse(localStorage.getItem(CHAVE_JUIZ));if(d?.v===1&&Array.isArray(d.lista))mesa={...novo(),...d}}catch(e){}}
@@ -94,13 +94,13 @@ function carimbar(antes){
     if(a&&(a.dano!==m.dano||a.dor!==m.dor||(a.gp||0)!==(m.gp||0)))m.v=Math.max(Date.now(),(a.v||0)+1,(m.v||0)+1,(nuvem.uso(c.ref)?.v||0)+1);
   });
 }
-// toda mudança passa por aqui, para poder ser desfeita. acao devolve a mensagem
-// soChegou: só entrou algo para o Juiz decidir, e não há o que desfazer
-function mudar(acao,soChegou){
+// toda mudança passa por aqui, para poder ser desfeita. acao devolve a mensagem, ou uma lista delas quando aconteceu mais de uma coisa
+// soChegou: só entrou algo para o Juiz decidir, e não há o que desfazer. daFicha: veio de um jogador (historico.js)
+function mudar(acao,soChegou,daFicha){
   const era=JSON.stringify(mesa);if(!soChegou){passado.push(era);if(passado.length>40)passado.shift()}
-  const antes=retrato(),texto=acao()||'';
+  const antes=retrato(),frases=[].concat(acao()||[]).map(x=>typeof x==='object'?x:{t:String(x)}).filter(x=>x.t),texto=frases.map(x=>x.t).join(' '),velha=JSON.parse(era);
   matarNpcs();numerarNpcs();
-  carimbar(JSON.parse(era));
+  carimbar(velha);registrar(velha,frases,daFicha);
   salvar();desenha();animarMesa(antes);
   $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
 }
@@ -379,8 +379,8 @@ function tirarExcluidos(ids){
   }
   deFora(()=>mudar(()=>{
     mesa.excluidos=[...ficam,...saem.map(c=>c.ref)];
-    return saem.map(c=>`A ficha de ${c.nome} foi excluída. ${tirarDaMesa(c)}`).join(' ');
-  }));
+    return saem.map(c=>`A ficha de ${c.nome} foi excluída. ${tirarDaMesa(c)}`);
+  },false,true));
   return true;
 }
 nuvem.aoExcluir=tirarExcluidos;
@@ -388,11 +388,11 @@ nuvem.aoExcluir=tirarExcluidos;
 function receberAtaques(l){
   // compra e roubo de montaria valem fora do combate. Ficam à espera se o personagem ainda não está na Mesa, por até 7 dias
   const vale=x=>x.rouba||x.compra||x.cancela||x.passa?x.q>Date.now()-6048e5&&mesa.lista.some(c=>c.tipo==='pj'&&c.ref===x.ref):x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
-  const novos=l.filter(x=>x&&vale(x)&&!mesa.vistos.includes(x.id)&&!mesa.passes.some(y=>y.id===x.id));
+  const soPedido=x=>!!(x.compra||x.cancela||x.passa),novos=l.filter(x=>x&&vale(x)&&!mesa.vistos.includes(x.id)&&!mesa.passes.some(y=>y.id===x.id));
   if(!novos.length)return false;
   deFora(()=>mudar(()=>{
     mesa.vistos=[...mesa.vistos,...novos.map(x=>x.id)].slice(-200);
-    return novos.map(x=>{
+    const contar=x=>{
       const c=mesa.lista.find(y=>y.tipo==='pj'&&y.ref===x.ref),alvo=acharMembro(x.c,x.n);
       if(!c)return'';
       if(x.compra){const y=lerCompra(x.compra);if(!y)return'';if(x.compra.para)Object.assign(y,compraPara(c,x.compra));c.compras=[...(c.compras||[]),{id:x.id,q:x.q,...y}];return`${c.nome} quer comprar ${comN(y)}${y.pn?` para ${y.pn}`:''}.`}
@@ -426,8 +426,10 @@ function receberAtaques(l){
       gastos.forEach(g=>{const mov=usouMov(g);if(mov?!movDe(c,m):!acoesDe(c,m))faltou=mov?'Movimentos':'Ações';pagarAtaque(c,m,g)});
       if(golpes.length&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
       return textoAtaque(c.nome,arma,alvo,{golpes,erros,quebra,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'')+(caida?` ${c.nome} está sem Vida.`:'')+(golpes.length&&naMao(arma)&&longe>1?` ${alvo.m.nome} estava a ${metros(longe)}.`:'');
-    }).filter(Boolean).join(' ');
-  },novos.every(x=>x.compra||x.cancela||x.passa)));
+    };
+    // pedido de compra e item passado não voltam no "Desfazer"
+    return novos.map(x=>({t:contar(x),...(soPedido(x)&&{fica:1})}));
+  },novos.every(soPedido),true));
   return true;
 }
 nuvem.aoAtacar=receberAtaques;
@@ -911,7 +913,7 @@ function desenha(){
   $('aviso').textContent='';
   desenhaAgrupar();desenhaNomes();setTimeout(mostrarPedidos);
   desenhaMarcas();desenhaSina();desenhaSalvos();desenhaSessao();desenhaCampanha();desenhaMapa();
-  manterAcesa(mesa.rodada>0);
+  manterAcesa(mesa.rodada>0);desenhaHistorico();
   if(foco&&!emUso)[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===foco)?.focus({preventScroll:true});
 }
 const irParaVez=()=>document.querySelector('.comb.vez')?.scrollIntoView({block:'start'});
@@ -944,6 +946,7 @@ $('desfazer').onclick=()=>{
   const voltam=[...antes.vistos.filter(x=>!mesa.vistos.includes(x)),...usos(antes).filter(x=>!usos(mesa).includes(x))].filter(x=>!antes.desfeitos?.includes(x));
   // o que os jogadores passaram continua passado; só a compra confirmada volta
   mesa.passes=antes.passes.filter(x=>!(x.compra&&voltam.includes(x.id)));
+  mesa.historico=historicoDesfeito(antes.historico,mesa.historico);
   mesa.canceladas=antes.canceladas;mesa.excluidos=antes.excluidos;mesa.vistos=[...new Set([...antes.vistos,...pedidosDe(mesa.lista)])];mesa.desfeitos=[...(antes.desfeitos||[]),...voltam].slice(-40);
   antes.lista.forEach(c=>{const r=mesa.lista.find(x=>x.id===c.id)?.roubos;r?.forEach(x=>{if(!c.roubos?.some(y=>y.id===x.id))vistosAqui.delete(x.id)})});
   voltarCompras(antes);

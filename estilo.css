@@ -45,7 +45,7 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:48px}
 .barra{position:sticky;top:0;z-index:2;background:var(--f);border-bottom:2px solid var(--fio);padding:6px 0}.barra p{margin:0;line-height:1.3}.barra .p{font-size:1.15rem}.barra #aviso{min-height:1.3em}
 .dupla{display:flex;gap:8px}.dupla button{margin:6px 0;min-height:48px}.dupla button:last-child{flex:0 0 36%}
 .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px;align-items:end}#addnpc .grade{grid-template-columns:1fr 1fr}
-.comb{margin:8px 0;border:2px solid var(--borda);background:var(--c);scroll-margin-top:165px}
+.comb{margin:8px 0;border:2px solid var(--borda);background:var(--c);scroll-margin-top:180px}
 .comb.vez{border:4px solid var(--v)}.comb.fora{opacity:.6}
 .comb .topo{display:flex;align-items:center;gap:10px;margin:0;border:0;padding:8px 10px;background:none;color:var(--t);text-align:left;font:inherit;opacity:1}
 .naipe{flex:0 0 46px;padding:6px 0;border:2px solid var(--borda);border-radius:5px;background:#fffdf6;color:#1d1712;font-weight:700;text-align:center}.verm{color:#9e1b12}
@@ -115,7 +115,7 @@ button,.b,input,select,h3,.hab .nome,.comb .topo,.barra .p{font-variant-numeric:
 #atr,#ant,#habs,#nhabs,#phabs{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:start}
 #combate-tela:not([hidden]){display:grid;grid-template-columns:3fr 2fr;grid-template-rows:auto 1fr;gap:0 28px;align-items:start}.lado-b{grid-column:2;grid-row:1/3}
 #sessao-tela,#campanha-tela{columns:2;column-gap:28px}#sessao-tela section,#campanha-tela section{break-inside:avoid;padding-top:1px}
-.barra{display:grid;grid-template-columns:3fr 2fr;gap:0 28px;align-items:center}.barra p{grid-column:1}.barra .dupla{grid-column:2;grid-row:1/3}.comb{scroll-margin-top:90px}
+.barra{display:grid;grid-template-columns:3fr 2fr;gap:0 28px;align-items:center}.barra>:is(p,.alto){grid-column:1}.barra .dupla{grid-column:2;grid-row:1/3}.comb{scroll-margin-top:90px}
 }
 
 /* cenário em camadas: só se movem posição e opacidade, para não pesar no celular */
@@ -180,7 +180,7 @@ main{overflow-x:clip}
 
 /* janelas e cartões curtos */
 .abas>*{display:grid;place-items:center}.abas button{margin:6px 0;padding:12px 2px;font-size:.95rem;border-style:dashed}
-.barra.so-aviso{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center}.barra.so-aviso p{grid-column:1}.barra.so-aviso .dupla{grid-column:2;grid-row:1/3}.barra.so-aviso .dupla button{flex:none;width:auto;padding:8px 18px}
+.barra.so-aviso{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center}.barra.so-aviso>:is(p,.alto){grid-column:1}.barra.so-aviso .dupla{grid-column:2;grid-row:1/3}.barra.so-aviso .dupla{align-self:start}.barra.so-aviso .dupla button{flex:none;width:auto;min-height:44px;margin:0;padding:4px 18px;font-size:1rem}
 #rodada small,.cartas small,.corpo details small{display:block;line-height:1.3;margin-bottom:6px}
 .linha{display:flex;align-items:center;gap:8px}.linha .topo{flex:1;min-width:0;padding:6px 0}.linha .topo::after{content:"";flex:none;width:9px;height:9px;margin-right:4px;border:solid var(--t);border-width:0 2px 2px 0;transform:rotate(45deg)}.linha .topo[aria-expanded=true]::after{transform:rotate(-135deg)}
 .linha .atacar{flex:none;width:88px}.membro{margin-top:4px}.larga{grid-column:1/-1}
@@ -260,3 +260,7 @@ main{overflow-x:clip}
 @media(max-width:359px){.abas>:is(a,button){font-size:.78rem;padding:12px 0}}
 /* uma arma em cada mão */
 .arma.duas{margin:6px 0 10px;padding:8px 10px;border:2px solid var(--p);border-radius:6px;background:var(--c)}
+/* histórico de ações da Mesa */
+.barra .alto{display:flex;align-items:center;gap:8px}.barra .alto p{flex:1;min-width:0}#abrir-historico{flex:none;width:auto;min-height:44px;margin:0;padding:4px 12px;font-size:1rem}#abrir-historico.novas{border-color:var(--p);background:var(--p);color:#fdf5e3}
+#historico{width:min(620px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding-bottom:0}#historico h3{margin:14px 0 2px;padding-bottom:2px;border-bottom:2px solid var(--fio);font:700 1.05rem Alegreya,Georgia,serif}#historico .pe{position:sticky;bottom:0;padding:4px 0 8px;background:var(--f);border-top:2px solid var(--fio)}
+.feito{padding:7px 0 7px 10px;border-left:5px solid transparent;border-bottom:1px solid var(--fio)}.feito.ficha{border-left-color:var(--p)}.feito p{margin:0;line-height:1.35;overflow-wrap:anywhere}.feito small{display:block;line-height:1.3}.feito.desfeito p{text-decoration:line-through;opacity:.7}
