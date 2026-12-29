@@ -72,16 +72,32 @@ function desenhaHistorico(){
   b.textContent=q?`Histórico (${q})`:'Histórico';b.classList.toggle('novas',q>0);b.setAttribute('aria-label',q?`Histórico: ${plural(q,'ação nova','ações novas')} dos jogadores`:'Histórico');
   if(!aberto)return;
   $('historico-vazio').hidden=!!l.length;
-  let grupo='';const linhas=[];
-  // a mais nova em cima
-  [...l].reverse().forEach(x=>{
-    const d=new Date(+x.q||0),g=`Sessão ${x.s}, ${doisDig(d.getDate())}/${doisDig(d.getMonth()+1)}: ${x.r?`rodada ${x.r}`:'fora do combate'}`;
-    if(g!==grupo){grupo=g;linhas.push(el('h3',g))}
-    const o=el('div',null,'feito'+(x.f?' ficha':'')+(x.d?' desfeito':''));
-    o.append(el('p',x.t),el('small',[`${doisDig(d.getHours())}:${doisDig(d.getMinutes())}`,x.f?'pela ficha':'',x.d?'desfeito':'',x.f&&!x.d&&x.q>novasDesde?'novo':''].filter(Boolean).join(', ')));
-    linhas.push(o);
+  // a primeira em cima e as seguintes embaixo. Quem está no fim da lista acompanha o que chega; quem está lendo fica onde está
+  const j=$('historico'),noFim=j.scrollTop>0&&j.scrollHeight-j.scrollTop-j.clientHeight<40,partes=[],negrito=comNomes();
+  let sessao='',rodada='',caixa;
+  l.forEach(x=>{
+    const d=new Date(+x.q||0),dia=`Sessão ${x.s}, ${doisDig(d.getDate())}/${doisDig(d.getMonth()+1)}`,r=x.r?`Rodada ${x.r}`:'Fora do combate',h=`${doisDig(d.getHours())}:${doisDig(d.getMinutes())}`;
+    if(dia!==sessao||r!==rodada){sessao=dia;rodada=r;const t=el('h3',r);t.append(el('small',dia));caixa=el('section');caixa.append(t);partes.push(caixa)}
+    if(!x.d&&/^Vez de .+\.$/.test(x.t)){caixa.append(el('p',x.t.slice(0,-1),'troca'));return}
+    const o=el('div',null,'feito'+(x.f?' ficha':'')+(x.d?' desfeito':'')),t=el('p'),marca=[x.f?'Jogador':'',x.d?'Desfeito':x.f&&x.q>novasDesde?'Novo':''].filter(Boolean),c=el('div');
+    t.append(...negrito(x.t));c.append(t);
+    if(marca.length){const m=el('div',null,'marcas-feito');m.append(...marca.map(y=>el('span',y,y.toLowerCase())));c.prepend(m)}
+    o.append(el('time',h),c);caixa.append(o);
   });
-  $('historico-lista').replaceChildren(...linhas);
+  $('historico-lista').replaceChildren(...partes);if(noFim)j.scrollTop=j.scrollHeight;
+  pontaHistorico();
 }
-$('abrir-historico').onclick=()=>{novasDesde=vistoAte;$('historico').showModal();desenhaHistorico();$('historico').scrollTop=0};
+// destaca quem está na Mesa, para achar a pessoa de relance
+function comNomes(){
+  const nomes=[...nomesNaMesa()].filter(Boolean).sort((x,y)=>y.length-x.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  if(!nomes.length)return t=>[t];
+  const re=new RegExp(`(?<![\\p{L}\\d])(${nomes.join('|')})(?![\\p{L}\\d])`,'gu');
+  return t=>t.split(re).map((x,i)=>i%2?el('b',x):x);
+}
+// um botão só para ir ao fim da lista ou voltar ao começo
+const noFimDaLista=()=>{const j=$('historico');return j.scrollHeight-j.scrollTop-j.clientHeight<40};
+function pontaHistorico(){const j=$('historico'),b=$('historico-ponta');b.hidden=j.scrollHeight<=j.clientHeight+40;b.textContent=noFimDaLista()?'Ver o começo':'Ver as últimas'}
+$('historico').addEventListener('scroll',pontaHistorico,{passive:true});
+$('historico-ponta').onclick=()=>{const j=$('historico');j.scrollTop=noFimDaLista()?0:j.scrollHeight};
+$('abrir-historico').onclick=()=>{novasDesde=vistoAte;$('historico').showModal();desenhaHistorico();$('historico').scrollTop=0;pontaHistorico()};
 $('historico-fechar').onclick=()=>$('historico').close();

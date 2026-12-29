@@ -18,9 +18,16 @@ const luta=await J.evaluate(()=>mesa.luta),npc=await J.evaluate(()=>{const c=mes
 await J.evaluate(({luta})=>receberAtaques([{id:'at1',ref:'heroi11111',luta,gasta:1,que:'recarregou o Revólver'},{id:'at2',ref:'heroi22222',luta,gasta:1,que:'usou Cânfora'},{id:'co1',ref:'heroi22222',q:Date.now(),compra:{nome:'Corda (5m)',preco:5,esp:1}}]),{luta});
 let l=await J.evaluate(()=>historico().filter(x=>x.f).map(x=>x.t));assert.equal(l.length,3);assert.match(l[0],/Rosa recarregou o Revólver/);assert.match(l[1],/Zeca usou Cânfora/);assert.match(l[2],/Zeca quer comprar Corda/);
 await J.click('#compra >> text=Decidir depois');assert.match(await J.textContent('#abrir-historico'),/\(3\)/);await foto(J,'h-barra');
-await J.click('#abrir-historico');assert.equal(await J.locator('.feito.ficha').count(),3);assert.equal(await J.locator('.feito small',{hasText:'novo'}).count(),3);await foto(J,'h-janela');
+await J.click('#abrir-historico');assert.equal(await J.locator('.feito.ficha').count(),3);assert.equal(await J.locator('.feito .novo').count(),3);await foto(J,'h-janela');
 // com a janela aberta, o que chega aparece na hora e já conta como visto
-await J.evaluate(({luta})=>receberAtaques([{id:'at3',ref:'heroi11111',luta,gasta:1,que:'usou Adrenalina'}]),{luta});assert.match(await J.locator('.feito').first().textContent(),/Adrenalina/);
+await J.evaluate(({luta})=>receberAtaques([{id:'at3',ref:'heroi11111',luta,gasta:1,que:'usou Adrenalina'}]),{luta});assert.match(await J.locator('.feito').last().textContent(),/Adrenalina/);
+// a primeira em cima, as seguintes embaixo, e a janela abre e continua na mais nova
+assert.match(await J.locator('.feito').first().textContent(),/Rosa entrou/);assert.deepEqual(await J.locator('.feito p,.troca').allTextContents(),(await linhas()).map(x=>/^Vez de/.test(x)?x.slice(0,-1):x));
+const topo=()=>J.evaluate(()=>$('historico').scrollTop),fim=()=>J.evaluate(()=>{const j=$('historico');return j.scrollHeight-j.scrollTop-j.clientHeight<2});assert(await J.evaluate(()=>$('historico').scrollHeight>$('historico').clientHeight));
+// abre sempre na mais antiga, e o que chega não tira do lugar quem está lendo; o botão leva às últimas, e lá a lista acompanha
+await J.click('#historico-fechar');await J.click('#abrir-historico');assert.equal(await topo(),0);await J.evaluate(()=>desenha());assert.equal(await topo(),0);await foto(J,'h-topo');
+await J.click('text=Ver as últimas');assert(await fim());await J.evaluate(()=>desenha());assert(await fim());await J.waitForFunction(()=>$('historico-ponta').textContent==='Ver o começo');await foto(J,'h-fim');
+await J.click('#historico-ponta');assert.equal(await topo(),0);await J.click('#historico-ponta');
 await J.click('#historico-fechar');assert.equal(await J.textContent('#abrir-historico'),'Histórico');
 // pedido que não vale mais (sem mapa, não há para onde andar) não vira linha
 const quantas=(await linhas()).length;await J.evaluate(({luta})=>receberAtaques([{id:'va1',ref:'heroi11111',luta,vai:[1,1]}]),{luta});assert.equal((await linhas()).length,quantas);await J.evaluate(()=>passado.pop());
@@ -33,16 +40,16 @@ await vida(1);await vida(1);await vida(1);assert.equal(await ultima(),`${npc.n}:
 await J.click('#desfazer');assert.equal(await ultima(),`${npc.n}: Vida de 6 para 4.`);assert.equal((await linhas()).length,n);
 await vida(-1);assert.equal(await ultima(),`${npc.n}: Vida de 4 para 5.`);
 await J.evaluate(()=>{const m=mesa.lista.find(x=>x.tipo==='npc').membros[0];mudar(()=>{m.sit=2})});assert.match(await ultima(),/cobertura completa, Defesa 7/);
-await J.click('#abrir-historico');assert(await J.locator('.feito.desfeito').count()>=3);await foto(J,'h-desfeito');await J.click('#historico-fechar');
+await J.click('#abrir-historico');assert(await J.locator('.feito.desfeito').count()>=3);const rico=await J.evaluate(()=>{const m=JSON.parse(localStorage.getItem('sacramento-juiz'));m.lista.forEach(c=>delete c.compras);return JSON.stringify(m)});await J.click('#historico-ponta');await foto(J,'h-desfeito');await J.click('#historico-fechar');
 // fica depois de recarregar, no outro aparelho do Juiz e depois de encerrar o combate
 await J.evaluate(()=>{mudar(()=>{Object.assign(mesa,{rodada:0,vez:null});return'Combate encerrado.'})});const tudo=await linhas();
 await J.evaluate(()=>nuvem.sincronizar());await J.reload();assert.deepEqual(await linhas(),tudo);await J.click('#compra >> text=Decidir depois');
 await J2.goto(U+'juiz.html');await J2.waitForFunction(q=>historico().length===q,tudo.length,{timeout:20000});assert.deepEqual(await J2.evaluate(()=>historico().map(x=>x.t)),tudo);
 // uma Mesa salva antes do histórico, dado estranho e o limite
 await J.evaluate(()=>{delete mesa.historico;mudar(()=>'Um')});assert.deepEqual(await linhas(),['Um']);
-await J.evaluate(()=>{mesa.historico=[null,5,{t:{}},{id:'x',t:'<b>oi</b>',q:'z'}];mudar(()=>'Dois');$('abrir-historico').click()});assert.deepEqual(await linhas(),['<b>oi</b>','Dois']);assert.equal(await J.locator('#historico-lista b').count(),0);await J.click('#historico-fechar');
+await J.evaluate(()=>{mesa.historico=[null,5,{t:{}},{id:'x',t:'<b>oi</b>',q:'z'}];mudar(()=>'Dois');$('abrir-historico').click()});assert.deepEqual(await linhas(),['<b>oi</b>','Dois']);assert.deepEqual((await J.locator('#historico-lista .feito p').allTextContents())[0],'<b>oi</b>');await J.click('#historico-fechar');
 await J.evaluate(()=>{for(let i=0;i<310;i++)mudar(()=>'n'+i)});assert.equal((await linhas()).length,300);assert.equal(await ultima(),'n309');
 for(const t of['mapa','sessao','campanha']){await J.click(`.abas a[href="#${t}"]`);assert(await J.isVisible('#abrir-historico'));await foto(J,'h-'+t)}
-const P=await ap('PC',{viewport:{width:1280,height:800}});await P.goto(U+'juiz.html');await foto(P,'h-pc');
-const M=await ap('mini',{viewport:{width:320,height:600}});await M.goto(U+'juiz.html');await foto(M,'h-320');
+const P=await ap('PC',{viewport:{width:1280,height:800}});await P.goto(U+'juiz.html');await P.evaluate(x=>localStorage.setItem('sacramento-juiz',x),rico);await P.reload();await P.click('#abrir-historico');await foto(P,'h-pc');
+const M=await ap('mini',{viewport:{width:320,height:600}});await M.goto(U+'juiz.html');await foto(M,'h-320');await M.evaluate(x=>{localStorage.setItem('sacramento-juiz',x);localStorage.setItem('fichas-tema','noite')},rico);await M.reload();await M.click('#abrir-historico');await foto(M,'h-320-janela');
 assert.deepEqual(errs,[]);console.log('historico ok');await b.close()})().catch(e=>{console.error(e);process.exit(1)});
