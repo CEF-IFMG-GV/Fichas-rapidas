@@ -302,9 +302,6 @@ const nuvem=(()=>{
     const bando=l.filter(c=>c.tipo==='pj'&&c.ref&&!c.membros[0].morto).map(c=>({id:c.id,n:c.nome,...(ids.includes(c.ref)&&{ref:c.ref})}));if(meus.length&&bando.length)r.bando=bando;
     const trava=meus.filter(c=>!c.livre).map(c=>c.ref).sort();
     if(trava.length)r.trava=trava;
-    // um NPC ensinou Gatilho furioso: a ficha mostra o botão para aprender
-    const ensina=meus.filter(c=>c.ensinou).map(c=>c.ref).sort();
-    if(ensina.length)r.ensina=ensina;
     // tiros e bombas que o Juiz usou por eles, para sair da ficha, e o que ele desfez, para voltar
     const usos=meus.filter(c=>c.usos?.length).map(c=>[c.ref,c.usos]);
     if(usos.length)r.usos=Object.fromEntries(usos);
@@ -505,7 +502,7 @@ const nuvem=(()=>{
       const compras=[la,aqui].filter(o=>o.compras?.[id]);
       const unicos=l=>[...new Map(l.map(x=>[x.id,x])).values()];
       // compras: null para quem não está na Mesa
-      return{passes:unicos([la,aqui].flatMap(o=>o.passes||[]).filter(x=>x.para===id)),bando:unicos(compras.flatMap(o=>o.bando||[]).filter(x=>x.ref!==id)),compras:compras.length?{p:compras.flatMap(o=>o.compras[id].p),r:compras.flatMap(o=>o.compras[id].r),v:compras.flatMap(o=>o.vistos||[])}:null,fase:la.fase?.[id]??aqui.fase?.[id],usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),ensina:!!(la.ensina?.includes(id)||aqui.ensina),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',fid:la.fid?.[id]||aqui.fid?.[id]||null,luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
+      return{passes:unicos([la,aqui].flatMap(o=>o.passes||[]).filter(x=>x.para===id)),bando:unicos(compras.flatMap(o=>o.bando||[]).filter(x=>x.ref!==id)),compras:compras.length?{p:compras.flatMap(o=>o.compras[id].p),r:compras.flatMap(o=>o.compras[id].r),v:compras.flatMap(o=>o.vistos||[])}:null,fase:la.fase?.[id]??aqui.fase?.[id],usos:[...(la.usos?.[id]||[]),...(aqui.usos?.[id]||[])],desfeitos:[...(la.desfeitos||[]),...(aqui.desfeitos||[])],ini:i&&{luta:i.luta,rodada:i.rodada,vistos:i.vistos||[],ordem:i.ordem.map(({ref,...y})=>({...y,eu:ref===id})),eu:i.eu[id]},travada:!!(la.trava?.includes(id)||aqui.trava),semMont:la.semMont?.[id]||aqui.semMont?.[id]||'',fid:la.fid?.[id]||aqui.fid?.[id]||null,luta:x&&{id:x.luta,vistos:x.vistos,sit:x.pj?.[id]?.sit||0,mov:x.pj?.[id]?.mov||[0,0],sobra:x.pj?.[id]?.sobra,defesa:x.pj?.[id]?.def,viol:x.pj?.[id]?.viol,vida:x.pj?.[id]?.vida,livrou:!!x.pj?.[id]?.livrou,penas:x.pj?.[id]?.penas||[],acoes:x.acoes[id],alvos:x.alvos.filter(y=>y.ref!==id),mapa:x.mapa&&{...x.mapa,b:x.mapa.b.map(({ref,...y})=>({...y,...(ref===id&&{eu:1})}))}}};
     },
     ataques:()=>lista(ATAQUES),
     atacar:x=>{por(ATAQUES,juntarAtaques(lista(ATAQUES),[{...x,q:Date.now()}]));mudou(100)}};

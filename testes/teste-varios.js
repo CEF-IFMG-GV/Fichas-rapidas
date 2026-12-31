@@ -6,7 +6,7 @@ const ap=async n=>{const c=await b.newContext({...devices['iPhone 13'],serviceWo
 const COD='V'+Date.now().toString(36).toUpperCase().slice(-7);
 const J=await ap('J'),A=await ap('A');for(const[p,n,j]of[[J,'Lucas',true],[A,'Ana',false]]){await p.goto(U+'entrar.html');await p.evaluate(a=>nuvem.entrar(a),{codigo:COD,nome:n,pin:'9999',juiz:j,criar:true})}
 await A.goto(U+'sacramento.html');await A.evaluate(x=>{carregar(x);gravarFicha()},h('heroi11111','Rosa',['Punhos do Oriente','Marretada']));
-await A.evaluate(()=>{ensinadas.push(SO_NPC);desenha();gravarFicha()});await A.waitForFunction(()=>/Tudo salvo/.test(document.getElementById('nuvem').textContent));
+await A.evaluate(()=>{ensinadas.push(GATILHO);desenha();gravarFicha()});await A.waitForFunction(()=>/Tudo salvo/.test(document.getElementById('nuvem').textContent));
 await J.goto(U+'juiz.html');await J.waitForFunction(()=>nuvem.grupo().length===1);
 await J.evaluate(()=>{nuvem.grupo().forEach(g=>porPj(lerPersonagem(g.p)));
  porNpc({nome:'Bandido',ndc:3,esp:false,vida:9,acoes:4,defesa:5,arma:'Revólver: 1 Vida',prot:'Proteção: sobretudo (reduz 1, limite 2; -1 Ação)',nota:'',q:1});porNpc({nome:'Fraco',ndc:1,esp:false,vida:2,acoes:2,defesa:5,arma:'',prot:'',nota:'',q:1});

@@ -27,13 +27,7 @@ function lerNotas(){notas={};try{const d=JSON.parse(localStorage.getItem(CHAVE_N
 lerNotas();
 // a mesa mudou em outro aparelho ou aba. O "Desfazer" recomeça, para não voltar por cima do que veio
 nuvem.aoPuxarMesa=()=>deFora(()=>{const antes=mesa;lerMesa();mesa=absorver(antes,mesa);garantirLuta();lerNotas();passado.length=0;abertosSessao.add('nota'+mesa.sessao);desenha()});
-let aprenderam='';
-// só redesenha quando alguém aprendeu, para não fechar o que o Juiz abriu
-function conferirEnsino(){
-  const t=pjs().filter(c=>c.ensinou&&aprendeu(c)).map(c=>c.id).join();
-  if(t!==aprenderam){aprenderam=t;deFora(()=>trocar($('ensinar'),pjs().map(desenhaEnsino)))}
-}
-nuvem.aoMudarGrupo=()=>{conferirEnsino();deFora(desenhaFidelidade);desenhaSalvos();desenhaMarcas();atualizarFicha()};
+nuvem.aoMudarGrupo=()=>{deFora(desenhaFidelidade);desenhaSalvos();desenhaMarcas();atualizarFicha()};
 // combate começado antes de existir o ataque pela ficha
 function garantirLuta(){if(mesa.rodada&&!mesa.luta){mesa.luta=novoId();salvar()}}
 // a ficha pode estar aberta em outra aba deste aparelho
@@ -245,28 +239,11 @@ function desenhaFidelidade(){
     d.append(t,por('−',n-1,n>0),por('+',n+1,n<5));return d;
   }));
 }
-// O Juiz libera, e na ficha do jogador aparece o botão para aprender (ficha-pronta.js). O link é para quem não está na mesa pelo código
-const aprendeu=c=>temSoNpc(acharFicha(c.ref)?.p);
-const linkEnsina=c=>new URL('sacramento.html',location.href).href.split('#')[0]+'#ensina='+codificar({id:c.ref,nome:c.nome,hab:SO_NPC});
 async function mandarLink(title,url){
   try{
     if(navigator.share)await navigator.share({title,url});
     else{await navigator.clipboard.writeText(url);$('aviso').textContent='Link copiado. Mande para o jogador.'}
   }catch(e){if(e.name!=='AbortError')$('aviso').textContent='Não deu para copiar sozinho. Segure o dedo no link e copie.'}
-}
-function desenhaEnsino(c){
-  const d=el('div',null,'pj');d.append(el('p',c.nome,'p'));
-  if(c.ensinou&&aprendeu(c))d.append(el('p',`Aprendeu ${SO_NPC}. Já está na ficha.`));
-  else if(c.ensinou){
-    const naMesa=!!acharFicha(c.ref),dentro=naMesa?el('details'):d;
-    const i=el('input');i.readOnly=true;i.value=linkEnsina(c);i.setAttribute('aria-label','Link para '+c.nome);i.onfocus=()=>i.select();
-    if(naMesa){dentro.append(el('summary','Não apareceu? Mande o link'));d.append(el('p',`Liberado. Na ficha de ${c.nome} aparece o botão "Atualizar a ficha". Falta o jogador tocar nele.`),dentro)}
-    else d.append(el('p','Liberado. Esta ficha não está na mesa pelo código, então o jogador precisa abrir este link no celular em que ela está salva.'));
-    dentro.append(i,botao('Mandar o link para '+c.nome,()=>mandarLink(`${c.nome} aprendeu ${SO_NPC}`,linkEnsina(c))));
-  }else if(c.habs.includes(SO_NPC))d.append(el('p','Já tem a habilidade na ficha.'));
-  else if(!c.ref)d.append(el('p','Foi adicionado à mão. Para liberar, adicione pelo link da ficha, na aba Combate.'));
-  else d.append(botao(`Um NPC ensinou ${c.nome}`,()=>mudar(()=>{c.ensinou=true;c.habs=[...c.habs,SO_NPC];return`Liberado para ${c.nome}. ${acharFicha(c.ref)?'O botão para aprender aparece na ficha':'Agora mande o link'}.`}),'sec'));
-  return d;
 }
 const linkAchado=(c,x)=>new URL('sacramento.html',location.href).href.split('#')[0]+'#achado='+codificar({id:c.ref,nome:c.nome,achado:x.id,arma:x.nome});
 function desenhaAchado(c,x){
@@ -299,9 +276,8 @@ function desenhaSessao(){
   document.querySelectorAll('.abas a').forEach(x=>x.hash==='#'+tela?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));
   $('sem-pj').hidden=!!l.length;$('sec-crimes').hidden=$('sec-links').hidden=!l.length;
   trocar($('crimes'),l.map(desenhaCrimes));
-  trocar($('ensinar'),l.map(desenhaEnsino));
   const achados=l.flatMap(c=>(c.achados||[]).map(x=>desenhaAchado(c,x)));
-  const mandar=achados.length+l.filter(c=>c.ensinou&&!acharFicha(c.ref)).length;$('links-q').textContent=mandar?`${mandar} para mandar`:'';
+  $('links-q').textContent=achados.length?`${achados.length} para mandar`:'';
   $('sem-achado').hidden=!!achados.length;
   $('achados').replaceChildren(...achados);
   $('bando').textContent=l.length>1?`O bando todo vale ${din(l.reduce((t,c)=>t+cabeca(c),0))}.`:'';

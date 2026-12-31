@@ -570,9 +570,7 @@ function oQueMudou(c){
   });
   if(nova.armas!==velha.armas)armasPassadas(c,nova,velha);
   if(nova.armas!==velha.armas)l.push('armas');
-  // o que o Juiz liberou já vale aqui: aprender na ficha não é novidade para a Mesa
-  const outras=t=>c.habs.includes(SO_NPC)?String(t||'').split(', ').filter(x=>x!==SO_NPC).join(', '):t;
-  if(outras(nova.habs)!==outras(velha.habs))l.push('habilidades');
+  if(nova.habs!==velha.habs)l.push('habilidades');
   if(!l.length&&(nova.ncartas!==velha.ncartas||nova.fis!==velha.fis))l.push('atributos');
   return l.join(', ');
 }
@@ -580,8 +578,6 @@ function porPj({recebidos=[],gp=0,...p}){
   const ja=p.ref&&mesa.lista.find(c=>c.ref===p.ref);
   p.foto=p.ref?fotoAgora(p.ref)||fotoFicha({...p,gp}):null;
   mudar(()=>{
-    // ensinada pelo Juiz, mas o jogador ainda não atualizou a ficha
-    if(ja?.ensinou){if(p.habs?.includes(SO_NPC))delete ja.ensinou;else p.habs=[...p.habs||[],SO_NPC]}
     // o que já chegou na ficha sai da lista de links
     if(ja?.achados)ja.achados=ja.achados.filter(x=>!recebidos.includes(x.id));
     if(ja?.semFicha){

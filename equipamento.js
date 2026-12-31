@@ -29,8 +29,7 @@ Sabugos e peçonhas|Você faz venenos mais fortes. Quem estiver envenenado sofre
 Salve-se quem puder|Em qualquer teste para fugir ou escapar, role 2D6 em vez de 1D6, use só o maior e some seus pontos no Antecedente do teste. Durante a fuga você também ganha +1 Movimento, que só serve para fugir.|2D6, fica o melhor, para fugir
 Sorrisão, chapéu na mão|Você compra itens comuns 25% mais barato e vende 25% mais caro que o preço da tabela. Exemplo: um item de $20 sai por $15 na compra e rende $25 na venda. Não vale para itens especiais ou raros.|Compra 25% mais barato e vende 25% mais caro
 Zói de coruja|Em Testes de Tradição para lembrar de um conhecimento, role 2D6 em vez de 1D6, use só o maior e some seus pontos em Tradição.|2D6, fica o melhor, para lembrar em Tradição`.split('\n').map(l=>l.split('|'));
-// forte demais para ser escolhida: só um NPC ensina, quando o Juiz libera (sessao.js)
-const SO_NPC='Gatilho furioso';
+const GATILHO='Gatilho furioso';
 const habs=['',''],mont=[0,0],armas=[],itens=[];
 // montaria nunca vai para a Mochila. Comprada na loja, espera aqui até ele dar nome e pontos a ela (ficha-pronta.js)
 const ANIMAIS=['Cavalo','Mula ou burrico'],animais=[];
@@ -343,7 +342,7 @@ function desenhaHabs(){
   $('ph').textContent=`Escolhidas: ${cheias} de 2${cheias===2?'. Para trocar, toque em uma das escolhidas.':''}`;
   cartoes('habs',{
     vezes:nome=>habs.filter(h=>h===nome).length,
-    bloqueio:nome=>nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
+    bloqueio:nome=>ensinadas.includes(nome)?'já tem':nome==='Sorte dos covardes'&&a[2]>1?'exige Intelecto até 1':'',
     cheio:cheias>=2,
     escolher:(nome,v)=>{
       // Parrudeza: toque repete; no limite, toque remove

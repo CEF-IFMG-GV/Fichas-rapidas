@@ -23,7 +23,7 @@ function carregar(d,soLer){
   $('nome').value=txt(d.nome,30);$('mnome').value=txt(d.mnome,24);
   let resto=4;a.forEach((_,i)=>{a[i]=int(lista(d.a)[i],resto);resto-=a[i]});
   n.forEach((_,i)=>n[i]=int(lista(d.n)[i],2));
-  habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=h!==SO_NPC&&HAB.some(x=>x[0]===h)?h:''});
+  habs.forEach((_,i)=>{const h=lista(d.habs)[i];habs[i]=HAB.some(x=>x[0]===h)?h:''});
   resto=3;mont.forEach((_,i)=>{mont[i]=int(lista(d.mont)[i],resto);resto-=mont[i]});
   semMont=d.semMont===true||!('mont' in d); // ficha salva antes desta opção tem montaria
   montComprada=d.montComprada===true;
@@ -110,9 +110,7 @@ nuvem.naoSalvou=()=>falhou;
 // o link do Juiz pode ter sido aberto em outra aba: não deixa esta apagar o que ele deu
 function puxarDoJuiz(){
   const p=ler().find(x=>x.id===atual),novos=lerAchados(p).filter(x=>!achados.some(y=>y.id===x.id));
-  const ensinou=!todasHabs().includes(SO_NPC)&&p?.ensinadas?.includes(SO_NPC);
-  if(!ensinou&&!novos.length)return;
-  if(ensinou)ensinadas.push(SO_NPC);
+  if(!novos.length)return;
   mexerArmas(()=>novos.forEach(x=>{achados.push(x);armas.push(armaAchada(x.nome))}));
   desenha();passos.length=0;mostrarSalvo();
 }
@@ -191,21 +189,6 @@ function restaurar(validos){
     try{localStorage.setItem(USO,JSON.stringify(u))}catch(e){}
     nuvem.mudou();desenhaPronta();conferirAberta();informar('Backup restaurado',validos.length>1?`${validos.length} personagens voltaram.`:'1 personagem voltou.')}
 }
-// Link que o Juiz manda quando um NPC ensina a habilidade. Só vale para o personagem daquele link
-function aprender(texto,abrir){
-  let d;
-  try{d=decodificar(texto.trim().split('#ensina=')[1]);if(d.hab!==SO_NPC||typeof d.id!=='string')throw 0}
-  catch(e){avisar('Esse link não é do Juiz. Peça para o Juiz mandar de novo.');return}
-  const nome=String(d.nome||'').slice(0,30)||'O personagem',l=ler(),p=l.find(x=>x.id===d.id),aqui=atual===d.id;
-  if(!p&&!aqui)return avisar(`${nome} não está salvo aqui. Abra a ficha de ${nome} no navegador em que você salvou, vá até o fim e cole o link.`);
-  const sabia=aqui?todasHabs().includes(SO_NPC):temSoNpc(p);
-  if(p&&!temSoNpc(p)){p.ensinadas=[SO_NPC];if(!gravar(l))return}
-  if(aqui){if(!sabia)ensinadas.push(SO_NPC);desenha();passos.length=0;mostrarSalvo()}
-  else if(abrir)carregar(p);
-  mostrarLista();
-  avisar(sabia?`${nome} já sabe ${SO_NPC}.`:`${nome} aprendeu ${SO_NPC}! Já está salvo na ficha.`);
-  return true;
-}
 // Link de uma arma especial achada com um NPC Especial
 function receber(texto,abrir){
   let d,x;
@@ -225,17 +208,16 @@ function receber(texto,abrir){
   avisar(ja?`${nome} já recebeu esta arma: ${x.nome}.`:`${nome} ficou com: ${x.nome}! Já está salvo na ficha.${cheio?' Passou do limite da mochila: use ou venda algo em "Itens e dinheiro".':''}`);
   return true;
 }
-const usarLink=(t,abrir)=>t.includes('#achado=')?receber(t,abrir):aprender(t,abrir);
-$('aprender').onclick=()=>{if(usarLink($('ensino').value))$('ensino').value=''};
+$('usar-link').onclick=()=>{if(receber($('link-juiz').value))$('link-juiz').value=''};
 const resumoFicha=p=>{
   const l=v=>Array.isArray(v)?v:[],g=[...l(p.armas),...l(p.itens),...l(p.animais)].reduce((s,x)=>s+centavos(+x?.preco||0),0);
   return`nível ${l(p.evo).length+1}, ${din((20000+centavos(+p.ganho||0)-g)/100)}, ${quantos(l(p.armas).length+l(p.itens).length,'arma ou item','armas e itens')}`;
 };
 function abrirLink(inicio){
-  if(/^#(ensina|achado)=/.test(location.hash)){
+  if(location.hash.startsWith('#achado=')){
     const h=location.hash;history.replaceState(null,'',location.pathname);
     if(inicio)desenha();
-    usarLink(h,inicio);
+    receber(h,inicio);
     return true;
   }
   if(!location.hash.startsWith('#p='))return false;

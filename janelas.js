@@ -101,7 +101,7 @@ function planejar(arma,q,r,prefere){
   return l;
 }
 // Gatilho furioso: tiros de 2 em 2, e quem atira escolhe se cada um gasta Ação ou Movimento. Sem escolha, 1 de cada, como no livro
-const podeGatilho=(arma,habs)=>arma==='Revólver'&&!!habs?.includes(SO_NPC);
+const podeGatilho=(arma,habs)=>arma==='Revólver'&&!!habs?.includes(GATILHO);
 function planoGatilho(q,r,escolhas=[]){
   const s={acao:r.acoes,mov:r.mov};
   return Array.from({length:q},(_,i)=>{let g=escolhas[i]||(i%2?'mov':'acao');if(s[g]<1)g=g==='mov'?'acao':'mov';s[g]--;return g});
@@ -111,7 +111,7 @@ const QUEBRA='Quebra-ossos',GASTO_QUEBRA=['acao','mov'];
 const podeQuebra=(arma,habs)=>arma===DESARMADO&&!!habs?.includes(QUEBRA);
 const danoQuebra=nivel=>nivel>=6?{vida:2,dor:3}:nivel>=3?{vida:1,dor:2}:{vida:1,dor:1};
 // por que não dá para usar a habilidade com o que resta na rodada, ou ''
-const faltaHab=(hab,r)=>hab===SO_NPC?(r.acoes+r.mov<2?`${SO_NPC} precisa de 2 Ações ou Movimentos, e não restam nesta rodada.`:''):r.acoes<1||r.mov<1?`${QUEBRA} gasta 1 Ação e 1 Movimento, e não restam nesta rodada.`:'';
+const faltaHab=(hab,r)=>hab===GATILHO?(r.acoes+r.mov<2?`${GATILHO} precisa de 2 Ações ou Movimentos, e não restam nesta rodada.`:''):r.acoes<1||r.mov<1?`${QUEBRA} gasta 1 Ação e 1 Movimento, e não restam nesta rodada.`:'';
 // dá para pagar esses gastos com o que resta?
 const cabeNoResto=(l,r)=>{const mov=l.filter(usouMov).length;return mov<=r.mov&&l.length-mov<=r.acoes};
 const quantos=(q,um,varios)=>`${q} ${q===1?um:varios}`;
@@ -142,7 +142,7 @@ function abrirAtaque(x){
     const c=x.conta(e.arma);if(!e.quebra)return c;
     return{...c,modos:[{t:'',...(e.quebra==='machucar'?danoQuebra(x.nivel):{vida:0,dor:0})}],confirmar:[],dicas:c.dicas.filter(t=>!/^(Marretada|Fúria)/.test(t))};
   };
-  const usando=()=>e.gatilho?SO_NPC:e.quebra?QUEBRA:'';
+  const usando=()=>e.gatilho?GATILHO:e.quebra?QUEBRA:'';
   const base=()=>{const m=conta().modos;e.modo=Math.min(e.modo,m.length-1);return{vida:m[e.modo].vida,dor:m[e.modo].dor}};
   const zerar=()=>{const b=base();e.golpes=e.golpes.map(()=>({...b}));e.dano=b;e.juntos=true;e.prefere=undefined;e.sim.clear()};
   const acertos=q=>{while(e.golpes.length>q)e.golpes.pop();while(e.golpes.length<q)e.golpes.push({...e.dano})};
@@ -227,9 +227,9 @@ function abrirAtaque(x){
     if(c.modos.length>1)corpo.append(escolher('Distância',[['',c.modos.map((m,i)=>[String(i),m.t])]],String(e.modo),v=>{e.modo=+v;zerar()}));
     if(x.alvos)corpo.append(escolher('Em quem',[['',[['','Escolha o alvo']]],...x.alvos.map(([g,l])=>[g,l.map(y=>[y.v,y.nome+(y.longe?`, a ${y.longe}`:'')])])],e.alvo,v=>{e.alvo=v;e.area=null}));
     if(podeGatilho(e.arma,x.habs)){
-      const da=maxGatilho()>1&&!x.impede?.(e.arma,SO_NPC),b=liga(e.gatilho?`✓ Usando ${SO_NPC}`:`Usar ${SO_NPC}`,e.gatilho,()=>{e.gatilho=!e.gatilho;e.escolhas=[];quantidade(1);if(e.gatilho||x.par)quantidade(2)});
+      const da=maxGatilho()>1&&!x.impede?.(e.arma,GATILHO),b=liga(e.gatilho?`✓ Usando ${GATILHO}`:`Usar ${GATILHO}`,e.gatilho,()=>{e.gatilho=!e.gatilho;e.escolhas=[];quantidade(1);if(e.gatilho||x.par)quantidade(2)});
       b.dataset.t='gatilho';b.disabled=!da&&!e.gatilho;corpo.append(b);
-      if(!da)corpo.append(peca('small',x.impede?.(e.arma,SO_NPC)||`${SO_NPC} precisa de 2 balas na arma.`));
+      if(!da)corpo.append(peca('small',x.impede?.(e.arma,GATILHO)||`${GATILHO} precisa de 2 balas na arma.`));
       if(e.gatilho&&!impede)gastoPorTiro(planoGatilho(e.q,recursos||LIVRE,e.escolhas),recursos||LIVRE);
     }
     if(podeQuebra(e.arma,x.habs)){

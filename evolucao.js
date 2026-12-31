@@ -1,16 +1,15 @@
 // Tabela de nível do livro (pág. 49). vida 'f' = +1 por ponto de Físico (mín. 1)
 const NIVEIS={2:{xp:10,vida:'f',hab:1,ant:1},3:{xp:20,vida:'f',atr:1,hab:1},4:{xp:30,vida:3,atr:1,hab:1},5:{xp:45,vida:'f',atr:1},6:{xp:65,atr:1,hab:1}};
 const evo=[]; // escolhas de cada nível, a partir do 2
-const ensinadas=[]; // habilidades que um NPC ensinou, fora das escolhas de nível
+const ensinadas=[]; // Gatilho furioso de quem aprendeu com um NPC, quando o Juiz liberava: continua extra, fora das escolhas de nível
 let nova=null; // nível sendo escolhido
 let premio=''; // habilidade que a Trilha cumprida dá
 // na ficha, só vale com os 6 passos marcados; na Mesa do Juiz, lerPersonagem já confere
 const premioVale=()=>typeof trilhaAtual!=='function'||cumprida(trilhaAtual());
-const lerPremio=v=>v!==SO_NPC&&HAB.some(h=>h[0]===v)?v:'';
+const lerPremio=v=>HAB.some(h=>h[0]===v)?v:'';
 const todasHabs=()=>[...habs,...evo.map(x=>x.hab),...ensinadas,premio&&premioVale()?premio:''].filter(Boolean);
-const temSoNpc=d=>[d?.habs,d?.ensinadas,Array.isArray(d?.evo)?d.evo.map(x=>x?.hab):[]].some(l=>Array.isArray(l)&&l.includes(SO_NPC));
 // chamar depois de ler evo: quem já tinha escolhido num nível não ganha de novo
-function lerEnsinadas(d){ensinadas.length=0;if(Array.isArray(d.ensinadas)&&d.ensinadas.includes(SO_NPC)&&!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)}
+function lerEnsinadas(d){ensinadas.length=0;if(Array.isArray(d.ensinadas)&&d.ensinadas.includes(GATILHO)&&!todasHabs().includes(GATILHO))ensinadas.push(GATILHO)}
 const codificar=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decodificar=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
 // Mudanças permanentes (sequelas, duelos): {alvo:'v' Vida, 'a0' Atributo, 'n0' Antecedente; q: +1 ou -1; motivo; nv: nível em que foi}
@@ -79,7 +78,7 @@ function desenhaPremio(){
   const e=efetivo(),covarde=e.a[2]>1||e.n[7]>2,outras=[...habs,...evo.map(x=>x.hab),...ensinadas];
   cartoes('phabs',{
     vezes:nome=>nome===premio?1:0,
-    bloqueio:nome=>nome!=='Parrudeza'&&outras.includes(nome)?'já tem':nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
+    bloqueio:nome=>nome!=='Parrudeza'&&outras.includes(nome)?'já tem':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
     cheio:false,
     escolher:nome=>{premio=nome;escolhendoPremio=false;desenha();$('premio').scrollIntoView({block:'center'});avisar(`${nome}: Habilidade extra escolhida.`)}
   });
@@ -116,7 +115,7 @@ function desenhaEvolucao(){
     if(covarde&&nova.hab==='Sorte dos covardes')nova.hab='';
     cartoes('nhabs',{
       vezes:nome=>(nome===nova.hab?1:0),
-      bloqueio:nome=>nome!=='Parrudeza'&&e.habs.includes(nome)?'já tem':nome===SO_NPC?'só um NPC ensina':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
+      bloqueio:nome=>nome!=='Parrudeza'&&e.habs.includes(nome)?'já tem':nome==='Sorte dos covardes'&&covarde?'exige Intelecto até 1 e Violência até 2':'',
       cheio:false,
       escolher:nome=>{nova.hab=nova.hab===nome?'':nome;desenha()}
     });

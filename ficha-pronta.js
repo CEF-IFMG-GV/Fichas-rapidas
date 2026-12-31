@@ -842,11 +842,6 @@ function desenhaPronta(){
   const t=trilhaAtual();
   if(t){const a=el('a','Abrir a trilha');a.href='trilha.html#'+atual;partes.push(quadro(t.livre?'Trilha modificada':'Trilha de '+TRILHAS[t.base].nome,el('p',`${t.feito.filter(Boolean).length} de 6 passos cumpridos.`),a))}
   else{const a=el('a','Escolher uma trilha','b sec');a.href='trilha.html#'+atual;partes.push(quadro('Trilha de Redenção',el('p','São os 6 passos da história dele. '+PREMIO),a))}
-  // o Juiz liberou: um toque põe a habilidade na ficha
-  if(nuvem.mesaDe(atual).ensina&&!todasHabs().includes(SO_NPC))topo.push(quadro(`Um NPC ensinou ${SO_NPC}`,el('p',HAB.find(x=>x[0]===SO_NPC)[1]),botao('Atualizar a ficha',()=>{
-    mudarNaSessao(()=>{if(!todasHabs().includes(SO_NPC))ensinadas.push(SO_NPC)});
-    $('uso-aviso').textContent=`Você aprendeu ${SO_NPC}!`;selo('Aprendeu!');
-  })));
   if(atrDemais().length)topo.push(el('p',`Atenção: na criação, cada Atributo vai até ${MAX_ATR}. Toque em "Editar a criação", no fim da ficha, e corrija ${atrDemais().join(' e ')}.`,'p'));
   // no computador, o que se usa em combate fica à esquerda e o resto à direita
   const coluna=l=>{const d=el('div',null,'coluna');d.append(...l);return d};
