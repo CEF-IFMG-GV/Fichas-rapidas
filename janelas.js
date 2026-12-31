@@ -197,7 +197,7 @@ function abrirAtaque(x){
     if(dentro.length){
       const g=peca('ul',null,'na-area');
       g.append(...dentro.map((y,i)=>{
-        const li=peca('li'),b=tecla('✕',()=>{e.area=vs.filter(v=>v!==y.v);desenhar();const l=corpo.querySelectorAll('.na-area button');(l[Math.min(i,l.length-1)]||corpo.querySelector('.pe button'))?.focus({preventScroll:true})},'sec');
+        const li=peca('li'),b=tecla(null,()=>{e.area=vs.filter(v=>v!==y.v);desenhar();const l=corpo.querySelectorAll('.na-area button');(l[Math.min(i,l.length-1)]||corpo.querySelector('.pe button'))?.focus({preventScroll:true})},'sec');
         b.setAttribute('aria-label',`Tirar ${y.nome} da explosão`);li.append(peca('b',nome(y)),b);return li;
       }));
       corpo.append(g,peca('small','Levam o mesmo dano. Toque no ✕ para tirar alguém.'));
