@@ -46,6 +46,13 @@ function descontarPasso({c,m},q,cobertura){
   return`gastou ${nome(custo)}, ${tinha-custo===1?'resta':'restam'} ${tinha-custo} de ${max}.`;
 }
 const caminhoDe=p=>caminhos(p,tamanhoMapa(),(x,y)=>tipoEm(x,y)==='parede');
+// a explosão em volta do alvo, ou null se ele não está no mapa
+const areaDaBomba=m=>lugar(m)&&quadrosDaExplosao(lugar(m),tamanhoMapa(),(x,y)=>tipoEm(x,y)==='parede');
+// quem mais está de pé no combate, e se está na área. Quem não está no mapa fica sem resposta (null)
+function pertoDaBomba(m){
+  const area=areaDaBomba(m)?.map(p=>p.join());
+  return todosMapa().filter(o=>o.m!==m&&dePe(o.c,o.m)).map(o=>({...o,dentro:area&&lugar(o.m)?area.includes(lugar(o.m).join()):null}));
+}
 // põe o boneco no quadro e, no combate, desconta. Devolve a mensagem
 function andar(o,x,y){
   const antes=lugar(o.m),cobria=antes&&ehCobertura(tipoEm(...antes)),cobre=ehCobertura(tipoEm(x,y));
@@ -203,7 +210,7 @@ function desenhaMapa(){
   $('mapa-fora').hidden=montar;
   $('mapa-fora').replaceChildren(...(fora.length?[...grupo('Fora do mapa',fora),el('small','Toque em um e depois no quadro onde ele fica.'),botao('Colocar todos no mapa',colocarTodos,'sec')]:[]));
   const q=$('mapa');medirMapa(q,t);q.classList.toggle('montando',montar);
-  q.replaceChildren(...Object.keys(objMapa()).map(k=>k.split(',').map(Number)).filter(p=>dentroDe(p,t)&&tipoEm(...p)).map(([x,y])=>desenhaLugar(x,y,tipoEm(x,y),t)),
+  q.replaceChildren(...Object.keys(objMapa()).map(k=>k.split(',').map(Number)).filter(p=>dentroDe(p,t)&&tipoEm(...p)).map(([x,y])=>desenhaLugar(x,y,tipoEm(x,y),t)),...desenhaExplosao(nuvem.explosaoAgora(mesa,t),t),
     ...[...dentro].sort((x,y)=>y.m.morto-x.m.morto).map(x=>desenhaBoneco(x,s)));
   $('mapa-pinceis').replaceChildren(...[...Object.entries(CENARIO),['',['Apagar','']]].map(([t,[nome,sinal]])=>{
     const b=el('button',null,'sec quem-mapa'),i=el('i',sinal,'lugar '+(t||'nada'));b.append(i,el('b',nome));b.type='button';b.setAttribute('aria-pressed',t===pincel);b.onclick=()=>{pincel=t;desenhaMapa()};return b;

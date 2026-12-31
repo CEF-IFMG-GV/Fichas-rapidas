@@ -55,6 +55,8 @@ const DESARMADO='Bater desarmado';
 const danoDaArma=nome=>nome===DESARMADO?'1 Dor':ARMAS.find(x=>x.nome===nome)?.dano||'';
 const naMao=nome=>nome===DESARMADO||BRANCAS.includes(nome);
 const ehBomba=nome=>/^(Explosivos|Dinamite)/.test(nome);
+// raio da explosão em quadros do mapa: 1,5 m (pág. 54 e 88), então pega o quadro onde cai e os 8 em volta
+const RAIO_BOMBA=1;
 function lerDano(t){
   const perto=String(t).match(/^(\d+) Vida longe, (\d+) perto/);
   if(perto)return[{t:'De longe',vida:+perto[1],dor:0},{t:'De perto',vida:+perto[2],dor:0}];
@@ -73,7 +75,7 @@ function contaAtaque(nome,dano,{viol=0,fis=0,nivel=1,habs=[]}){
   if(naMao(nome)&&tem('Fúria dos aflitos')){somar(3);dicas.push('Fúria dos aflitos: +3 de Dor, já somado.')}
   if(nome==='Zarabatana')dicas.push('O veneno do dardo age à parte: veja com o Juiz.');
   const bomba=ehBomba(nome);
-  if(bomba)dicas.push('Com 1 no dado, explode na mão. Proteção não segura explosão. Se pegar mais gente, o Juiz marca nos outros.');
+  if(bomba)dicas.push('Se errar, não explode. Com 1 no dado, explode na mão. Proteção não segura explosão, e ela pega todos a até 1,5 m, com o mesmo dano.');
   return{modos,viol,na:bomba?7:0,semProt:bomba,dicas,confirmar};
 }
 // Com o que dá para pagar o ataque, começando pelo mais provável. O Gatilho furioso tem conta própria (planoGatilho)
@@ -130,10 +132,10 @@ const somaDano=l=>l.reduce((t,g)=>({vida:t.vida+g.vida,dor:t.dor+g.dor}),{vida:0
 // Vários ataques de uma vez, no mesmo alvo. MAX_ATAQUES é o limite quando nada mais limita
 const MAX_ATAQUES=10;
 // par: um tiro de cada arma, com uma em cada mão, sempre de 2 em 2
-// x: {titulo, par, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa,longe,quadros}]]] (longe e quadros: a distância no mapa, se houver) ou null, nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir; texto, ou função que recebe a arma e o alvo e devolve uma lista), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra})}
+// x: {titulo, par, armas:[[grupo,[nomes]]], conta(arma), alvos:[[grupo,[{v,nome,defesa,longe,quadros}]]] (longe e quadros: a distância no mapa, se houver) ou null, perto(alvo) (para bomba: quem mais está no combate, [{v,nome,eu,dentro}]; dentro é se o mapa mostra no raio, e null se não dá para saber), nota (texto, ou função que recebe a arma, a lista de gastos e a habilidade), recursos(arma) ({acoes, mov, habs}, para pagarCom), habs e nivel (de quem ataca), balas(arma) (null se não conta), alerta (avisa sem impedir; texto, ou função que recebe a arma e o alvo e devolve uma lista), solto(arma, quantos), impede(arma, habilidade usada), feito({arma,alvo,gastos,golpes:[{vida,dor}],erros,semProt,hab,quebra,area})} (area: os v de quem mais a explosão pegou)
 function abrirAtaque(x){
   // q ataques: e.golpes acertaram, cada um com o seu dano, e o resto errou. e.juntos: o dano muda em todos ao mesmo tempo
-  const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:'',q:1,golpes:[],juntos:true,gatilho:false,quebra:'',escolhas:[],sim:new Set()};
+  const{d,corpo}=janela('ataque',x.titulo),e={arma:x.armas[0][1][0],modo:0,alvo:'',q:1,golpes:[],juntos:true,gatilho:false,quebra:'',escolhas:[],sim:new Set(),area:null};
   const LIVRE={acoes:99,mov:99};
   // e.quebra: '', 'imobilizar' ou 'machucar'
   const conta=()=>{
@@ -185,9 +187,24 @@ function abrirAtaque(x){
     });
     corpo.append(g);
   }
+  // quem mais a explosão pega: o que o mapa mostra, até a pessoa mudar
+  const outros=()=>x.perto&&e.alvo&&x.conta(e.arma).semProt?x.perto(e.alvo):[];
+  const naArea=()=>{const l=outros();return e.area?l.filter(y=>e.area.includes(y.v)):l.filter(y=>y.dentro)};
+  function desenhaArea(){
+    const l=outros();if(!l.length)return;
+    const dentro=naArea(),fora=l.filter(y=>!dentro.includes(y)),vs=dentro.map(y=>y.v),nome=y=>y.nome+(y.eu?' (quem jogou)':'');
+    corpo.append(peca('h3',`Quem mais está na explosão? (raio de ${metros(RAIO_BOMBA)})`));
+    if(dentro.length){
+      const g=peca('div',null,'na-area');
+      g.append(...dentro.map(y=>{const b=liga('✓ '+nome(y),true,()=>{e.area=vs.filter(v=>v!==y.v)});b.dataset.t=y.v;b.setAttribute('aria-label',`Tirar ${y.nome} da explosão`);return b}));
+      corpo.append(g,peca('small','Levam o mesmo dano. Toque em um nome para tirar.'));
+    }else corpo.append(peca('small',l.some(y=>y.dentro!=null)?'No mapa, ninguém mais está perto o bastante.':'Sem a posição no mapa, escolha aqui quem estava perto.'));
+    if(dentro.some(y=>y.eu))corpo.append(peca('p','Atenção: quem jogou também está no raio da explosão.','p'));
+    if(fora.length)corpo.append(escolher('Pôr mais alguém',[['',[['','Escolha'],...fora.map(y=>[y.v,nome(y)])]]],'',v=>{if(v)e.area=[...vs,v]}));
+  }
   function acabar(plano){
     d.close();
-    x.feito({arma:e.arma,alvo:e.alvo,gastos:plano,golpes:e.golpes.map(g=>({...g})),erros:e.q-e.golpes.length,semProt:x.conta(e.arma).semProt,hab:usando(),quebra:e.quebra});
+    x.feito({arma:e.arma,alvo:e.alvo,gastos:plano,golpes:e.golpes.map(g=>({...g})),erros:e.q-e.golpes.length,semProt:x.conta(e.arma).semProt,hab:usando(),quebra:e.quebra,area:e.golpes.length?naArea().map(y=>y.v):[]});
   }
   // o bônus confirmado entra em cada acerto, por cima do que já foi ajustado
   function confirmar(y){
@@ -205,7 +222,7 @@ function abrirAtaque(x){
     corpo.replaceChildren();
     if(x.armas.flatMap(g=>g[1]).length>1)corpo.append(escolher('Com o quê',x.armas.map(([g,l])=>[g,l.map(n=>[n,n])]),e.arma,v=>{e.arma=v;e.modo=0;zerar()}));
     if(c.modos.length>1)corpo.append(escolher('Distância',[['',c.modos.map((m,i)=>[String(i),m.t])]],String(e.modo),v=>{e.modo=+v;zerar()}));
-    if(x.alvos)corpo.append(escolher('Em quem',[['',[['','Escolha o alvo']]],...x.alvos.map(([g,l])=>[g,l.map(y=>[y.v,y.nome+(y.longe?`, a ${y.longe}`:'')])])],e.alvo,v=>{e.alvo=v}));
+    if(x.alvos)corpo.append(escolher('Em quem',[['',[['','Escolha o alvo']]],...x.alvos.map(([g,l])=>[g,l.map(y=>[y.v,y.nome+(y.longe?`, a ${y.longe}`:'')])])],e.alvo,v=>{e.alvo=v;e.area=null}));
     if(podeGatilho(e.arma,x.habs)){
       const da=maxGatilho()>1&&!x.impede?.(e.arma,SO_NPC),b=liga(e.gatilho?`✓ Usando ${SO_NPC}`:`Usar ${SO_NPC}`,e.gatilho,()=>{e.gatilho=!e.gatilho;e.escolhas=[];quantidade(1);if(e.gatilho||x.par)quantidade(2)});
       b.dataset.t='gatilho';b.disabled=!da&&!e.gatilho;corpo.append(b);
@@ -244,6 +261,7 @@ function abrirAtaque(x){
       if(k>1)corpo.append(tecla(e.juntos?'Mudar o dano de um acerto só':'Usar o mesmo dano em todos',()=>{e.juntos=!e.juntos;if(e.juntos)e.golpes.forEach(g=>Object.assign(g,e.dano));desenhar()},'sec'),
         peca('p',`Total dos ${k} acertos: ${danoTxt(somaDano(e.golpes))}${x.alvos&&!c.semProt?', antes da proteção do alvo':''}.`));
     }
+    desenhaArea();
     c.confirmar.forEach(y=>{
       const b=liga(`${e.sim.has(y.hab)?'✓ ':''}${y.pergunta}`,e.sim.has(y.hab),()=>confirmar(y));
       b.dataset.t=y.hab;corpo.append(b,peca('small',`${y.hab}: +${y.vida} de Vida${e.sim.has(y.hab)?` ${k>1?'em cada acerto':'no acerto'}, já somado.`:' se sim. Toque para somar.'}`));

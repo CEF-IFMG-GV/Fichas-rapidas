@@ -275,12 +275,18 @@ const nuvem=(()=>{
       const t=tentar.find(x=>!usadas.has(x))||a;usadas.add(t);return t;
     });
   }
+  // os quadros da última explosão, só até a vez passar
+  function explosaoAgora(m,t){
+    const x=m.mapa?.boom;if(!m.rodada||!Array.isArray(x?.q)||x.r!==m.rodada||x.v!==m.vez)return[];
+    return x.q.filter(p=>Array.isArray(p)&&p.length===2&&p.every((v,i)=>Number.isInteger(v)&&v>=0&&v<t[i]));
+  }
   // o mapa de combate para as fichas. t: colunas e linhas, o: um número por quadro, b: os bonecos que estão nele. Surpresa de NPC não vai
   function mapaDaMesa(m,l,ids){
     const ate30=(v,padrao)=>Number.isInteger(v)&&v>0&&v<=30?v:padrao,t=[ate30(m.mapa?.colunas,12),ate30(m.mapa?.linhas,14)],obj=m.mapa?.obj||{},todos=l.flatMap(c=>c.membros.map(x=>({c,x}))),s=siglas(todos.map(o=>o.x.nome));
     const b=todos.flatMap(({c,x},i)=>Array.isArray(x.em)&&x.em[0]<t[0]&&x.em[1]<t[1]?[{p:x.em,s:s[i],n:x.nome,...(c.tipo==='npc'&&{npc:1}),...(x.sit&&(c.tipo==='pj'||x.sit<3)&&{sit:x.sit}),...(m.vez===c.id&&{vez:1}),...(x.morto&&{fora:1}),...(ids.includes(c.ref)&&{ref:c.ref})}]:[]);
     if(!b.length)return null;
-    return{t,o:Array.from({length:t[0]*t[1]},(_,i)=>({parcial:1,completa:2,parede:3,escolha:4})[obj[i%t[0]+','+Math.floor(i/t[0])]]||0).join(''),b};
+    const x=explosaoAgora(m,t);
+    return{t,...(x.length&&{x}),o:Array.from({length:t[0]*t[1]},(_,i)=>({parcial:1,completa:2,parede:3,escolha:4})[obj[i%t[0]+','+Math.floor(i/t[0])]]||0).join(''),b};
   }
   // Defesa com a cobertura (1 e 2) ou pego de surpresa (3)
   const defesaCom=(d,sit,habs)=>sit===3?(habs?.includes('Boca na botija')?d:3):d+(sit||0);
@@ -490,7 +496,7 @@ const nuvem=(()=>{
   addEventListener('storage',e=>{if(e.key===CONTA)desenhar()});
   addEventListener('DOMContentLoaded',()=>{desenhar();if(conta()){sincronizar();ouvir()}});
 
-  const api={fichas:()=>lista(FICHAS),conta,entrar,ordem,siglas,defesaCom,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,aoExcluir:null,excluidas,excluiu:id=>{try{por(EXCLUIDAS,[...lista(EXCLUIDAS).filter(x=>x!==id),id].slice(-60))}catch(e){}},naoSalvou:null,porId:p=>semId(p)?porId(p,[]):p,idCerto:ID.test,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
+  const api={fichas:()=>lista(FICHAS),explosaoAgora,conta,entrar,ordem,siglas,defesaCom,sair,mudou,sincronizar,limparCodigo,grupo:()=>conta()?.juiz?lista(GRUPO):[],membros:[],aoPuxar:null,aoPuxarMesa:null,aoMudarGrupo:null,aoPuxarMarcas:null,aoAtacar:null,aoExcluir:null,excluidas,excluiu:id=>{try{por(EXCLUIDAS,[...lista(EXCLUIDAS).filter(x=>x!==id),id].slice(-60))}catch(e){}},naoSalvou:null,porId:p=>semId(p)?porId(p,[]):p,idCerto:ID.test,lerMarca,juntar,uso:id=>lista(GRUPO).find(x=>x.p.id===id)?.uso||(o=>o&&lerMarca(o))(lerJson(USO)?.[id])||null,
     doJuiz:id=>{const m=lerJson(AVISOS)?.[id]||marcaDoJuiz(lerJson(MESA)?.lista,id);return m?{...lerMarca(m),prot:String(m.prot||''),gp:Math.max(0,Math.floor(+m.gp)||0)}:null},
     // a Mesa pode estar na internet ou neste mesmo aparelho
     mesaDe:id=>{

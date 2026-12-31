@@ -56,7 +56,7 @@ function textoMeuAtaque(x){
   const{golpes,erros,quebra}=desempacotar(x);
   if(quebra)return`${QUEBRA}, ${!golpes.length?'errou':quebra==='imobilizar'?'imobilizou '+x.n:`acertou ${x.n}, ${danoTxt(golpes[0])}`}`;
   const q=golpes.length+erros,arma=x.arma===DESARMADO?(q>1?'desarmado':'ataque desarmado'):x.arma;
-  if(q===1)return`${arma}, ${golpes.length?`acertou ${x.n}, ${danoTxt(golpes[0])}`:'errou'}`;
+  if(q===1)return`${arma}, ${golpes.length?`acertou ${x.n}, ${danoTxt(golpes[0])}${x.area?.length?`, e a explosão pegou mais ${x.area.length}`:''}`:'errou'}`;
   return`${arma}, ${q} ataques: ${[golpes.length&&`${quantos(golpes.length,'acerto','acertos')} em ${x.n} (${danoTxt(somaDano(golpes))})`,erros&&quantos(erros,'erro','erros')].filter(Boolean).join(' e ')}`;
 }
 // Guarda o que saiu da ficha em um ataque, para voltar se o Juiz desfizer. Fica o que a Mesa ainda manda e os últimos 40
@@ -554,8 +554,15 @@ function atacarFicha(x,atirou,balas,par){
   const e=efetivo(),luta=nuvem.mesaDe(atual).luta,ref=atual,nome=x.nome,fogo=!!atirou,bomba=ehBomba(nome);
   const bonecos=luta?.mapa?.b||[],eu=bonecos.find(y=>y.eu),longe=y=>{const b=eu&&bonecos.find(z=>z.n===y.n&&!!z.npc===!!y.npc&&!z.eu),q=b&&quadrosEntre(eu.p,b.p);return b?{longe:metros(q),quadros:q}:{}};
   const alvos=t=>(luta?.alvos||[]).filter(y=>!!y.npc===t).map(y=>({v:y.c+'|'+y.n,nome:y.n,...longe(y)}));
+  // quem mais está em volta do alvo, pelo mapa que o Juiz mandou
+  const boneco=y=>y.eu?eu:bonecos.find(z=>z.n===y.n&&!!z.npc===!!y.npc&&!z.eu);
+  const perto=v=>{
+    const todos=[...luta.alvos.map(y=>({...y,v:y.c+'|'+y.n})),{v:'eu',n:$('nome').value.trim(),eu:true}],t=todos.find(y=>y.v===v),b=t&&boneco(t),m=luta.mapa;
+    const area=b&&quadrosDaExplosao(b.p,m.t,(x,y)=>LUGARES[m.o[y*m.t[0]+x]]==='parede').map(p=>p.join());
+    return todos.filter(y=>y!==t).map(y=>{const z=boneco(y);return{v:y.v,nome:y.n,...(y.eu&&{eu:true}),dentro:area&&z?area.includes(z.p.join()):null}});
+  };
   abrirAtaque({
-    par,titulo:par?`Ataque com as duas armas (${nome})`:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
+    ...(luta&&{perto}),par,titulo:par?`Ataque com as duas armas (${nome})`:nome===DESARMADO?DESARMADO:'Ataque com '+nome,armas:[['',[nome]]],alvos:luta&&[['NPCs',alvos(true)],['Jogadores',alvos(false)]],
     conta:()=>{const c=contaAtaque(nome,x.dano,{viol:(luta?.viol??e.n[7])+violDoAs(),fis:e.a[0],nivel:e.nivel,habs:e.habs});if(violDoAs())c.dicas.push('Ás descartado: +1 no teste, já somado.');return luta?descontar(c,nome,luta.sit,luta.penas.filter(p=>p[1]).map(p=>p[0])):c},
     habs:e.habs,nivel:e.nivel,impede:(arma,hab)=>luta?porQueNao(nome,hab)||(par&&!hab&&resta(luta).acoes<2?'Atirar com as duas gasta 2 Ações, e só resta 1 nesta rodada. Escolha a arma 1 ou a arma 2.':''):semVidaAgora()?SEM_VIDA:'',alerta:luta&&((arma,alvo)=>[longeDemais(arma,alvo)]),...(luta&&{recursos:()=>resta(luta)}),balas:()=>fogo?balas:null,
     nota:luta?(arma,gastos,hab)=>{const r=resta(luta);return textoGasto(gastos,hab,[r.acoes,luta.acoes[1]],[r.mov,luta.mov[1]])+' O dano vai direto para a Mesa do Juiz.'}:'Diga ao Juiz em quem foi e o dano. Para escolher o alvo aqui, o personagem precisa estar em combate na Mesa do Juiz, com todos na mesa pelo código.',
@@ -572,7 +579,7 @@ function atacarFicha(x,atirou,balas,par){
         if(!agora.some(y=>y.n===nome)&&!(agora.length===1&&dele(luta.alvos).length===1))return $('uso-aviso').textContent=`O ataque não foi: ${nome} já está fora de combate. Escolha outro alvo.`;
       }
       const id=luta?novoId():'';gastoDoJuiz={};
-      if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id,luta:luta.id,ref,c,n:n.join('|'),arma:nome,...empacotar(r)})}
+      if(luta){const[c,...n]=r.alvo.split('|');nuvem.atacar({id,luta:luta.id,ref,c,n:n.join('|'),arma:nome,...empacotar(r),...(bomba&&r.golpes.length&&{area:r.area.map(v=>{if(v==='eu')return v;const[c,...n]=v.split('|');return[c,n.join('|')]})})})}
       if(fogo)atirou(q,id);
       if(bomba){if(id)marcar({l:comGasto({id,a:nome,k:0,q:0,i:{nome,preco:x.preco,dano:x.dano}})});tirarDaFicha([armas,x],null)}
       if(luta&&!fogo&&!bomba)desenhaPronta();

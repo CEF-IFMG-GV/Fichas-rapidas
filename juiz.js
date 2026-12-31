@@ -341,8 +341,15 @@ const acharMembro=(id,nome)=>{
   const c=mesa.lista.find(x=>x.id===id),so=c?.membros.length===1&&{c,m:c.membros[0]};
   return l.find(x=>x.c.id===id)||so||l[0];
 };
+// Explosivo: além do alvo, todos no raio levam o mesmo dano. area: [{c,m}]
+function explodir(alvo,area,{vida,dor}){
+  const q=areaDaBomba(alvo.m);
+  mesa.mapa={...mesa.mapa,boom:q&&mesa.rodada?{q,r:mesa.rodada,v:mesa.vez}:null};
+  const l=new Map(area.filter(o=>o&&o.m!==alvo.m&&dePe(o.c,o.m)).map(o=>[o.m,o]));
+  return[...l.values()].map(o=>` A explosão também pegou ${o.m.nome}: ${levarDano(o.c,o.m,vida,dor,true)}`).join('');
+}
 // Marca o dano dos acertos no alvo, um por um, porque a proteção segura uma parte de cada um
-function textoAtaque(quem,arma,alvo,{golpes,erros,semProt,quebra}){
+function textoAtaque(quem,arma,alvo,{golpes,erros,semProt,quebra,area=[]}){
   if(quebra){
     if(!golpes.length)return`${quem} usou ${QUEBRA} e errou.`;
     const[g]=golpes,dano=quebra==='machucar'||g.vida||g.dor?levarDano(alvo.c,alvo.m,g.vida,g.dor,semProt):'';
@@ -351,7 +358,7 @@ function textoAtaque(quem,arma,alvo,{golpes,erros,semProt,quebra}){
     return`${quem} imobilizou ${alvo.m.nome} com ${QUEBRA}: ${PENAS[IMOBILIZADO][1]}. ${dano}`.trim();
   }
   const como=arma===DESARMADO?' desarmado':` com ${arma}`,k=golpes.length,q=k+erros;
-  if(q===1)return k?`${quem} acertou ${alvo.m.nome}${como}: ${levarDano(alvo.c,alvo.m,golpes[0].vida,golpes[0].dor,semProt)}`:`${quem} atacou${como} e errou.`;
+  if(q===1)return k?`${quem} acertou ${alvo.m.nome}${como}: ${levarDano(alvo.c,alvo.m,golpes[0].vida,golpes[0].dor,semProt)}${semProt?explodir(alvo,area,golpes[0]):''}`:`${quem} atacou${como} e errou.`;
   if(!k)return`${quem} atacou ${q} vezes${como} e errou todas.`;
   const caido=()=>alvo.m.morto||alvo.m.dano>=vidaMax(alvo.c,alvo.m),frases=[];
   let i=0;
@@ -425,7 +432,9 @@ function receberAtaques(l){
       let faltou='';
       gastos.forEach(g=>{const mov=usouMov(g);if(mov?!movDe(c,m):!acoesDe(c,m))faltou=mov?'Movimentos':'Ações';pagarAtaque(c,m,g)});
       if(golpes.length&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
-      return textoAtaque(c.nome,arma,alvo,{golpes,erros,quebra,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'')+(caida?` ${c.nome} está sem Vida.`:'')+(golpes.length&&naMao(arma)&&longe>1?` ${alvo.m.nome} estava a ${metros(longe)}.`:'');
+      // quem mais estava na explosão vem da ficha. Ficha com o site antigo não manda: vale o mapa
+      const area=!golpes.length||!ehBomba(arma)?[]:Array.isArray(x.area)?x.area.slice(0,60).map(y=>y==='eu'?{c,m}:acharMembro(y?.[0],y?.[1])):pertoDaBomba(alvo.m).filter(o=>o.dentro);
+      return textoAtaque(c.nome,arma,alvo,{golpes,erros,quebra,area,semProt:ehBomba(arma)})+(faltou?` ${c.nome} já não tinha ${faltou}${gastos.length>1?' para tudo':''}.`:comMov||gastos.length>1?` Gastou ${somaGastos(gastos)}.`:'')+(foraDaVez?` Não era a vez de ${c.nome}.`:'')+(caida?` ${c.nome} está sem Vida.`:'')+(golpes.length&&naMao(arma)&&longe>1?` ${alvo.m.nome} estava a ${metros(longe)}.`:'');
     };
     // pedido de compra e item passado não voltam no "Desfazer"
     return novos.map(x=>({t:contar(x),...(soPedido(x)&&{fica:1})}));
@@ -461,6 +470,7 @@ function atacarCom(c,m){
       const x=contaAtaque(arma,danos[arma]||danoDaArma(arma),{viol:(npc?f.ndc:c.viol||0)+(c.descarte==='A'?1:0),fis:c.fis||0,nivel:c.nivel||1,habs:c.habs});
       return descontar(x,arma,m.sit,m.penas.filter(p=>p.valendo).map(p=>p.i));
     },
+    perto:v=>{const[i,...r]=v.split('|'),y=acharMembro(i,r.join('|'));return y?pertoDaBomba(y.m).map(o=>({v:o.c.id+'|'+o.m.nome,nome:o.m.nome,dentro:o.dentro,eu:o.m.nome===nome&&o.c.id===id})):[]},
     habs:c.habs,nivel:c.nivel||1,alerta:(arma,alvo)=>{const b=npc||soNaMochila(c,arma)?null:balasNaFicha(c,arma);return[b&&(b.q?`Na ficha de ${nome}: ${b.q} de ${contarBalas(b.de)}${b.duas?', somando as duas armas nas mãos. Sai primeiro da mais cheia':'. O tiro sai de lá'}.`:`Na ficha de ${nome}, essa arma está sem balas.`),longeDemais(arma,alvo)]},
     impede:(arma,hab)=>!dePe(c,m)?`${nome} está com 0 de Vida e não pode atacar.`:imobilizado(m)?PRESO:!npc&&soNaMochila(c,arma)?`${arma} está na mochila de ${nome}. Para usar, o jogador troca de arma na ficha dele e gasta 1 Ação.`:fogo(arma)&&!balasCom(c,m,arma)?arma===minha?'Acabaram as balas: precisa recarregar.':`${arma} está sem balas. Para recarregar, escolha essa arma no cartão de ${nome}.`:mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!podePagar(arma,recursosDe(c,m))?(ehBomba(arma)?faltaBomba(recursosDe(c,m)):'Sem Ações nesta rodada.'):'',
     ...(mesa.rodada&&{recursos:()=>recursosDe(c,m)}),balas:arma=>fogo(arma)?balasCom(c,m,arma):null,
@@ -480,8 +490,8 @@ function atacarCom(c,m){
       // o que o Juiz usa pelo jogador sai da ficha dele (acertarGastos, em ficha-pronta.js)
       if(!npc&&eu.c.ref&&(BALAS[x.arma]||ehBomba(x.arma)))eu.c.usos=[...(eu.c.usos||[]),{id:novoId(),a:x.arma,q}].slice(-20);
       if(mesa.rodada)x.gastos.forEach(g=>pagarAtaque(eu.c,eu.m,g));
-      const balas=fogo(x.arma)?balasDe(eu.c,eu.m):null,alvo=x.alvo&&acharMembro(aid,resto.join('|'));
-      return(troca?`${nome} trocou de arma. `:'')+textoAtaque(nome,x.arma,alvo,x)+(balas==null?'':balas?` ${balas>1?'Restam':'Resta'} ${contarBalas(balas)}.`:' Acabaram as balas: precisa recarregar.');
+      const balas=fogo(x.arma)?balasDe(eu.c,eu.m):null,alvo=x.alvo&&acharMembro(aid,resto.join('|')),area=x.area.map(v=>{const[i,...r]=v.split('|');return acharMembro(i,r.join('|'))});
+      return(troca?`${nome} trocou de arma. `:'')+textoAtaque(nome,x.arma,alvo,{...x,area})+(balas==null?'':balas?` ${balas>1?'Restam':'Resta'} ${contarBalas(balas)}.`:' Acabaram as balas: precisa recarregar.');
     })}
   });
 }

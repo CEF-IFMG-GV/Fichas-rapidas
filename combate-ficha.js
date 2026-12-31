@@ -104,6 +104,7 @@ function verMapa(){
   const passo=meuPasso(luta),indo=passoIndo(luta);if(!passo.custo||destino&&passo.custo(...destino)==null)destino=null;
   mapa.id='mapa';mapa.className='so-ver';medirMapa(mapa,m.t);mapa.setAttribute('role','group');mapa.setAttribute('aria-label','Mapa do combate');
   [...m.o].forEach((t,i)=>{if(LUGARES[t])mapa.append(desenhaLugar(i%m.t[0],Math.floor(i/m.t[0]),LUGARES[t],m.t))});
+  mapa.append(...desenhaExplosao(m.x||[],m.t));
   [...m.b].sort((x,y)=>(y.fora||0)-(x.fora||0)).forEach(y=>{
     const b=noQuadro(peca('span',y.s,`boneco ${y.npc?'npc':'jogador'}${y.eu?' escolhido':''}${y.vez?' vez':''}${y.fora?' caido':''}`),...y.p,m.t);
     if(y.sit&&!y.fora)b.append(peca('small',['','+1','+2','!'][y.sit]));mapa.append(b);
@@ -126,7 +127,7 @@ function verMapa(){
     l.append(peca('span',y.s,'boneco '+(y.npc?'npc':'jogador')),t);lista.append(l);
   });
   const zoom=tecla('',()=>{perto=!perto;ajustarZoom(caixa,zoom,m.t,eu?.p||m.t.map(x=>x/2),true);if(perto)caixa.scrollIntoView({block:'nearest'})},'sec');zoom.id='mapa-zoom';caixa.append(mapa);
-  corpo.append(zoom,caixa,blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 2 quadros, entra em cobertura ou sai dela.'),lista,tecla('Fechar',()=>d.close(),'sec'));
+  corpo.append(zoom,caixa,blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 2 quadros, entra em cobertura ou sai dela.'+(m.x?' Em laranja, onde o explosivo pegou.':'')),lista,tecla('Fechar',()=>d.close(),'sec'));
   ajustarZoom(caixa,zoom,m.t,eu?.p,!onde);if(onde)caixa.scrollTo(...onde);
   d.scrollTop=rola;if(focado)mapa.focus({preventScroll:true});
 }

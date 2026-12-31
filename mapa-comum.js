@@ -21,6 +21,13 @@ const metros=q=>(q*1.5).toLocaleString('pt-BR')+' m';
 const noQuadro=(e,x,y,t)=>{e.style.left=x*100/t[0]+'%';e.style.top=y*100/t[1]+'%';return e};
 const medirMapa=(e,t)=>{e.style.setProperty('--colunas',t[0]);e.style.setProperty('--linhas',t[1])};
 function desenhaLugar(x,y,t,tamanho){const e=noQuadro(peca('i',CENARIO[t][1],'lugar '+t),x,y,tamanho);e.dataset.q=x+','+y;return e}
+// quadros que a explosão pega: até RAIO_BOMBA de onde caiu, sem atravessar parede
+function quadrosDaExplosao(p,t,parede){
+  const longe=caminhos(p,t,parede),l=[];
+  for(let y=p[1]-RAIO_BOMBA;y<=p[1]+RAIO_BOMBA;y++)for(let x=p[0]-RAIO_BOMBA;x<=p[0]+RAIO_BOMBA;x++)if(longe(x,y)<=RAIO_BOMBA)l.push([x,y]);
+  return l;
+}
+const desenhaExplosao=(l,t)=>l.map(p=>noQuadro(peca('i',null,'explosao'),...p,t));
 // Zoom: em mapa grande no celular, os quadros ficam pequenos demais para o dedo. Um botão aproxima, e aí o mapa rola dentro da caixa
 const QUADRO_PERTO=40;
 let perto=false;
