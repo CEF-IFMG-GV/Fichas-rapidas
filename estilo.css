@@ -249,7 +249,7 @@ main{overflow-x:clip}
 .hab .nome small{display:block;margin-top:2px;font-weight:400;line-height:1.25}:is(#habs,#nhabs,#phabs) h3{grid-column:1/-1;margin:14px 0 2px;font:700 1.2rem Alegreya,Georgia,serif}
 .pe-nivel{position:sticky;bottom:0;z-index:2;margin:0 -12px;padding:4px 12px calc(4px + env(safe-area-inset-bottom));border-top:2px solid var(--fio);background:var(--c)}.pe-nivel button:last-child{flex:1}.pe-nivel button:first-child{flex:0 0 36%}
 /* itens da mochila: um toque para usar */
-.na-mochila{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.na-mochila button{width:auto;min-height:44px;margin:0;padding:8px 12px;font-weight:400;text-align:left}
+.montado{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin:8px 0;padding:6px 10px;border-left:5px solid var(--p);background:var(--f)}.montado button{width:auto;min-height:44px;margin:0}.montado small{flex-basis:100%}#mapa .boneco .cavalo{right:auto;left:-14%;top:auto;bottom:-14%}.na-mochila{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.na-mochila button{width:auto;min-height:44px;margin:0;padding:8px 12px;font-weight:400;text-align:left}
 /* em combate no celular, a paisagem encolhe para a Vida e as ações caberem na tela */
 @media(max-width:899px){
 :is(.em-combate,.lutando) .cena{padding-block:6px}:is(.em-combate,.lutando) .cena h1{position:absolute;left:50%;top:0;width:max-content;padding:16px 0;font-size:1.3rem;transform:translateX(-50%)}

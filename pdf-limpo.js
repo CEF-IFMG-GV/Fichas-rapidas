@@ -52,7 +52,7 @@ async function pdfLimpo(){
   if(semMont)txt('Nenhuma');
   else{txt(`${$('mnome').value.trim()||'Sem nome'}: Potência ${montAgora()[0]}, Resistência ${montAgora()[1]}`);txt(`Fidelidade: nível ${fid.n} de 5`);
   FIDELIDADE.slice(1,fid.n+1).forEach((t,i)=>{const k=PONTO_FID.indexOf(i+1);txt(`${i+1}. ${fid.p[k]!=null?`+1 em ${NOMES_MONT[fid.p[k]]} (já somado).`:t}`)});
-  bolinhas('Vida da montaria',vidaDaMontaria())}
+  bolinhas('Vida da montaria',vidaDaMontaria());bolinhas('Dor da montaria',6);if(temCarga())txt(`Carga: ${cargaTxt()}. O que está com ela aparece na lista abaixo.`)}
   titulo(`Mochila (dinheiro: ${din(sobraGrana())})`);
   agrupar(alocarItens(),x=>x.nome+'|'+x.preco+'|'+x.onde).forEach(x=>txt(comQtd(x)+(x.onde?` (${x.onde})`:'')+(x.total?`  [${espTxt(x.total)} linha(s)]`:'')));
   return doc.save();

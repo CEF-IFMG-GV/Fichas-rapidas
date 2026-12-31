@@ -31,8 +31,9 @@ const movMax=c=>c.mov+(c.descarte==='K'?1:0);
 const movDe=(c,m)=>Math.max(0,movMax(c)-(m.movs||0));
 function gastarMov(c,m,q){m.movs=Math.min(movMax(c),Math.max(0,Math.min(movMax(c),m.movs||0)+q));return''}
 // um ataque gasta 1 Ação ou, com Punhos do Oriente e Gatilho furioso, 1 Movimento (pagarCom e planoGatilho, em janelas.js)
-const pagarAtaque=(c,m,gasto)=>usouMov(gasto)?gastarMov(c,m,1):gastarAcoes(c,m,1);
-const recursosDe=(c,m)=>({npc:c.tipo==='npc',max:acoesMax(c,m),acoes:acoesDe(c,m),mov:c.tipo==='pj'?movDe(c,m):0,habs:c.habs});
+const pagarAtaque=(c,m,gasto)=>ehLivre(gasto)?'':usouMov(gasto)?gastarMov(c,m,1):gastarAcoes(c,m,1);
+// primeira: ainda não gastou nenhuma Ação no turno, sem contar a que o Atordoamento tira
+const recursosDe=(c,m)=>({npc:c.tipo==='npc',max:acoesMax(c,m),acoes:acoesDe(c,m),primeira:acoesDe(c,m)>=acoesMax(c,m)-(m.penas.some(p=>p.i===ATORDOAMENTO&&p.valendo)?1:0),mov:c.tipo==='pj'?movDe(c,m):0,habs:c.habs});
 // Levantar gasta 1 Movimento e 1 Ação (pág. 87); no NPC, 2 Ações. Fora da vez, fica devendo e paga no começo do próximo turno
 const gastarLevantar=(c,m)=>{if(c.tipo==='npc')gastarAcoes(c,m,2);else{gastarAcoes(c,m,1);gastarMov(c,m,1)}};
 const custoLevantar=c=>c.tipo==='npc'?'2 Ações':'1 Movimento e 1 Ação de Combate';
@@ -99,7 +100,7 @@ function carimbar(antes){
 function mudar(acao,soChegou,daFicha){
   const era=JSON.stringify(mesa);if(!soChegou){passado.push(era);if(passado.length>40)passado.shift()}
   const antes=retrato(),frases=[].concat(acao()||[]).map(x=>typeof x==='object'?x:{t:String(x)}).filter(x=>x.t),texto=frases.map(x=>x.t).join(' '),velha=JSON.parse(era);
-  matarNpcs();numerarNpcs();
+  matarNpcs();numerarNpcs();derrubar();
   carimbar(velha);registrar(velha,frases,daFicha);
   salvar();desenha();animarMesa(antes);
   $('aviso').textContent=texto+(semSalvar?' Este navegador não deixou salvar: não feche a página.':'');
@@ -211,6 +212,8 @@ const semVida=(c,m)=>m.dano>=vidaMax(c,m);
 const dePe=(c,m)=>!m.morto&&!semVida(c,m);
 const temLivramento=(c,m)=>!m.livrou&&(c.tipo==='npc'?!!(fichaDe(c,m).esp&&fichaDe(c,m).liv):tem(c,'Livramento'));
 const matarNpcs=()=>mesa.lista.forEach(c=>{if(c.tipo==='npc')c.membros.forEach(m=>{if(!m.morto&&semVida(c,m)&&!temLivramento(c,m)){m.morto=true;m.quando=mesa.rodada}})});
+// quem fica sem Vida cai da montaria
+const derrubar=()=>mesa.lista.forEach(c=>c.membros.forEach(m=>{if(!dePe(c,m)&&nuvem.montado(c,m))m.mt=0}));
 function mudarVida(c,membros,mudanca){
   const cairam=membros.filter(m=>semVida(c,m));mudanca();
   membros.forEach(m=>{if(cairam.includes(m))m.dano=vidaMax(c,m);else naoMatar(c,m)});
@@ -394,7 +397,7 @@ nuvem.aoExcluir=tirarExcluidos;
 // o que chega da ficha dos jogadores. vistos não volta no "Desfazer", para o mesmo ataque não valer duas vezes
 function receberAtaques(l){
   // compra e roubo de montaria valem fora do combate. Ficam à espera se o personagem ainda não está na Mesa, por até 7 dias
-  const vale=x=>x.rouba||x.compra||x.cancela||x.passa?x.q>Date.now()-6048e5&&mesa.lista.some(c=>c.tipo==='pj'&&c.ref===x.ref):x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
+  const vale=x=>x.rouba||x.compra||x.cancela||x.passa||x.monta!=null?x.q>Date.now()-6048e5&&mesa.lista.some(c=>c.tipo==='pj'&&c.ref===x.ref):x.descarte?x.luta===(mesa.luta||''):mesa.rodada&&mesa.luta&&(x.pena!=null?x.lutaPena:x.luta)===mesa.luta;
   const soPedido=x=>!!(x.compra||x.cancela||x.passa),novos=l.filter(x=>x&&vale(x)&&!mesa.vistos.includes(x.id)&&!mesa.passes.some(y=>y.id===x.id));
   if(!novos.length)return false;
   deFora(()=>mudar(()=>{
@@ -406,6 +409,7 @@ function receberAtaques(l){
       if(x.passa)return entregarPasse(c,x);
       if(x.cancela)return cancelarCompra(c,x.cancela);
       if(x.rouba){c.roubos=[...(c.roubos||[]),{id:x.id,n:String(x.rouba).slice(0,24)}];return`${c.nome} roubou uma montaria.`}
+      if(x.monta!=null)return trocarMontado(c,c.membros[0],!!+x.monta);
       // o jogador descartou a carta de letra pela ficha dele
       if(x.descarte)return c.carta===x.descarte&&!c.descarte&&dePe(c,c.membros[0])&&BONUS[figura(c)]&&(!mesa.rodada||mesa.vez===c.id)?descartar(c):'';
       if(x.cobre)return coberturaDaFicha(c,+x.cobre);
@@ -430,7 +434,7 @@ function receberAtaques(l){
       const m=c.membros[0],caida=semVida(c,m),longe=alvo&&quadrosDe(m,alvo.m),arma=String(x.arma||'').slice(0,40),{golpes,erros,gastos,quebra}=desempacotar(x),comMov=gastos.some(usouMov);
       if(!gastos.length)return'';
       let faltou='';
-      gastos.forEach(g=>{const mov=usouMov(g);if(mov?!movDe(c,m):!acoesDe(c,m))faltou=mov?'Movimentos':'Ações';pagarAtaque(c,m,g)});
+      gastos.forEach(g=>{const mov=usouMov(g);if(!ehLivre(g)&&(mov?!movDe(c,m):!acoesDe(c,m)))faltou=mov?'Movimentos':'Ações';pagarAtaque(c,m,g)});
       if(golpes.length&&(!alvo||alvo.m.morto))return`${c.nome} atacou, mas o alvo já não está no combate.`;
       // quem mais estava na explosão vem da ficha. Ficha com o site antigo não manda: vale o mapa
       const area=!golpes.length||!ehBomba(arma)?[]:Array.isArray(x.area)?x.area.slice(0,60).map(y=>y==='eu'?{c,m}:acharMembro(y?.[0],y?.[1])):pertoDaBomba(alvo.m).filter(o=>o.dentro);
@@ -444,8 +448,9 @@ function receberAtaques(l){
 nuvem.aoAtacar=receberAtaques;
 // recargas e remédios que vieram das fichas: se o Juiz desfizer, a Ação volta, mas a ficha continua como está
 const gastosDaFicha=new Map();
-// das armas do jogador com esse nome, quais estão na mochila. Vazio se não dá para saber
+// das armas do jogador com esse nome, quais estão na mochila ou na montaria. Vazio se não dá para saber
 const guardadasDe=(c,arma)=>{const f=acharFicha(c.ref);return f?naMochila(arma,f.p.armas||[],f.p.itens||[]):[]};
+const soNaMontaria=(c,arma)=>{const l=(acharFicha(c.ref)?.p.armas||[]).filter(x=>x?.nome===arma);return l.length>0&&l.every(x=>x.c)};
 const soNaMochila=(c,arma)=>{const l=guardadasDe(c,arma);return l.length>0&&l.every(Boolean)};
 // quantas balas a ficha do jogador mostra em cada arma com esse nome, já sem os tiros que o Juiz deu por ele e a ficha ainda não descontou (tirosDe, em equipamento.js)
 function balasDoJogador(c,arma){
@@ -472,7 +477,7 @@ function atacarCom(c,m){
     },
     perto:v=>{const[i,...r]=v.split('|'),y=acharMembro(i,r.join('|'));return y?pertoDaBomba(y.m).map(o=>({v:o.c.id+'|'+o.m.nome,nome:o.m.nome,dentro:o.dentro,eu:o.m.nome===nome&&o.c.id===id})):[]},
     habs:c.habs,nivel:c.nivel||1,alerta:(arma,alvo)=>{const b=npc||soNaMochila(c,arma)?null:balasNaFicha(c,arma);return[b&&(b.q?`Na ficha de ${nome}: ${b.q} de ${contarBalas(b.de)}${b.duas?', somando as duas armas nas mãos. Sai primeiro da mais cheia':'. O tiro sai de lá'}.`:`Na ficha de ${nome}, essa arma está sem balas.`),longeDemais(arma,alvo)]},
-    impede:(arma,hab)=>!dePe(c,m)?`${nome} está com 0 de Vida e não pode atacar.`:imobilizado(m)?PRESO:!npc&&soNaMochila(c,arma)?`${arma} está na mochila de ${nome}. Para usar, o jogador troca de arma na ficha dele e gasta 1 Ação.`:fogo(arma)&&!balasCom(c,m,arma)?arma===minha?'Acabaram as balas: precisa recarregar.':`${arma} está sem balas. Para recarregar, escolha essa arma no cartão de ${nome}.`:mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!podePagar(arma,recursosDe(c,m))?(ehBomba(arma)?faltaBomba(recursosDe(c,m)):'Sem Ações nesta rodada.'):'',
+    impede:(arma,hab)=>!dePe(c,m)?`${nome} está com 0 de Vida e não pode atacar.`:imobilizado(m)?PRESO:!npc&&soNaMochila(c,arma)?`${arma} está ${soNaMontaria(c,arma)?NA_MONTARIA:'na mochila'} de ${nome}. Para usar, o jogador pega a arma na ficha dele e gasta ${ACOES_PEGAR} Ações.`:fogo(arma)&&!balasCom(c,m,arma)?arma===minha?'Acabaram as balas: precisa recarregar.':`${arma} está sem balas. Para recarregar, escolha essa arma no cartão de ${nome}.`:mesa.rodada&&hab?faltaHab(hab,recursosDe(c,m)):mesa.rodada&&!podePagar(arma,recursosDe(c,m))?(ehBomba(arma)?faltaBomba(recursosDe(c,m)):'Sem Ações nesta rodada.'):'',
     ...(mesa.rodada&&{recursos:()=>recursosDe(c,m)}),balas:arma=>fogo(arma)?balasCom(c,m,arma):null,
     nota:mesa.rodada?(arma,gastos,hab)=>textoGasto(gastos,hab,[acoesDe(c,m),acoesMax(c,m)],[movDe(c,m),movMax(c)]):'As Ações só contam depois de começar o combate.',
     feito:x=>{
@@ -529,7 +534,20 @@ function sinaNaMorte(c,m){
 const temMontaria=c=>{const p=acharFicha(c.ref)?.p;return!!p&&p.semMont!==true};
 function tirarMontaria(c){
   const nome=String(acharFicha(c.ref)?.p.mnome||'').slice(0,24)||'A montaria';
-  perguntar(`Tirar a montaria de ${c.nome}?`,`${nome} sai da ficha do jogador. Se ele conseguir outra, é só pôr de novo na ficha.`,'Tirar a montaria',()=>mudar(()=>{c.semMont=novoId();return`${c.nome} ficou sem a montaria.`}));
+  perguntar(`Tirar a montaria de ${c.nome}?`,`${nome} sai da ficha do jogador. Se ele conseguir outra, é só pôr de novo na ficha.`,'Tirar a montaria',()=>mudar(()=>{c.semMont=novoId();c.membros[0].mt=0;return`${c.nome} ficou sem a montaria.`}));
+}
+
+// Montar e desmontar não gasta nada no livro. O que tinha sobrado do último Movimento se perde
+const podeMontar=c=>c.tipo==='npc'||!c.ref||temMontaria(c);
+const nomeDaMontaria=c=>String(acharFicha(c.ref)?.p.mnome||'').trim().slice(0,24)||'sua montaria';
+function trocarMontado(c,m,sim){
+  if(sim===(m.mt!=null&&nuvem.montado(c,m))||sim&&(!podeMontar(c)||!dePe(c,m)))return'';
+  m.mt=sim?1:0;m.sobra=0;
+  return sim?`${m.nome} montou${c.tipo==='pj'?` em ${nomeDaMontaria(c)}`:''}: cada ${c.tipo==='npc'?'Ação gasta para andar':'Movimento'} anda 10 m.`:`${m.nome} desmontou.`;
+}
+function botaoMontar(c,m){
+  const sim=nuvem.montado(c,m),d=el('div',null,'montado'),b=botao(sim?'Desmontar':'Montar',()=>mudar(()=>trocarMontado(c,m,!sim)),'sec');
+  b.setAttribute('aria-label',`${sim?'Desmontar':'Montar'}: ${m.nome}`);d.append(el('b',sim?'Montado, anda 10 m':'A pé, anda 3 m'),b);return d;
 }
 
 // Personagens: dado de link vem de fora, então confere tudo
@@ -590,7 +608,7 @@ function porPj({recebidos=[],gp=0,...p}){
       mudarVida(ja,[m],()=>Object.assign(ja,p));m.nome=p.nome;return`${p.nome} já estava na mesa. A ficha foi atualizada.${ja.semFicha?` Falta o jogador anotar ${ja.semFicha} de Vida perdida em "Mudanças permanentes"; aqui já está descontado.`:''}`}
     // o Juiz pôs na Mesa alguém que já tinha sido excluído (por um link, por exemplo): fica
     if(p.ref&&nuvem.excluidas().includes(p.ref))mesa.excluidos=[...new Set([...(mesa.excluidos||[]),p.ref])];
-    mesa.lista.push(base({tipo:'pj',...p,membros:[{...membro(p.nome),gp,vt:Date.now(),ub:{dano:0,dor:0}}]}));
+    mesa.lista.push(base({tipo:'pj',...p,membros:[{...membro(p.nome),gp,...(p.ref&&{mt:nuvem.uso(p.ref)?.mt?1:0}),vt:Date.now(),ub:{dano:0,dor:0}}]}));
     return p.nome+' entrou.';
   });
 }
@@ -664,7 +682,7 @@ function desenhaBalas(c,m){
 function resumoMembro(c,m){
   const p=protDe(c,m),cabe=c.tipo==='npc'&&cabemBalas(fichaDe(c,m));
   if(m.morto)return'Fora de combate';
-  return[`Vida ${vidaMax(c,m)-m.dano}/${vidaMax(c,m)}`,`Dor ${m.dor}/6`,mesa.rodada?`Ações ${acoesDe(c,m)}/${acoesMax(c,m)}`:'',cabe?`Balas ${balasDe(c,m)}/${cabe}`:'',p?`Proteção ${p.limite-p.gasto}/${p.limite}`:'',m.sit?SITUACAO[m.sit].split(' (')[0]:'',...m.penas.map(x=>PENAS[x.i][0])].filter(Boolean).join(', ');
+  return[`Vida ${vidaMax(c,m)-m.dano}/${vidaMax(c,m)}`,`Dor ${m.dor}/6`,mesa.rodada?`Ações ${acoesDe(c,m)}/${acoesMax(c,m)}`:'',cabe?`Balas ${balasDe(c,m)}/${cabe}`:'',p?`Proteção ${p.limite-p.gasto}/${p.limite}`:'',m.sit?SITUACAO[m.sit].split(' (')[0]:'',nuvem.montado(c,m)?'Montado':'',...m.penas.map(x=>PENAS[x.i][0])].filter(Boolean).join(', ');
 }
 function desenhaMembro(c,m,i){
   const d=el('div',null,'membro'),max=vidaMax(c,m),caido=!m.morto&&m.dano>=max,grupo=c.membros.length>1,p=protDe(c,m);
@@ -686,6 +704,8 @@ function desenhaMembro(c,m,i){
     SITUACAO.forEach((t,i)=>s.add(new Option(`Defesa ${defesa(c,m,i)}: ${t}`,i)));
     s.value=m.sit;s.onchange=()=>mudar(()=>{m.sit=+s.value});d.append(s);
     if(p)d.append(medidor(c,m,'Proteção',p.limite,p.gasto,gastarProtecao),el('small',p.gasto<p.limite?`${p.nome[0].toUpperCase()+p.nome.slice(1)}: segura ${p.reduz} de cada tiro ou golpe.`:'Quebrada: não segura mais dano, mas ainda atrapalha.'));
+    // o NPC monta pelo mapa. Aqui só aparece se já está montado
+    if(c.tipo==='pj'&&c.ref&&podeMontar(c)||nuvem.montado(c,m))d.append(botaoMontar(c,m));
     if(c.tipo==='npc')d.append(campoArma(c,[m],'Arma',m.nome));
     if(c.tipo==='npc'&&cabemBalas(fichaDe(c,m)))d.append(desenhaBalas(c,m));
   }

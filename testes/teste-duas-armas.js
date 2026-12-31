@@ -1,7 +1,7 @@
 // Uma arma em cada mão: só dois revólveres ou duas pistolas, com balas e recarga separadas
 const {chromium,devices}=require('playwright'),assert=require('assert');const U='http://localhost:8081/',S=process.env.FOTOS;
 const arma=(nome,preco=25,dano='1 Vida')=>({nome,preco,dano}),REV=arma('Revólver');
-const h=x=>({v:1,id:'heroi22222',nome:'Rosa',mnome:'Raio',a:[2,1,0,1],n:[1,1,0,0,0,0,0,2],habs:['Marretada','Livramento'],mont:[1,2],armas:[REV,REV],itens:[{nome:'Munição de revólver (12)',preco:8,esp:1},{nome:'Coldre de revólver',preco:15,esp:0}],evo:[],ensinadas:[],ganho:0,achados:[],etapa:6,...x});
+const h=x=>({v:1,id:'heroi22222',nome:'Rosa',mnome:'Raio',a:[2,1,0,1],n:[1,1,0,0,0,0,0,2],habs:['Marretada','Livramento'],mont:[1,2],armas:[REV,REV],itens:[{nome:'Munição de revólver (12)',preco:8,esp:1},{nome:'Coldre de revólver',preco:15,esp:0},{nome:'Cinturão de bala',preco:3,esp:0}],evo:[],ensinadas:[],ganho:0,achados:[],etapa:6,...x});
 (async()=>{const b=await chromium.launch(),errs=[];let ruim=0;
 const ap=async()=>{const c=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block'});const p=await c.newPage();p.setDefaultTimeout(9000);p.on('pageerror',e=>errs.push(e.message));return p};
 const caso=async(n,f)=>{try{await f();console.log('ok',n)}catch(e){ruim++;console.log('RUIM',n,e.stack.split('\n').slice(0,9).join(' / '))}};

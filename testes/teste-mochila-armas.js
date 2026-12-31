@@ -1,4 +1,4 @@
-// Armas a mais ficam na mochila: dá para comprar, não dá para usar no combate, e trocar gasta 1 Ação
+// Armas a mais ficam na mochila: dá para comprar, não dá para usar no combate, e trocar gasta 2 Ações
 const {chromium,devices}=require('playwright'),assert=require('assert');const U='http://localhost:8081/',S=process.env.FOTOS;
 const arma=(nome,preco=25,dano='1 Vida',x)=>({nome,preco,dano,...x}),REV=arma('Revólver'),FUZ=arma('Fuzil',40,'3 Vida'),FACA=arma('Faca',5,'3 Dor'),ESP=arma('Espingarda',40,'2 Vida'),it=(nome,esp=0)=>({nome,preco:1,esp}),COL=it('Coldre de revólver');
 const h=x=>({v:1,id:'heroi33333',nome:'Rosa',mnome:'',a:[2,1,0,1],n:[1,1,0,0,0,0,0,2],habs:['Marretada','Livramento'],mont:[0,0],semMont:true,armas:[REV,REV,REV],itens:[COL,COL,it('Munição de revólver (12)',1)],evo:[],ensinadas:[],ganho:800,achados:[],etapa:6,...x});
@@ -75,25 +75,25 @@ await caso('em combate na Mesa',async()=>{
  const J=await ap(),A=await ap(),COD='M'+Date.now().toString(36).toUpperCase().slice(-7);for(const[p,n,j]of[[J,'Lucas',true],[A,'Ana',false]]){await p.goto(U+'entrar.html');await p.evaluate(a=>nuvem.entrar(a),{codigo:COD,nome:n,pin:'9999',juiz:j,criar:true})}
  await A.goto(U+'sacramento.html');await por(A,{armas:[REV,REV,FUZ,arma('Garrucha',20,'2 Vida')],itens:[COL,COL,COL,it('Munição de revólver (12)',1)]});await A.waitForFunction(()=>/Tudo salvo/.test(document.getElementById('nuvem').textContent));
  await J.goto(U+'juiz.html');await J.waitForFunction(()=>nuvem.grupo().length===1);
- await J.evaluate(()=>{window.eu=()=>{const c=mesa.lista.find(c=>c.ref);return[c,c.membros[0]]};nuvem.grupo().forEach(g=>porPj(lerPersonagem(g.p)));porNpc({nome:'Bandido',ndc:3,esp:false,vida:18,acoes:3,defesa:5,arma:'Revólver: 1 Vida',prot:'',nota:'',q:1});mudar(()=>{mesa.lista.forEach(c=>{c.carta=c.ref?'K♥':'5♣'})});document.getElementById('avancar').click()});
+ await J.evaluate(()=>{window.eu=()=>{const c=mesa.lista.find(c=>c.ref);return[c,c.membros[0]]};nuvem.grupo().forEach(g=>porPj(lerPersonagem(g.p)));eu()[0].acoes=4;porNpc({nome:'Bandido',ndc:3,esp:false,vida:18,acoes:3,defesa:5,arma:'Revólver: 1 Vida',prot:'',nota:'',q:1});mudar(()=>{mesa.lista.forEach(c=>{c.carta=c.ref?'K♥':'5♣'})});document.getElementById('avancar').click()});
  await A.waitForFunction(()=>nuvem.mesaDe(atual).luta);const acoes=q=>J.waitForFunction(q=>acoesDe(...eu())===q,q),resta=q=>A.waitForFunction(q=>window.resta(nuvem.mesaDe(atual).luta).acoes===q,q);
  // o Juiz também não ataca com a que está na mochila
  await J.click('[aria-label="Atacar com Rosa"]');await J.selectOption('#ataque label:has-text("Com o quê") select','Fuzil');assert.match(await J.textContent('#ataque'),/Fuzil está na mochila de Rosa/);await foto(J,'juiz');assert(await J.isDisabled('#ataque button >> text=Acertou'));await J.click('#ataque >> text=Cancelar');
  assert.match(await J.locator('.municao').textContent(),/Fuzil: 5 de 5 balasNa mochila/);
- // o Juiz vê a que está em mãos; sacar a guardada gasta 1 Ação
+ // o Juiz vê a que está em mãos; sacar a guardada gasta 2 Ações
  assert.equal(await J.locator('.municao .em-maos').count(),0);
  // pela lista de "Atacar"
- await A.locator('#combate-faixa button',{hasText:'Atacar'}).click();await foto(A,'atacar');await A.locator('#escolher-arma button',{hasText:'Fuzil'}).click();assert.match(await A.textContent('#trocar-arma'),/Gasta 1 Ação de Combate/);await op(A,/^Guardar Revólver 2/).click();
- await acoes(1);await resta(1);assert.deepEqual(await mao(A),[0,2,3]);assert.match(await J.textContent('#aviso'),/Rosa trocou Revólver por Fuzil e gastou 1 Ação/);await J.waitForFunction(()=>!soNaMochila(eu()[0],'Fuzil'));await J.waitForFunction(()=>/Sempre em mãos: Fuzil\./.test(document.querySelector('.municao').textContent));await foto(J,'juiz-maos','.municao');
+ await A.locator('#combate-faixa button',{hasText:'Atacar'}).click();await foto(A,'atacar');await A.locator('#escolher-arma button',{hasText:'Fuzil'}).click();assert.match(await A.textContent('#trocar-arma'),/Gasta 2 Ações de Combate/);await op(A,/^Guardar Revólver 2/).click();
+ await acoes(2);await resta(2);assert.deepEqual(await mao(A),[0,2,3]);assert.match(await J.textContent('#aviso'),/Rosa trocou Revólver por Fuzil e gastou 2 Ações/);await J.waitForFunction(()=>!soNaMochila(eu()[0],'Fuzil'));await J.waitForFunction(()=>/Sempre em mãos: Fuzil\./.test(document.querySelector('.municao').textContent));await foto(J,'juiz-maos','.municao');
  assert.doesNotMatch(await J.textContent('#ordem'),/A ficha mudou/);await foto(A,'combate','.lado, #fim .quadro:has(h4)');
  // o tiro do Juiz sai do revólver que está à mão, mesmo com o da mochila mais cheio
  await A.evaluate(()=>marcar({tiros:{'Revólver':[3,0]}}));await J.waitForFunction(()=>nuvem.uso(eu()[0].ref)?.tiros['Revólver']?.[0]===3);await J.click('[aria-label="Atacar com Rosa"]');await J.selectOption('#ataque label:has-text("Com o quê") select','Revólver');assert.match(await J.textContent('#ataque'),/3 de 6 balas/);
  await J.selectOption('#ataque label:has-text("Em quem") select',{label:'Bandido'});await J.click('#ataque >> text=Acertou');await A.waitForFunction(()=>usoAtual().tiros['Revólver'][0]===4&&usoAtual().tiros['Revólver'][1]===0);
- // sem Ação, não troca
- await resta(0);await bt(A,'Pegar Revólver 2 da mochila').click();assert.match(await A.textContent('#uso-aviso'),/Não trocou de arma\. Você já gastou todas as Ações/);assert.equal(await A.locator('#trocar-arma[open]').count(),0);
+ // com 1 Ação, não troca
+ await resta(1);await bt(A,'Pegar Revólver 2 da mochila').click();assert.match(await A.textContent('#uso-aviso'),/Não trocou de arma\. Gasta 2 Ações, e resta 1/);assert.equal(await A.locator('#trocar-arma[open]').count(),0);
  // perdeu uma arma no combate: a da mochila não vem de graça
  await A.evaluate(()=>tirarDaFicha([armas,{...armas[2]}],null));assert.deepEqual(await mao(A),[0,2]);
- await J.evaluate(()=>mudar(()=>{eu()[1].gastas=0}));await resta(2);await bt(A,'Pegar Revólver 2 da mochila').click();await op(A,'Pegar sem guardar outra').click();await acoes(1);assert.deepEqual(await mao(A),[0,1,2]);
+ await J.evaluate(()=>mudar(()=>{eu()[1].gastas=0}));await resta(4);await bt(A,'Pegar Revólver 2 da mochila').click();await op(A,'Pegar sem guardar outra').click();await acoes(2);assert.deepEqual(await mao(A),[0,1,2]);
  // fora da vez, não troca
  await A.evaluate(()=>mudarNaSessao(()=>{armas[1].g=1}));await J.evaluate(()=>document.getElementById('avancar').click());await A.waitForFunction(()=>!nuvem.mesaDe(atual).ini.ordem.find(y=>y.vez)?.eu);await bt(A,'Pegar Revólver 2 da mochila').click();assert.match(await A.textContent('#uso-aviso'),/É a vez de Bandido/)});
 assert.deepEqual(errs,[]);await b.close();if(ruim)process.exit(1)})().catch(e=>{console.error(e);process.exit(1)});

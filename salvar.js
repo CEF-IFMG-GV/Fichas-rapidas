@@ -29,8 +29,8 @@ function carregar(d,soLer){
   montComprada=d.montComprada===true;
   montJuiz=nuvem.idCerto(d.montJuiz)?d.montJuiz:'';fid=lerFid(d.fid);
   compradas=lista(d.compradas).filter(x=>nuvem.idCerto(x?.id)).slice(-40).map(x=>({id:x.id,...(x.nome&&{nome:txt(x.nome,90),preco:num(x.preco),...(x.n>1&&{n:int(x.n,20)}),...(x.para&&{para:1,pn:txt(x.pn,30)})})}));lerPasses(d);
-  armas.splice(0,armas.length,...lista(d.armas).slice(0,MAX_ARMAS).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30),...(x.g&&{g:x.g===2?2:1})})));
-  itens.splice(0,itens.length,...lista(d.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp)})));
+  armas.splice(0,armas.length,...lista(d.armas).slice(0,MAX_ARMAS).map(x=>({nome:txt(x.nome,40),preco:num(x.preco),dano:txt(x.dano,30),...(x.c?{c:1}:x.g&&{g:x.g===2?2:1})})));
+  itens.splice(0,itens.length,...lista(d.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x.nome,90),preco:num(x.preco),esp:num(x.esp),...(x.c&&{c:1})})));
   animais.splice(0,animais.length,...lista(d.animais).filter(x=>ANIMAIS.includes(x?.nome)).slice(0,20).map(x=>({nome:x.nome,preco:num(x.preco),esp:0})));
   evo.splice(0,evo.length,...lista(d.evo).slice(0,5).map(x=>({
     hab:HAB.some(h=>h[0]===x?.hab)?x.hab:'',

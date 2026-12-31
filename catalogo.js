@@ -187,11 +187,11 @@ Munição de fuzil (6)|6-12|1|Caixa com 6 balas. Serve em fuzil e carabina.`),
 ...grupo('Animais e montaria',`
 Apicultura|5-10|0|Criação de abelhas, para ter mel e cera.
 Bode ou cabra|10-100|0|Animal de criação, para leite e carne. Não serve de montaria.
-Bolsa de montaria|2-10|0|Bolsa presa ao cavalo, com mais 10 linhas para itens. A ficha não soma esse espaço.
+Bolsa de montaria|2-10|0|Bolsa presa ao cavalo. Dá mais 10 linhas para a carga da montaria.
 Bovino|10-300|0|Boi ou vaca, para leite, carne ou puxar carga.
 Canoa|20-50|0|Barco pequeno a remo, para rios e lagos.
-Carroça|15-30|0|Veículo coberto por lona, para viagens longas. Leva pessoas e até 30 linhas de itens, e precisa de animal para puxar.
-Carro|1-25|0|Não é automóvel: é uma prancha de madeira com rodas, puxada por bois ou cavalos. Leva até 20 linhas de itens.
+Carroça|15-30|0|Veículo coberto por lona, para viagens longas. Dá mais 30 linhas para a carga da montaria, que é quem puxa.
+Carro|1-25|0|Não é automóvel: é uma prancha de madeira com rodas, puxada por bois ou cavalos. Dá mais 20 linhas para a carga da montaria.
 Cavalo|1-250|0|Animal de montaria. Não vai para a Mochila: depois da compra, a ficha pede o nome e os pontos dele.
 Curral (dia ou semana)|1-2|0|Aluguel de um lugar que cuida da sua montaria, com banho e comida.
 Galinhas|1-3|0|Aves de criação, para ovos e carne.

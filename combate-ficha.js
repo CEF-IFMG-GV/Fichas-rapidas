@@ -76,9 +76,11 @@ function meuPasso(luta){
   if(luta.penas.some(p=>p[0]===IMOBILIZADO))return{nao:PRESO};
   if(semVidaAgora())return{nao:'Você está sem Vida e não pode se mover.'};
   const tipo=(x,y)=>LUGARES[m.o[y*m.t[0]+x]],longe=caminhos(eu.p,m.t,(x,y)=>tipo(x,y)==='parede'),tem=resta(luta).mov;
+  // montou ou desmontou agora, e a Mesa ainda não sabe: o resto do Movimento se perdeu, como lá
+  const por=porMovimento(estaMontado()),sobra=montandoIndo(luta.vistos||[])?0:luta.sobra;
   const custo=(x,y)=>{
     const q=longe(x,y);if(!q||m.b.some(b=>!b.fora&&b.p[0]===x&&b.p[1]===y))return null;
-    const c=custoDoPasso(q,luta.sobra,ehCobertura(tipo(...eu.p))+ehCobertura(tipo(x,y)));return c>tem?null:c;
+    const c=custoDoPasso(q,sobra,ehCobertura(tipo(...eu.p))+ehCobertura(tipo(x,y)),por);return c>tem?null:c;
   };
   const livre=[...m.o].map((_,i)=>[i%m.t[0],Math.floor(i/m.t[0])]).filter(p=>custo(...p)!=null);
   return livre.length?{custo,livre,tem,longe,tipo}:{nao:'Você não tem mais Movimentos nesta rodada.'};
@@ -107,7 +109,7 @@ function verMapa(){
   mapa.append(...desenhaExplosao(m.x||[],m.t));
   [...m.b].sort((x,y)=>(y.fora||0)-(x.fora||0)).forEach(y=>{
     const b=noQuadro(peca('span',y.s,`boneco ${y.npc?'npc':'jogador'}${y.eu?' escolhido':''}${y.vez?' vez':''}${y.fora?' caido':''}`),...y.p,m.t);
-    if(y.sit&&!y.fora)b.append(peca('small',['','+1','+2','!'][y.sit]));mapa.append(b);
+    if(y.sit&&!y.fora)b.append(peca('small',['','+1','+2','!'][y.sit]));if(y.eu?estaMontado():y.mt)b.append(marcaMontado());mapa.append(b);
   });
   const vou=destino||indo?.vai;if(vou&&eu)mapa.append(noQuadro(peca('i',eu.s,'boneco jogador indo'),...vou,m.t));
   if(passo.custo){
@@ -123,11 +125,11 @@ function verMapa(){
   }
   m.b.forEach(y=>{
     const l=peca('div',null,'quem-mapa'),t=peca('span',null,'quem');
-    t.append(peca('b',y.n+(y.eu?' (você)':'')),peca('small',[y.fora?'Fora de combate':y.sit?SITUACAO[y.sit].split(' (')[0]:'',eu&&!y.eu&&!y.fora?'a '+metros(quadrosEntre(eu.p,y.p)):''].filter(Boolean).join(', ')));
+    t.append(peca('b',y.n+(y.eu?' (você)':'')),peca('small',[y.fora?'Fora de combate':y.sit?SITUACAO[y.sit].split(' (')[0]:'',(y.eu?estaMontado():y.mt)?'Montado':'',eu&&!y.eu&&!y.fora?'a '+metros(quadrosEntre(eu.p,y.p)):''].filter(Boolean).join(', ')));
     l.append(peca('span',y.s,'boneco '+(y.npc?'npc':'jogador')),t);lista.append(l);
   });
   const zoom=tecla('',()=>{perto=!perto;ajustarZoom(caixa,zoom,m.t,eu?.p||m.t.map(x=>x/2),true);if(perto)caixa.scrollIntoView({block:'nearest'})},'sec');zoom.id='mapa-zoom';caixa.append(mapa);
-  corpo.append(zoom,caixa,blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 2 quadros, entra em cobertura ou sai dela.'+(m.x?' Em laranja, onde o explosivo pegou.':'')),lista,tecla('Fechar',()=>d.close(),'sec'));
+  corpo.append(zoom,caixa,...(!semMont&&eu&&!eu.fora?[blocoMontado(verMapa)]:[]),blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 3 m (2 quadros), entra em cobertura ou sai dela. Montado (♞\ufe0e), anda 10 m: 6 quadros, ou 13 com 2 Movimentos.'+(m.x?' Em laranja, onde o explosivo pegou.':'')),lista,tecla('Fechar',()=>d.close(),'sec'));
   ajustarZoom(caixa,zoom,m.t,eu?.p,!onde);if(onde)caixa.scrollTo(...onde);
   d.scrollTop=rola;if(focado)mapa.focus({preventScroll:true});
 }

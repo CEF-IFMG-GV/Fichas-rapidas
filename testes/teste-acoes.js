@@ -1,6 +1,6 @@
 // O que gasta Ações, balas e Movimentos bate entre a ficha e a Mesa, e com o livro (diagnóstico das ações, 1 a 14)
 const {chromium,devices}=require('playwright'),assert=require('assert');const U='http://localhost:8081/',S=process.env.FOTOS;
-const h=x=>({v:1,id:'heroi11111',nome:'Rosa',mnome:'Raio',a:[2,1,0,1],n:[1,1,0,0,0,0,0,2],habs:['Marretada','Livramento'],mont:[1,2],armas:[{nome:'Revólver',preco:25,dano:'1 Vida'},{nome:'Faca',preco:5,dano:'3 Dor'},{nome:'Dinamite (unidade)',preco:30,dano:'5 Vida'}],itens:[{nome:'Cânfora (pasta)',preco:30,esp:.5},{nome:'Munição de revólver (12)',preco:8,esp:1},{nome:'Coldre de revólver',preco:15,esp:0}],evo:[],ensinadas:[],ganho:0,achados:[],etapa:6,...x});
+const h=x=>({v:1,id:'heroi11111',nome:'Rosa',mnome:'Raio',a:[2,1,0,1],n:[1,1,0,0,0,0,0,2],habs:['Marretada','Livramento'],mont:[1,2],armas:[{nome:'Revólver',preco:25,dano:'1 Vida'},{nome:'Faca',preco:5,dano:'3 Dor'},{nome:'Dinamite (unidade)',preco:30,dano:'5 Vida'}],itens:[{nome:'Cânfora (pasta)',preco:30,esp:.5},{nome:'Munição de revólver (12)',preco:8,esp:1},{nome:'Coldre de revólver',preco:15,esp:0},{nome:'Cinturão de bala',preco:3,esp:0}],evo:[],ensinadas:[],ganho:0,achados:[],etapa:6,...x});
 (async()=>{const b=await chromium.launch(),errs=[];let ruim=0;
 const ap=async()=>{const c=await b.newContext({...devices['iPhone 13'],serviceWorkers:'block'});const p=await c.newPage();p.setDefaultTimeout(9000);p.on('pageerror',e=>errs.push(e.message));return p};
 const caso=async(n,f)=>{try{await f();console.log('ok',n)}catch(e){ruim++;console.log('RUIM',n,e.stack.split('\n').slice(0,9).join(' / '))}};
@@ -33,7 +33,7 @@ await caso('1, 4 Juiz usa a bala e a bomba do jogador, e desfazer devolve',async
  await ataca(A,'Usar com Dinamite (unidade)');await espera(J,1,1);assert.equal(await A.evaluate(()=>armas.length),2);await J.click('#desfazer');await A.waitForFunction(()=>armas.length===3)});
 await caso('2 recarregar e curar gastam Ação, só na vez',async()=>{const[J,A]=await mesa('ACOESDOIS');
  await A.evaluate(()=>marcar({dano:3,tiros:{'Revólver':[4]}}));assert.match(await curar(A),/Curou 1/);await espera(J,1,2);await aviso(J,'Rosa usou Cânfora \\(pasta\\) e gastou 1 Ação\\.');
- await A.waitForFunction(()=>resta(nuvem.mesaDe(atual).luta).acoes===1);await A.click('[aria-label="Recarregar Revólver"]');assert.match(await A.textContent('#uso-aviso'),/Não recarregou: gasta 2 Ações, e resta 1/);await balas(A,4);
+ await A.waitForFunction(()=>resta(nuvem.mesaDe(atual).luta).acoes===1);await A.click('[aria-label="Recarregar Revólver"]');assert.match(await A.textContent('#uso-aviso'),/Não recarregou\. Gasta 2 Ações, e resta 1/);await balas(A,4);
  await J.click('#avancar');await A.waitForFunction(()=>!nuvem.mesaDe(atual).ini.ordem.find(y=>y.eu).vez);await A.click('[aria-label="Recarregar Revólver"]');assert.match(await A.textContent('#uso-aviso'),/É a vez de Bandido/);await foto(A,'recarga-fora-da-vez');
  await J.click('#avancar');await A.waitForFunction(()=>nuvem.mesaDe(atual).ini.ordem.find(y=>y.eu).vez);await A.click('[aria-label="Recarregar Revólver"]');await espera(J,0,2);await balas(A,0);await aviso(J,'Rosa recarregou Revólver e gastou 2 Ações');
  await J.click('#desfazer');await aviso(J,'na ficha continua valendo: Rosa recarregou Revólver')});
@@ -73,7 +73,7 @@ await caso('9, 10, 12, 13 e 14 na Mesa',async()=>{const J=await ap();await J.got
  // a sobra de Dor some dos dois lados
  assert.deepEqual(await J.evaluate(()=>{const[c,m]=qual(0);m.dano=0;m.dor=4;levarDano(c,m,0,4);const r=nuvem.juntar({dano:0,dor:4,v:5,vj:1,b:{dano:0,dor:0}},{dano:0,dor:3,v:9});return[m.dano,m.dor,r.dano,r.dor]}),[1,0,1,0])});
 await caso('13 jogador com 1 Ação recarrega em dois turnos',async()=>{const[J,A]=await mesa('ACOESTREZE',{a:[2,2,0,0]});
- await A.evaluate(()=>marcar({tiros:{'Revólver':[6]}}));await A.click('[aria-label="Recarregar Revólver"]');assert.match(await A.textContent('#uso-aviso'),/Começou a recarregar: 1 de 2/);await espera(J,0,3);await fim(A,'Recarga pela metade: 1 de 2');await balas(A,6);
+ await A.evaluate(()=>marcar({tiros:{'Revólver':[6]}}));await A.click('[aria-label="Recarregar Revólver"]');assert.match(await A.textContent('#uso-aviso'),/Começou a recarregar Revólver: 1 de 2/);await espera(J,0,3);await fim(A,'Recarga pela metade: 1 de 2');await balas(A,6);
  await J.click('#avancar');await J.click('#avancar');await A.waitForFunction(()=>resta(nuvem.mesaDe(atual).luta).acoes===1&&nuvem.mesaDe(atual).ini.ordem.find(y=>y.eu).vez);await A.click('[aria-label="Recarregar Revólver"]');await balas(A,0);await espera(J,0,3)});
 })()]);
 if(errs.length){ruim++;console.log('ERROS',errs)}console.log(ruim?'RUIM '+ruim:'tudo certo');await b.close();process.exit(ruim?1:0)})();

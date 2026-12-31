@@ -108,7 +108,8 @@ function lerProtecao(nome){
   const m=String(nome||'').match(/^Proteção: (.+) \(reduz (\d), limite (\d); (.+)\)$/);
   return m&&{item:m[0],nome:m[1],reduz:+m[2],limite:+m[3],pena:m[4],acao:+(m[4].match(/-(\d) Aç/)?.[1]||0),mov:+(m[4].match(/-(\d) Mov/)?.[1]||0)};
 }
-const minhasProtecoes=lista=>[...new Set(lista.map(x=>x?.nome))].map(lerProtecao).filter(Boolean);
+// a que está na montaria não protege ninguém
+const minhasProtecoes=lista=>[...new Set(lista.filter(x=>!x?.c).map(x=>x?.nome))].map(lerProtecao).filter(Boolean);
 // sem escolha feita, vale a primeira que ele tem
 function protecao(lista=itens,p=prot){
   const l=minhasProtecoes(lista),x=p?.nome===''?null:l.find(y=>y.item===p?.nome)||l[0];
@@ -146,37 +147,40 @@ function tirosDe(l,q,duas){
 // quais das armas com esse nome estão nas mãos. duas: ['Revólver|0','Revólver|1']
 const nasMaos=(duas,nome)=>(duas||[]).filter(x=>x.startsWith(nome+'|')).map(x=>+x.slice(nome.length+1));
 const NA_BANDOLEIRA=['Fuzil','Espingarda','Carabina de repetição'];
-const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Explosivos (TNT/dinamite)':.5,'Explosivos (TNT)':.5,'Dinamite (unidade)':.5};
+const ESP_ARMA={Fuzil:3,Espingarda:2,'Machado de lenha':2,'Carabina de repetição':2,'Espingarda de cano serrado':2,'Lança':0,'Faca':.5,'Faca de caça':.5,'Navalha':.5,'Explosivos (TNT/dinamite)':.5,'Explosivos (TNT)':.5,'Dinamite (unidade)':.5};
 const tipoArma=x=>/^(Explosivos|Dinamite)/.test(x.nome)?'explosivo':BRANCAS.includes(x.nome)?'branca':'arma';
 const qtdArmas=()=>armas.filter(x=>tipoArma(x)!=='explosivo').length;
 const lugarDe=nome=>NO_COLDRE.includes(nome)?'coldre':NA_BANDOLEIRA.includes(nome)?'bandoleira':BRANCAS.includes(nome)?'bainha':'';
 function lugares(its){
-  const tem=nome=>its.filter(x=>String(x?.nome||'').toLowerCase()===nome).length;
+  const tem=nome=>its.filter(x=>!x?.c&&String(x?.nome||'').toLowerCase()===nome).length;
   return{coldre:tem('coldre')+tem('coldre de revólver')+tem('coldre de ombro'),bandoleira:Math.min(2,tem('bandoleira')),bainha:tem('bainha')};
 }
 // Quais armas estão à mão (os índices). As outras estão na mochila e não servem no combate até ele trocar.
 // Cabem 3 de fogo e 1 branca, com ou sem coldre, bandoleira ou bainha. Arco, estilingue e parecidas contam com as de fogo. Duas empunhadas juntas contam como 2. g: esta fica na mochila (1: por falta de vaga, 2: o jogador guardou, porque não tem coldre, bandoleira ou bainha)
+// c: está na carga da montaria, também longe da mão
 const MAX_ARMAS=20,A_MAO={arma:3,branca:1};
+// pegar no combate uma arma ou um item que não está à mão (pág. 53)
+const ACOES_PEGAR=2;
 function prontas(lista=armas,its=itens){
   const comLugar=l=>{const livre=lugares(its);return l.filter(i=>livre[lugarDe(lista[i].nome)]-->0)};
-  const soltas=lista.map((_,i)=>i).filter(i=>lista[i]?.nome&&tipoArma(lista[i])!=='explosivo'&&!lista[i].g),com=comLugar(soltas);
+  const soltas=lista.map((_,i)=>i).filter(i=>lista[i]?.nome&&tipoArma(lista[i])!=='explosivo'&&!lista[i].g&&!lista[i].c),com=comLugar(soltas);
   const fila=[...com,...soltas.filter(i=>!com.includes(i))];
   return Object.entries(A_MAO).flatMap(([tipo,cabem])=>fila.filter(i=>tipoArma(lista[i])===tipo).slice(0,cabem));
 }
-// das armas com esse nome, quais estão na mochila: [true, false...]
+// das armas com esse nome, quais estão na mochila ou na montaria: [true, false...]
 function naMochila(nome,lista=armas,its=itens){const l=prontas(lista,its);return lista.flatMap((x,i)=>x?.nome===nome?[tipoArma(x)!=='explosivo'&&!l.includes(i)]:[])}
 // Depois da criação, o que já está à mão continua: a arma nova só fica à mão se couber. Fora do combate, quem está na mochila ocupa o lugar que vagar
-function fixarArmas(){const l=prontas();armas.forEach((x,i)=>{if(tipoArma(x)!=='explosivo'&&!l.includes(i))x.g||=1})}
+function fixarArmas(){const l=prontas();armas.forEach((x,i)=>{if(tipoArma(x)!=='explosivo'&&!x.c&&!l.includes(i))x.g||=1})}
 function mexerArmas(acao){
   if(etapa!==6)return acao();
   fixarArmas();acao();
   const luta=nuvem.mesaDe(atual).luta;
   Object.entries(A_MAO).forEach(([tipo,cabem])=>{
-    const soltas=armas.filter(x=>!x.g&&tipoArma(x)===tipo);
+    const soltas=armas.filter(x=>!x.g&&!x.c&&tipoArma(x)===tipo);
     soltas.slice(cabem).forEach(x=>{x.g=1});
     for(let vagas=luta?0:cabem-soltas.length;vagas>0;vagas--){
       // primeiro a que tem coldre, bandoleira ou bainha livre. A que o jogador guardou só sai sozinha se tiver
-      const livre=lugares(itens),l=armas.filter(x=>x.g&&tipoArma(x)===tipo);armas.forEach(x=>{if(!x.g)livre[lugarDe(x.nome)]--});
+      const livre=lugares(itens),l=armas.filter(x=>x.g&&tipoArma(x)===tipo);armas.forEach(x=>{if(!x.g&&!x.c)livre[lugarDe(x.nome)]--});
       const x=l.find(x=>livre[lugarDe(x.nome)]>0)||l.find(x=>x.g===1);if(!x)return;
       delete x.g;
     }
@@ -185,9 +189,10 @@ function mexerArmas(acao){
 function lugarDasArmas(lista,its){
   const livre=lugares(its),l=prontas(lista,its);
   return lista.map((x,i)=>{
+    if(x.c)return{...x,onde:'',esp:0,mochila:false,montaria:true};
     const onde=lugarDe(x.nome),mochila=tipoArma(x)!=='explosivo'&&!l.includes(i);
     if(!mochila&&onde&&livre[onde]>0){livre[onde]--;return{...x,onde,esp:0,mochila}}
-    return{...x,onde:'',esp:ESP_ARMA[x.nome]??1,mochila};
+    return{...x,onde:'',esp:espDaArma(x.nome),mochila};
   });
 }
 // Perdeu o coldre com a mochila cheia: a arma não cabe nela, então ele fica segurando (segura), e ela não ocupa espaço
@@ -197,31 +202,39 @@ function alocar(lista=armas,its=itens){
   return l;
 }
 // a que está à mão sem coldre, bandoleira ou bainha: ele anda com ela em mãos
-const emMaos=x=>!x.onde&&!x.mochila&&tipoArma(x)!=='explosivo';
+const emMaos=x=>!x.onde&&!x.mochila&&!x.montaria&&tipoArma(x)!=='explosivo';
 const semLugar=nome=>lugarDe(nome)?`sem ${lugarDe(nome)}`:'sem lugar para guardar';
 // para juntar as iguais que estão no mesmo lugar
-const porLugar=x=>x.nome+'|'+x.onde+'|'+x.mochila+'|'+!!x.segura;
+const porLugar=x=>x.nome+'|'+x.onde+'|'+x.mochila+'|'+!!x.segura+'|'+!!x.montaria;
 const SEGURANDO='segurando na mão, porque a mochila está cheia';
-function armasTxt(){const q=qtdArmas(),l=prontas();return`Armas: ${q}${q>l.length?`, ${l.length} à mão e ${q-l.length} na mochila`:''}.`}
+function armasTxt(){
+  const q=qtdArmas(),l=prontas().length,m=armas.filter(x=>x.c&&tipoArma(x)!=='explosivo').length,b=q-l-m;
+  return`Armas: ${q}${b||m?`, ${[`${l} à mão`,b&&`${b} na mochila`,m&&`${m} na montaria`].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' e $1')}`:''}.`;
+}
 const contarBalas=q=>q+(q===1?' bala':' balas');
 // que munição cada arma de fogo usa. A caixa aberta diz no nome quantas balas sobraram
 const MUNICAO={'Fuzil':'fuzil','Carabina de repetição':'fuzil','Espingarda':'espingarda','Espingarda de cano serrado':'espingarda'};
 const municaoDe=arma=>MUNICAO[arma]||'revólver';
-// sem coldre nem bandoleira, pegar a munição custa mais (pág. 55)
-const municaoPerto=()=>itens.some(x=>/^(coldre|bandoleira)/i.test(x.nome));
-const custoRecarga=arma=>RECARGA[arma]+(municaoPerto()?0:2);
+// Munição na mochila custa 2 Ações a mais (pág. 53). À mão é a que está no cinturão (revólver) ou na bandoleira (fuzil e espingarda). Sem nenhuma guardada, vale se ele tem onde levar
+const naoLevaPerto=tipo=>tipo==='revólver'?'cinturão de bala':'bandoleira';
+function municaoPerto(arma){
+  const tipo=municaoDe(arma),l=alocarItens().filter(x=>!x.c&&lerCaixa(x.nome)?.tipo===tipo);
+  return l.length?l.some(x=>x.onde):itens.some(x=>!x.c&&x.nome.toLowerCase()===naoLevaPerto(tipo));
+}
+const custoRecarga=arma=>RECARGA[arma]+(municaoPerto(arma)?0:ACOES_PEGAR);
 function textoRecarga(arma){
-  const q=RECARGA[arma],perto=municaoPerto();
-  return`Recarregar gasta ${q} ${q>1?'Ações':'Ação'} de Combate${perto?'':', e mais 2 para pegar a munição, porque ele não tem coldre nem bandoleira'}.`;
+  const q=RECARGA[arma];
+  return`Recarregar gasta ${q} ${q>1?'Ações':'Ação'} de Combate${municaoPerto(arma)?'':`, e mais ${ACOES_PEGAR} para pegar a munição na mochila. Com ${naoLevaPerto(municaoDe(arma))}, ela fica à mão`}.`;
 }
 const lerCaixa=nome=>{const m=nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)$/);return m&&{tipo:m[1],balas:+m[2]}};
 const caixaAberta=nome=>!!lerCaixa(nome)&&tabela(nome)==null;
-const balasGuardadas=(tipo,l=itens)=>l.reduce((s,x)=>{const c=lerCaixa(String(x?.nome||''));return s+(c?.tipo===tipo?c.balas:0)},0);
-// tira balas das caixas, primeiro das já abertas. O preço da caixa cai junto e o dinheiro não volta
+const balasGuardadas=(tipo,l=itens)=>l.reduce((s,x)=>{const c=lerCaixa(String(x?.nome||''));return s+(c?.tipo===tipo&&!x.c?c.balas:0)},0);
+// tira balas das caixas, primeiro das que estão à mão e das já abertas. A que está na montaria não conta. O preço da caixa cai junto e o dinheiro não volta
 function gastarBalas(tipo,q){
   let falta=q;
   while(falta>0){
-    const [x]=itens.filter(x=>lerCaixa(x.nome)?.tipo===tipo&&lerCaixa(x.nome).balas>0).sort((x,y)=>lerCaixa(x.nome).balas-lerCaixa(y.nome).balas);
+    const onde=alocarItens(),longe=x=>onde[itens.indexOf(x)].onde?0:1;
+    const [x]=itens.filter(x=>!x.c&&lerCaixa(x.nome)?.tipo===tipo&&lerCaixa(x.nome).balas>0).sort((x,y)=>longe(x)-longe(y)||lerCaixa(x.nome).balas-lerCaixa(y.nome).balas);
     if(!x)break;
     const tinha=lerCaixa(x.nome).balas,usa=Math.min(falta,tinha),resta=tinha-usa,novo=centavos(x.preco*resta/tinha)/100;
     ganho=(centavos(ganho)-centavos(x.preco)+centavos(novo))/100;falta-=usa;
@@ -231,10 +244,11 @@ function gastarBalas(tipo,q){
 }
 // munição vai primeiro para o cinturão (36 de revólver) ou bandoleira (24 de fuzil/espingarda)
 function alocarItens(its=itens){
-  const tem=(...nomes)=>its.filter(x=>nomes.includes(x.nome.toLowerCase())).length;
+  const tem=(...nomes)=>its.filter(x=>!x.c&&nomes.includes(x.nome.toLowerCase())).length;
   const cintos=tem('cinturão de bala'),bands=Math.min(2,tem('bandoleira'));
   let cinto=36*cintos,band=24*bands;
   return its.map(x=>{
+    if(x.c||!semMont&&DA_MONTARIA.includes(x.nome))return{...x,esp:0,onde:NA_MONTARIA};
     const m=x.nome.match(/^Munição de (revólver|espingarda|fuzil) \((\d+)\)/);
     if(!m)return{...x,onde:''};
     const balas=+m[2];
@@ -245,12 +259,25 @@ function alocarItens(its=itens){
     return{...x,onde:'',motivo:(rev?cintos:bands)?(rev?'cinturão cheio':'bandoleira cheia'):(rev?'sem cinturão de balas':'sem bandoleira')};
   });
 }
+// A carga da montaria (pág. 52 e 55) é um espaço só dela, e não entra nas 10 linhas da mochila. O que está lá tem c:1 na ficha.
+// A bolsa e o carro ou a carroça aumentam o espaço, e ela puxa um só. Junto com a sela, ficam com ela sem ocupar nada
+const NA_MONTARIA='na montaria',DA_MONTARIA=['Sela','Bolsa de montaria','Carro','Carroça'];
+function espacoMontaria(its=itens){
+  const tem=nome=>its.some(x=>x?.nome===nome),l=[[15,'dela']];
+  if(tem('Bolsa de montaria'))l.push([10,'da bolsa']);
+  if(tem('Carroça'))l.push([30,'da carroça']);else if(tem('Carro'))l.push([20,'do carro']);
+  return{total:semMont?0:l.reduce((s,x)=>s+x[0],0),texto:l.length>1?l.map(x=>x.join(' ')).join(', ').replace(/, ([^,]*)$/,' e $1'):''};
+}
+const espDaArma=nome=>ESP_ARMA[nome]??1;
+const cargaMontaria=(l=armas,its=itens)=>its.reduce((s,x)=>s+(x.c?x.esp||0:0),0)+l.reduce((s,x)=>s+(x.c?espDaArma(x.nome):0),0);
+const temCarga=()=>[...armas,...itens].some(x=>x.c);
+const cargaTxt=()=>`${cargaMontaria()<.001?'0':espTxt(cargaMontaria())} de ${espacoMontaria().total} linhas`;
 const somaEsp=l=>l.reduce((s,x)=>s+x.esp,0);
 const ocupado=()=>somaEsp(alocarItens())+somaEsp(alocar());
 // contando também a arma que ele está segurando: é o que vale para comprar ou guardar mais
 const ocupadoCheio=()=>somaEsp(alocarItens())+somaEsp(lugarDasArmas(armas,itens));
 const balasTxt=nome=>BALAS[nome]?`, carregada com ${BALAS[nome]} ${BALAS[nome]>1?'balas':'bala'}`:'';
-const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.mochila||tipoArma(x)==='explosivo'?'na mochila'+(x.esp?', '+linhasTxt(x.esp):''):x.segura?SEGURANDO:`sempre em mãos, ${semLugar(x.nome)}${x.esp?', ocupa '+linhasTxt(x.esp):''}`;
+const ondeTxt=x=>x.onde?(x.onde==='coldre'?'no coldre':'na '+x.onde):x.montaria?NA_MONTARIA:x.mochila||tipoArma(x)==='explosivo'?'na mochila'+(x.esp?', '+linhasTxt(x.esp):''):x.segura?SEGURANDO:`sempre em mãos, ${semLugar(x.nome)}${x.esp?', ocupa '+linhasTxt(x.esp):''}`;
 const parrudo=()=>2*todasHabs().filter(h=>h==='Parrudeza').length;
 
 const acoesTxt=q=>`${q} ${q>1?'Ações':'Ação'}`;
@@ -276,7 +303,7 @@ function listar(id,lista){
     }
     const r=linhaContador(g.nome,info);r.qtd.textContent=g.qtd;
     r.menos.onclick=()=>tirar(lista,igual);r.menos.disabled=!lista.some(x=>igual(x)&&podeDevolver(x));
-    r.mais.onclick=()=>{const{g,...x}=[...lista].reverse().find(igual),t=tabela(x.nome);querComprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
+    r.mais.onclick=()=>{const{g,c,...x}=[...lista].reverse().find(igual),t=tabela(x.nome);querComprar(lista,{...x,preco:t==null||ESPECIAIS.includes(x.nome)?x.preco:precoHoje(x.nome,t)})};
     // caixa de munição já aberta: não se compra outra pela metade
     r.mais.disabled=!ehArma&&caixaAberta(g.nome);
     $(id).append(r.l);
@@ -388,7 +415,7 @@ function impedeCompra(lista,x,cidade){
     if(lista===itens&&itens.length+(x.n||1)>MAX_ITENS)return['Itens demais',`A ficha guarda até ${MAX_ITENS} itens${mais}. Use ou venda algum antes.`];
     if(lista===armas&&armas.length+(x.n||1)>MAX_ARMAS)return['Armas demais',`A ficha guarda até ${MAX_ARMAS} armas${mais}.`];
     const antes=ocupadoCheio();por(lista,x);
-    if(ocupadoCheio()>10.001&&ocupadoCheio()>antes)return['Não há espaço na mochila',`Ela tem 10 linhas${mais}. Tire algo ou compre um coldre, um cinturão ou uma bandoleira.`];
+    if(ocupadoCheio()>10.001&&ocupadoCheio()>antes)return['Não há espaço na mochila',`Ela tem 10 linhas${mais}. Tire algo${semMont||etapa!==6?'':', passe para a montaria'} ou compre um coldre, um cinturão ou uma bandoleira.`];
   }finally{armas.length=qa;itens.length=qi;animais.length=qm}
   return null;
 }

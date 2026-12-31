@@ -50,6 +50,8 @@ function descontar(x,arma,sit,penas){
   return x;
 }
 
+// revólveres do livro (pág. 58). O Gatilho furioso pede bater no cão até descarregar, e a Derringer é de manga
+const REVOLVERES=['Revólver','Magnum de cano alongado','Derringer'];
 // Contas do ataque (pág. 81, 86 e 87). O dano do soco, 1 de Dor, foi decidido pela mesa
 const DESARMADO='Bater desarmado';
 const danoDaArma=nome=>nome===DESARMADO?'1 Dor':ARMAS.find(x=>x.nome===nome)?.dano||'';
@@ -67,12 +69,14 @@ function lerDano(t){
 function contaAtaque(nome,dano,{viol=0,fis=0,nivel=1,habs=[]}){
   const tem=h=>habs.includes(h),mais=nivel>=6?3:nivel>=3?2:1,modos=lerDano(dano),dicas=[],confirmar=[];
   const somar=q=>modos.forEach(x=>{x.dor+=q});
-  if(nome==='Revólver'&&tem('Dedo quente')){viol++;dicas.push('Dedo quente: +1 no teste, já somado.');confirmar.push({hab:'Dedo quente',pergunta:'O alvo está sem cobertura?',vida:mais})}
+  if(REVOLVERES.includes(nome)&&tem('Dedo quente')){viol++;dicas.push('Dedo quente: +1 no teste, já somado.');confirmar.push({hab:'Dedo quente',pergunta:'O alvo está sem cobertura?',vida:mais})}
   if((nome==='Fuzil'||nome==='Arco e flecha')&&tem('Zói de gavião')){viol++;dicas.push('Zói de gavião: +1 no teste, já somado.');confirmar.push({hab:'Zói de gavião',pergunta:'Está distante o suficiente ou em posição vantajosa?',vida:mais})}
   if(['Faca','Faca de caça','Navalha','Derringer'].includes(nome)&&tem('Ataque sacana'))confirmar.push({hab:'Ataque sacana',pergunta:'Pegou o alvo de surpresa, com a arma escondida?',vida:mais});
   if(['Faca','Lança','Machadinha'].includes(nome)&&tem('Armas da natureza')&&fis>0)confirmar.push({hab:'Armas da natureza',pergunta:'A arma é rústica?',vida:fis});
   if(nome===DESARMADO&&tem('Marretada')&&fis>0){somar(fis);dicas.push(`Marretada: +${fis} de Dor, já somado.`)}
   if(naMao(nome)&&tem('Fúria dos aflitos')){somar(3);dicas.push('Fúria dos aflitos: +3 de Dor, já somado.')}
+  if(nome===AUTOMATICA)dicas.push('Pistola automática: cada Ação dá 2 tiros.');
+  if(nome===CARABINA)dicas.push('Carabina de repetição: a primeira Ação do turno pode dar 1 tiro a mais, com −1 no teste.');
   if(nome==='Zarabatana')dicas.push('O veneno do dardo age à parte: veja com o Juiz.');
   const bomba=ehBomba(nome);
   if(bomba)dicas.push('Se errar, não explode. Com 1 no dado, explode na mão. Proteção não segura explosão, e ela pega todos a até 1,5 m, com o mesmo dano.');
@@ -92,16 +96,23 @@ const faltaBomba=r=>`Bomba gasta ${somaGastos(gastoBomba(r))}, e não restam nes
 // golpe corpo a corpo em quem não está ao lado: avisa, e quem decide é o Juiz
 const longeDemais=(arma,alvo)=>naMao(arma)&&alvo?.quadros>1?`${alvo.nome} está a ${metros(alvo.quadros)}: golpe corpo a corpo só alcança quem está ao lado (1,5 m).`:'';
 const usouMov=gasto=>gasto==='mov';
+// Tiro a mais que não gasta nada (pág. 58): a pistola automática dá 1 em cada Ação, e a carabina, 1 só na primeira Ação do turno
+const AUTOMATICA='Pistola automática',CARABINA='Carabina de repetição',ehLivre=gasto=>gasto==='livre';
 // tira de r (acoes, mov) um ataque pago
-const gastarUm=(r,gasto)=>{usouMov(gasto)?r.mov--:r.acoes--};
+const gastarUm=(r,gasto)=>{if(ehLivre(gasto))return;usouMov(gasto)?r.mov--:r.acoes--};
 // Com o que pagar cada um de q ataques seguidos. prefere: 'acao' ou 'mov', gasto antes sempre que der. Vem menor que q se não der para tudo
-function planejar(arma,q,r,prefere){
-  const s={...r},l=[];
-  while(l.length<q){const f=pagarCom(arma,s);if(!f.length)break;const g=f.includes(prefere)?prefere:f[0];l.push(g);gastarUm(s,g)}
+// par: com uma arma em cada mão, a Ação paga o tiro de cada uma antes dos tiros a mais
+function planejar(arma,q,r,prefere,par){
+  const s={...r},l=[];let livres=0;
+  while(l.length<q){
+    if(livres&&!(par&&l.length%4<2)){l.push('livre');livres--;continue}
+    if(arma===AUTOMATICA||arma===CARABINA&&r.primeira&&!l.length)livres++;
+    const f=pagarCom(arma,s);if(!f.length)break;const g=f.includes(prefere)?prefere:f[0];l.push(g);gastarUm(s,g);
+  }
   return l;
 }
 // Gatilho furioso: tiros de 2 em 2, e quem atira escolhe se cada um gasta Ação ou Movimento. Sem escolha, 1 de cada, como no livro
-const podeGatilho=(arma,habs)=>arma==='Revólver'&&!!habs?.includes(GATILHO);
+const podeGatilho=(arma,habs)=>REVOLVERES.slice(0,2).includes(arma)&&!!habs?.includes(GATILHO);
 function planoGatilho(q,r,escolhas=[]){
   const s={acao:r.acoes,mov:r.mov};
   return Array.from({length:q},(_,i)=>{let g=escolhas[i]||(i%2?'mov':'acao');if(s[g]<1)g=g==='mov'?'acao':'mov';s[g]--;return g});
@@ -113,19 +124,19 @@ const danoQuebra=nivel=>nivel>=6?{vida:2,dor:3}:nivel>=3?{vida:1,dor:2}:{vida:1,
 // por que não dá para usar a habilidade com o que resta na rodada, ou ''
 const faltaHab=(hab,r)=>hab===GATILHO?(r.acoes+r.mov<2?`${GATILHO} precisa de 2 Ações ou Movimentos, e não restam nesta rodada.`:''):r.acoes<1||r.mov<1?`${QUEBRA} gasta 1 Ação e 1 Movimento, e não restam nesta rodada.`:'';
 // dá para pagar esses gastos com o que resta?
-const cabeNoResto=(l,r)=>{const mov=l.filter(usouMov).length;return mov<=r.mov&&l.length-mov<=r.acoes};
+const cabeNoResto=(l,r)=>{const mov=l.filter(usouMov).length;return mov<=r.mov&&l.length-mov-l.filter(ehLivre).length<=r.acoes};
 const quantos=(q,um,varios)=>`${q} ${q===1?um:varios}`;
 // "2 Ações e 1 Movimento"
 function somaGastos(l){
-  const mov=l.filter(usouMov).length,acao=l.length-mov;
+  const mov=l.filter(usouMov).length,acao=l.length-mov-l.filter(ehLivre).length;
   return[acao&&quantos(acao,'Ação','Ações'),mov&&quantos(mov,'Movimento','Movimentos')].filter(Boolean).join(' e ');
 }
 // por: a habilidade que deixa gastar Movimento
 function textoGasto(l,por,acoes,mov){
   const agora=([tem,max])=>`${tem===1?'resta 1':'restam '+tem} de ${max}`;
   if(l.length===1)return usouMov(l[0])?`Gasta 1 Movimento, por ${por}. Agora ${agora(mov)}.`:`Gasta 1 Ação. Agora ${agora(acoes)}.`;
-  const comMov=l.some(usouMov);
-  return`Gasta ${somaGastos(l)}${comMov&&por?`, por ${por}`:''}. Agora ${agora(acoes)} Ações${comMov?` e ${agora(mov)} Movimentos`:''}.`;
+  const comMov=l.some(usouMov),livres=l.filter(ehLivre).length;
+  return`Gasta ${somaGastos(l)}${comMov&&por?`, por ${por}`:''}${livres?`, com ${quantos(livres,'tiro','tiros')} a mais de graça`:''}. Agora ${agora(acoes)} Ações${comMov?` e ${agora(mov)} Movimentos`:''}.`;
 }
 const danoTxt=r=>[r.vida&&r.vida+' de Vida',r.dor&&r.dor+' de Dor'].filter(Boolean).join(' e ')||'nenhum dano';
 const somaDano=l=>l.reduce((t,g)=>({vida:t.vida+g.vida,dor:t.dor+g.dor}),{vida:0,dor:0});
@@ -152,7 +163,7 @@ function abrirAtaque(x){
     if(e.quebra)return 1;
     if(e.gatilho)return Math.min(20,maxGatilho());
     const r=x.recursos?.(e.arma),b=x.balas?.(e.arma);
-    if(x.par)return Math.max(2,Math.floor(Math.min(r?planejar(e.arma,MAX_ATAQUES,r).length:MAX_ATAQUES,b)/2)*2);
+    if(x.par)return Math.max(2,Math.floor(Math.min(r?planejar(e.arma,MAX_ATAQUES,r,undefined,true).length:MAX_ATAQUES,b)/2)*2);
     return x.conta(e.arma).semProt?1:Math.max(1,Math.min(r?planejar(e.arma,20,r).length:MAX_ATAQUES,b??20));
   };
   // os erros ficam como estão, e o que mudar entra ou sai dos acertos
@@ -255,8 +266,10 @@ function abrirAtaque(x){
       if(x.par)g.append(peca('small',e.q>2?`São ${e.q/2} tiros de cada arma.`:'É 1 tiro de cada arma.'));
       corpo.append(g);
     }
+    // a carabina dá o tiro a mais com −1, só nele
+    const comMenos=e.arma===CARABINA&&varios&&!impede&&recursos?.primeira;
     const precisa=na&&Math.max(2,na-c.viol),dado=varios?'em cada dado':'no dado';
-    corpo.append(peca('p',`Role ${varios?`${e.q} dados, cada um 1d6`:'1d6'} ${maisMenos(c.viol,' ')}${na?`. ${c.na?`O teste pede ${na}`:`A Defesa é ${na}`}: ${precisa>6?`com ${c.viol<0?'essa penalidade':'esse bônus'}, nem o 6 alcança`:`acerta com ${precisa} ou mais ${dado}`}`:' contra a Defesa do alvo'}. Tirar 1 é sempre falha.`,'conta'));
+    corpo.append(peca('p',`Role ${varios?`${e.q} dados, cada um 1d6`:'1d6'} ${maisMenos(c.viol,' ')}${na?`. ${c.na?`O teste pede ${na}`:`A Defesa é ${na}`}: ${precisa>6?`com ${c.viol<0?'essa penalidade':'esse bônus'}, nem o 6 alcança`:`acerta com ${precisa} ou mais ${dado}`}`:' contra a Defesa do alvo'}.${comMenos?` O tiro a mais tem −1${na?`: nele, ${na-c.viol+1>6?'nem o 6 alcança':`só com ${Math.max(2,na-c.viol+1)} ou mais`}`:''}.`:''} Tirar 1 é sempre falha.`,'conta'));
     if(k){
       corpo.append(peca('h3',!varios?'Dano se acertar':k>1?'Dano de cada acerto':'Dano do acerto'));
       if(e.juntos)corpo.append(linhaDano(e.dano,'',(t,q)=>{e.dano[t]+=q;e.golpes.forEach(g=>{g[t]=e.dano[t]})}));
@@ -275,7 +288,7 @@ function abrirAtaque(x){
     if(e.quebra){if(!impede)planos.push({v:'quebra',l:GASTO_QUEBRA,t:somaGastos(GASTO_QUEBRA)})}
     else if(e.gatilho){if(!impede){const l=planoGatilho(e.q,recursos||LIVRE,e.escolhas);planos.push({v:'gatilho',l,t:somaGastos(l)})}}
     else if(recursos&&c.semProt){if(!impede){const l=gastoBomba(recursos);planos.push({v:'bomba',l,t:somaGastos(l)})}}
-    else if(recursos&&!impede)[undefined,'acao','mov'].forEach(p=>{const l=planejar(e.arma,e.q,recursos,p),t=somaGastos(l);if(l.length&&!planos.some(y=>y.t===t))planos.push({v:p||(l.length===1?l[0]:'auto'),l,t})});
+    else if(recursos&&!impede)[undefined,'acao','mov'].forEach(p=>{const l=planejar(e.arma,e.q,recursos,p,x.par),t=somaGastos(l);if(l.length&&!planos.some(y=>y.t===t))planos.push({v:p||(l.length===1?l[0]:'auto'),l,t})});
     const plano=planos.find(y=>y.v===e.prefere)||planos[0];
     if(planos.length>1)corpo.append(escolher('O que gastar',[['',planos.map(y=>[y.v,y.t])]],plano.v,v=>{e.prefere=v}));
     const nota=typeof x.nota==='function'?plano&&x.nota(e.arma,plano.l,usando()||(c.semProt?'':PUNHOS)):x.nota;
@@ -312,5 +325,8 @@ function desempacotar(x){
   if(['imobilizar','machucar'].includes(x.quebra))return{golpes:x.acertou?[golpe(x.vida,x.dor)]:[],erros:x.acertou?0:1,gastos:GASTO_QUEBRA,quebra:x.quebra};
   if(!Array.isArray(x.golpes))return{golpes:x.acertou?[golpe(x.vida,x.dor)]:[],erros:x.acertou?0:1,gastos:ehBomba(String(x.arma||''))?['acao','mov']:[usouMov(x.gasto)?'mov':'acao']};
   const golpes=x.golpes.slice(0,20).map(g=>golpe(g?.[0],g?.[1])),erros=Math.min(20-golpes.length,n(x.erros));
-  return{golpes,erros,gastos:Array.from({length:golpes.length+erros},(_,i)=>usouMov(x.gastos?.[i])?'mov':'acao')};
+  const q=golpes.length+erros,v=i=>x.gastos?.[i];
+  // tiro a mais só vale para quem tem o poder, e nunca mais do que as Ações pagas
+  let livres=x.arma===AUTOMATICA?Math.floor(q/2):x.arma===CARABINA?1:0;
+  return{golpes,erros,gastos:Array.from({length:q},(_,i)=>usouMov(v(i))?'mov':i&&ehLivre(v(i))&&livres-->0?'livre':'acao')};
 }

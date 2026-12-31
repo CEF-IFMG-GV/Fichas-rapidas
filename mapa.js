@@ -35,12 +35,12 @@ function perguntarPostura({c,m}){
   const{d,corpo}=janela('cobertura',`${m.nome}: qual cobertura?`);
   corpo.append(peca('p','Metade do corpo é cobertura parcial. O corpo todo é cobertura completa, com −1 para atirar.'),...botoesPostura(c,m,()=>d.close()));
 }
-// Desconta o que o boneco andou: Movimentos do jogador ou Ações do NPC. m.sobra é o quadro que ficou pago quando ele andou só 1 dos 2 do Movimento
+// Desconta o que o boneco andou: Movimentos do jogador ou Ações do NPC. m.sobra são os quadros que ficaram pagos quando ele não usou o Movimento inteiro
 function descontarPasso({c,m},q,cobertura){
-  const npc=c.tipo==='npc',falta=q-(m.sobra||0),custo=custoDoPasso(q,m.sobra||0,cobertura),tinha=npc?acoesDe(c,m):movDe(c,m),max=npc?acoesMax(c,m):movMax(c);
+  const npc=c.tipo==='npc',por=porMovimento(nuvem.montado(c,m)),custo=custoDoPasso(q,m.sobra||0,cobertura,por),tinha=npc?acoesDe(c,m):movDe(c,m),max=npc?acoesMax(c,m):movMax(c);
   const nome=k=>npc?plural(k,'Ação','Ações'):plural(k,'Movimento','Movimentos');
   (npc?gastarAcoes:gastarMov)(c,m,custo);
-  m.sobra=custo>tinha?0:falta>0?falta%2:-falta;
+  m.sobra=custo>tinha?0:sobraDoPasso(q,m.sobra||0,custo-cobertura,por);
   if(!custo)return'já estava pago no passo anterior.';
   if(custo>tinha)return`precisava de ${nome(custo)} e só tinha ${tinha}. Se não valeu, toque em Desfazer.`;
   return`gastou ${nome(custo)}, ${tinha-custo===1?'resta':'restam'} ${tinha-custo} de ${max}.`;
@@ -62,7 +62,7 @@ function andar(o,x,y){
   if(!mesa.rodada||o.m.morto)return'';
   // o Juiz pode pôr alguém onde não há caminho: vale a distância em linha reta
   const q=caminhoDe(antes)(x,y)??quadrosEntre(antes,[x,y]);
-  return`${o.m.nome} andou ${metros(q)}${cobria?', saiu da cobertura':''}${cobre?` e ficou${onde}`:''}: ${descontarPasso(o,q,(cobria?1:0)+(cobre?1:0))}${imobilizado(o.m)?` ${o.m.nome} está imobilizado: se não foi alguém que o arrastou, toque em Desfazer.`:''}`;
+  return`${o.m.nome} andou ${metros(q)}${nuvem.montado(o.c,o.m)?' montado':''}${cobria?', saiu da cobertura':''}${cobre?` e ficou${onde}`:''}: ${descontarPasso(o,q,(cobria?1:0)+(cobre?1:0))}${imobilizado(o.m)?` ${o.m.nome} está imobilizado: se não foi alguém que o arrastou, toque em Desfazer.`:''}`;
 }
 // o jogador andou pela ficha dele: confere tudo de novo, porque a mesa pode ter mudado no caminho
 function passoDaFicha(c,vai){
@@ -74,7 +74,7 @@ function passoDaFicha(c,vai){
   const la=ocupante(...vai,o.k),q=caminhoDe(p)(...vai);
   if(la)return nao(`${la.m.nome} já está nesse quadro`);
   if(q==null)return nao('não há caminho até lá');
-  if(custoDoPasso(q,m.sobra||0,ehCobertura(tipoEm(...p))+ehCobertura(tipoEm(...vai)))>movDe(c,m))return nao('não tinha Movimentos para isso');
+  if(custoDoPasso(q,m.sobra||0,ehCobertura(tipoEm(...p))+ehCobertura(tipoEm(...vai)),porMovimento(nuvem.montado(c,m)))>movDe(c,m))return nao('não tinha Movimentos para isso');
   return andar(o,...vai);
 }
 function porNoMapa(o,x,y){
@@ -179,6 +179,7 @@ function desenhaBoneco(o,s){
   const b=noQuadro(el('button',s.get(k),`boneco ${c.tipo==='npc'?'npc':'jogador'}${k===escolhido?' escolhido':''}${mesa.vez===c.id?' vez':''}${m.morto||caido?' caido':''}`),...lugar(m),tamanhoMapa());
   b.type='button';b.dataset.k=k;b.title=m.nome;b.setAttribute('aria-label','Boneco de '+m.nome);b.setAttribute('aria-pressed',k===escolhido);
   if(m.sit&&!m.morto)b.append(el('small',['','+1','+2','!'][m.sit]));
+  if(nuvem.montado(c,m)){b.append(marcaMontado());b.setAttribute('aria-label',`Boneco de ${m.nome}, montado`)}
   return b;
 }
 function desenhaEscolhido(o){
@@ -192,6 +193,7 @@ function desenhaEscolhido(o){
     SITUACAO.forEach((t,i)=>s.add(new Option(`Defesa ${defesa(c,m,i)}: ${t}`,i)));
     s.value=m.sit;s.onchange=()=>mudar(()=>{m.sit=+s.value});d.append(s);
     if(mesa.rodada)d.append(c.tipo==='npc'?medidor(c,m,'Ações',acoesMax(c,m),acoesMax(c,m)-acoesDe(c,m),gastarAcoes):medidor(c,m,'Movimentos',movMax(c),movMax(c)-movDe(c,m),gastarMov));
+    if(podeMontar(c))d.append(botaoMontar(c,m));
     const longe=todosMapa().filter(x=>x.c.tipo!==c.tipo&&!x.m.morto&&lugar(x.m)).map(x=>({n:x.m.nome,q:quadrosEntre(p,lugar(x.m))})).sort((x,y)=>x.q-y.q);
     if(longe.length)d.append(el('p',`Distância: ${longe.map(x=>`${x.n} a ${metros(x.q)}`).join(', ')}.`));
   }

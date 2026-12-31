@@ -12,15 +12,15 @@ function acharFicha(id){
 function desenhaFicha({p,jogador}){
   const lista=v=>Array.isArray(v)?v:[],txt=(v,max)=>String(v||'').slice(0,max),num=v=>Math.max(0,+v||0);
   const c=lerPersonagem(p),e=efetivo(),uso=nuvem.uso(p.id),vest=lerProtecao(c.prot);
-  let resto=3;mont.forEach((_,i)=>{mont[i]=Math.min(resto,num(Math.floor(lista(p.mont)[i])));resto-=mont[i]});fid=lerFid(p.fid);
-  armas.splice(0,armas.length,...lista(p.armas).slice(0,20).map(x=>({nome:txt(x?.nome,40),preco:num(x?.preco),dano:txt(x?.dano,30),...(x?.g&&{g:x.g===2?2:1})})));
-  itens.splice(0,itens.length,...lista(p.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x?.nome,90),preco:num(x?.preco),esp:num(x?.esp)})));
+  let resto=3;mont.forEach((_,i)=>{mont[i]=Math.min(resto,num(Math.floor(lista(p.mont)[i])));resto-=mont[i]});fid=lerFid(p.fid);semMont=p.semMont===true||!('mont' in p);
+  armas.splice(0,armas.length,...lista(p.armas).slice(0,20).map(x=>({nome:txt(x?.nome,40),preco:num(x?.preco),dano:txt(x?.dano,30),...(x?.c?{c:1}:x?.g&&{g:x.g===2?2:1})})));
+  itens.splice(0,itens.length,...lista(p.itens).slice(0,MAX_ITENS).map(x=>({nome:txt(x?.nome,90),preco:num(x?.preco),esp:num(x?.esp),...(x?.c&&{c:1})})));
   animais.splice(0,animais.length,...lista(p.animais).filter(x=>ANIMAIS.includes(x?.nome)).map(x=>({nome:x.nome,preco:num(x.preco),esp:0})));
   ganho=Math.min(1e6,Math.max(-1e6,+p.ganho||0));
   const corpo=[],por=(titulo,...linhas)=>corpo.push(el('h3',titulo),...linhas.map(x=>typeof x==='string'?el('p',x):x));
   const pontos=(nomes,v)=>{const d=el('div',null,'pontos');nomes.forEach((x,i)=>{const s=el('span',x+' ');s.append(el('b',comMenos(v[i])));d.append(s)});return d};
   corpo.push(el('p',`${jogador?`De ${jogador}. `:''}Nível ${e.nivel}. É a última versão que o jogador salvou.`));
-  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${uso.montaria&&!p.semMont?` A montaria perdeu ${uso.montaria} de Vida.`:''}`]:[]),...(c.nota?[c.nota]:[]),...(vest?[`Vestindo ${vest.nome}: ${c.gp<vest.limite?`reduz ${vest.reduz} de cada tiro ou golpe e aguenta mais ${vest.limite-c.gp}`:'quebrada, não segura mais dano'}. ${vest.pena}, já descontado.`]:[]));
+  por('Em combate',pontos(['Vida','Defesa','Movimentos','Ações'],[c.vida,c.defesa,c.mov,c.acoes]),...(uso?[`Marcado pelo jogador agora: ${textoMarcas(uso,c.vida)}.${(uso.montaria||uso.mdor)&&!p.semMont?` A montaria ${[uso.montaria&&`perdeu ${uso.montaria} de Vida`,uso.mdor&&`está com ${uso.mdor} de 6 de Dor`].filter(Boolean).join(' e ')}.`:''}`]:[]),...(c.nota?[c.nota]:[]),...(vest?[`Vestindo ${vest.nome}: ${c.gp<vest.limite?`reduz ${vest.reduz} de cada tiro ou golpe e aguenta mais ${vest.limite-c.gp}`:'quebrada, não segura mais dano'}. ${vest.pena}, já descontado.`]:[]));
   por('Atributos',pontos(NOMES_ATR,e.a));
   por('Antecedentes',pontos(NOMES_ANT,e.n));
   if(perm.length)por('Mudanças permanentes',...permJuntas().map(x=>textoPerm(x,NOMES_ATR,NOMES_ANT)));
@@ -29,9 +29,10 @@ function desenhaFicha({p,jogador}){
     d.append(el('summary',v>1?`${h} (${v} vezes)`:h),el('p',HAB.find(x=>x[0]===h)[1]));return d;
   }):['Nenhuma ainda.']));
   por('Armas',...(armas.length?agrupar(alocar(),porLugar).map(x=>`${comQtd(x)}: ${x.dano||'—'} (${ondeTxt(x)})`):['Nenhuma.']));
-  const guardados=agrupar(alocarItens(),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
+  const levando=[...agrupar(alocarItens().filter(x=>x.onde===NA_MONTARIA),x=>x.nome),...agrupar(armas.filter(x=>x.c),x=>x.nome)].map(comQtd).join(', ');
+  const guardados=agrupar(alocarItens().filter(x=>x.onde!==NA_MONTARIA),x=>x.nome+'|'+x.onde).map(x=>comQtd(x)+(x.onde?` (${x.onde})`:''));
   por('Itens',guardados.length?guardados.join(', ')+'.':'Nenhum.',`Dinheiro: ${din(sobraGrana())}. Mochila: ${espTxt(ocupado())} de 10 linhas.`);
-  por('Montaria',p.semMont===true?'Nenhuma.':`${txt(p.mnome,24)||'Sem nome'}: Potência ${montAgora()[0]}, Resistência ${montAgora()[1]}, Vida ${vidaDaMontaria()}. Fidelidade ${fid.n} de 5.`,...(animais.length?[`Comprada na loja, ainda sem nome e pontos: ${agrupar(animais,x=>x.nome).map(comQtd).join(', ')}.`]:[]));
+  por('Montaria',semMont?'Nenhuma.':`${txt(p.mnome,24)||'Sem nome'}: Potência ${montAgora()[0]}, Resistência ${montAgora()[1]}, Vida ${vidaDaMontaria()}. Fidelidade ${fid.n} de 5.`,...(semMont?levando?[`Estava com ela: ${levando}.`]:[]:[`Carga: ${levando||'nada'}. ${cargaTxt()}.`]),...(animais.length?[`Comprada na loja, ainda sem nome e pontos: ${agrupar(animais,x=>x.nome).map(comQtd).join(', ')}.`]:[]));
   const t=conferirTrilha(p.trilha);
   if(t){
     const ol=el('ol');t.passos.forEach((r,i)=>ol.append(el('li',(r?preenchido(r,t.lac):'Ainda não escolhido')+(t.feito[i]?' (cumprido)':''))));
@@ -67,7 +68,7 @@ function desenhaMarcas(){
       const cabe=BALAS[arma],guardadas=balasGuardadas(municaoDe(arma),f.p.itens||[]),duas=nuvem.uso(c.ref)?.duas||[],guardada=naMochila(arma,f.p.armas,f.p.itens||[]);
       balasDoJogador(c,arma).forEach((q,i,l)=>{
         const nome=arma+(l.length>1?' '+(i+1):''),naMaoDele=duas.includes(arma+'|'+i),x=el('div',null,'arma');
-        x.append(el('b',`${nome}: ${q} de ${contarBalas(cabe)}`),...(guardada[i]?[el('small','Na mochila: para usar no combate, o jogador troca na ficha dele e gasta 1 Ação.')]:naMaoDele?[el('small','Em uso, com uma arma em cada mão.')]:[]),pipsBala(`${nome} de ${c.nome}`,q,cabe),el('small',`Munição guardada: ${contarBalas(guardadas)} de ${municaoDe(arma)}.`));d.append(x);
+        x.append(el('b',`${nome}: ${q} de ${contarBalas(cabe)}`),...(guardada[i]?[el('small',`${(f.p.armas||[]).filter(x=>x?.nome===arma)[i]?.c?'Na montaria':'Na mochila'}: para usar no combate, o jogador pega na ficha dele e gasta ${ACOES_PEGAR} Ações.`)]:naMaoDele?[el('small','Em uso, com uma arma em cada mão.')]:[]),pipsBala(`${nome} de ${c.nome}`,q,cabe),el('small',`Munição guardada: ${contarBalas(guardadas)} de ${municaoDe(arma)}.`));d.append(x);
       });
     });
   });

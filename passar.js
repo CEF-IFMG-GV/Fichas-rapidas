@@ -50,7 +50,7 @@ function acertarPasses(){
       recebidos=recebidos.map(x=>saem.includes(x)?{id:x.id}:x);
       if(frases.length)gastoDoJuiz={ficha:atual,texto:frases.join(' ')};
     });
-    if(marcas||semCavalo)marcar({...marcas,...(semCavalo&&{montaria:0})});
+    if(marcas||semCavalo)marcar({...marcas,...(semCavalo&&SEM_MARCAS)});
   }
   // o pedido se perdeu no caminho ou está velho demais para a Mesa aceitar: manda de novo, com o mesmo id
   if(compras){const l=nuvem.ataques();passando.forEach(x=>{if(!l.some(y=>y.id===x.id&&y.q>Date.now()-SEIS_DIAS))mandarPasse(x)})}
@@ -60,13 +60,13 @@ function coisasDePassar(){
   const postas=alocar(),l=armas.flatMap((x,i)=>{
     if(ehBomba(x.nome))return[];
     const cabe=BALAS[x.nome],k=armas.slice(0,i).filter(y=>y.nome===x.nome).length,gastas=cabe?entre(usoAtual().tiros[x.nome]?.[k],cabe):0;
-    return[{x,lista:armas,chave:'a|'+i+'|'+x.nome,nome:`${nomeDaArma(i)} (${[cabe&&`${cabe-gastas} de ${contarBalas(cabe)}`,postas[i].mochila?'na mochila':emMaos(postas[i])?'em mãos':ondeTxt(postas[i])].filter(Boolean).join(', ')})`,qtd:1,dados:{arma:1,dano:x.dano,gastas}}];
+    return[{x,lista:armas,chave:'a|'+i+'|'+x.nome,nome:`${nomeDaArma(i)} (${[cabe&&`${cabe-gastas} de ${contarBalas(cabe)}`,postas[i].montaria?NA_MONTARIA:postas[i].mochila?'na mochila':emMaos(postas[i])?'em mãos':ondeTxt(postas[i])].filter(Boolean).join(', ')})`,qtd:1,dados:{arma:1,dano:x.dano,gastas}}];
   });
-  const grupos=(lista,pode)=>agrupar(lista.filter(pode)).map(x=>({x,lista,chave:'i|'+x.nome+'|'+x.preco+'|'+x.esp,nome:comQtd(x),qtd:x.qtd,dados:lista===armas?{arma:1,dano:x.dano}:{esp:x.esp,gp:x.qtd===1&&prot?.gastos?.[x.nome]||0}}));
+  const grupos=(lista,pode)=>agrupar(lista.filter(pode),x=>chaveDe(x)+'|'+x.esp).map(x=>({x,lista,chave:'i|'+chaveDe(x)+'|'+x.esp,nome:comQtd(x)+(x.c?` (${NA_MONTARIA})`:''),qtd:x.qtd,dados:lista===armas?{arma:1,dano:x.dano}:{esp:x.esp,gp:x.qtd===1&&prot?.gastos?.[x.nome]||0}}));
   return[...l,...grupos(armas,x=>ehBomba(x.nome)),...grupos(itens,()=>true)];
 }
 function mandarPara(c,p,n){
-  const igual=y=>y.nome===c.x.nome&&y.preco===c.x.preco&&y.esp===c.x.esp,arma=c.lista===armas&&!ehBomba(c.x.nome),i=arma?armas.indexOf(c.x):-1;
+  const igual=y=>y.nome===c.x.nome&&y.preco===c.x.preco&&y.esp===c.x.esp&&!y.c===!c.x.c,arma=c.lista===armas&&!ehBomba(c.x.nome),i=arma?armas.indexOf(c.x):-1;
   if(arma?i<0:c.lista.filter(igual).length<n)return'A ficha mudou. Tente de novo.';
   const x=lerPassado({nome:c.x.nome,preco:c.x.preco,n,...c.dados}),marcas=arma&&semArma(i),y={id:novoId(),para:p.id,pn:p.n,x},antes=segurando();
   gastoDoJuiz={};

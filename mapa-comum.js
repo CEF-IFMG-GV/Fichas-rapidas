@@ -14,8 +14,12 @@ function caminhos(p,t,parede){
   }
   return(x,y)=>longe.get(x+','+y);
 }
-// 1 Movimento anda 2 quadros, entra em cobertura ou sai dela. sobra: o quadro já pago de um passo anterior na mesma rodada
-const custoDoPasso=(q,sobra,cobertura)=>Math.ceil(Math.max(0,q-sobra)/2)+cobertura;
+// 1 Movimento anda 3 m a pé ou 10 m montado (pág. 50), entra em cobertura ou sai dela. por: quadros em cada Movimento. sobra: o que já foi pago em um passo anterior na mesma rodada
+const A_PE=2,MONTADO=10/1.5,porMovimento=montado=>montado?MONTADO:A_PE;
+const custoDoPasso=(q,sobra,cobertura,por=A_PE)=>Math.ceil(Math.max(0,q-sobra)/por-.001)+cobertura;
+const sobraDoPasso=(q,sobra,movs,por)=>Math.max(0,Math.round((sobra+movs*por-q)*1000)/1000);
+// no boneco de quem está montado
+const marcaMontado=()=>{const s=peca('small','♞\ufe0e','cavalo');s.setAttribute('aria-hidden','true');return s};
 const metros=q=>(q*1.5).toLocaleString('pt-BR')+' m';
 // t é o tamanho do mapa: [colunas, linhas]
 const noQuadro=(e,x,y,t)=>{e.style.left=x*100/t[0]+'%';e.style.top=y*100/t[1]+'%';return e};

@@ -25,6 +25,7 @@ function semMensagem(velha){
       if((pv?.nome||'')!==(p?.nome||''))l.push({t:`${m.nome} ${p?`agora veste ${p.nome}`:'ficou sem proteção'}.`});
       else if(p)de(m.nome,'Proteção',resta(pv),resta(p),k+'prot');
       if((w.sit||0)!==(m.sit||0))l.push({t:`${m.nome}: ${SITUACAO[m.sit||0].split(' (')[0].toLowerCase()}, Defesa ${defesa(c,m)}.`});
+      if(!!w.mt!==!!m.mt&&!dePe(c,m))l.push({t:`${m.nome} caiu da montaria.`});
       w.penas.filter(x=>!m.penas.some(y=>y.i===x.i)).forEach(x=>l.push({t:`${m.nome} não tem mais ${PENAS[x.i][0]}.`}));
       if(!!fichaDe(v,w).liv!==!!fichaDe(c,m).liv)l.push({t:`${m.nome} ${fichaDe(c,m).liv?'agora tem':'não tem mais'} Livramento.`});
     });
