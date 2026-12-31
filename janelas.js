@@ -195,9 +195,12 @@ function abrirAtaque(x){
     const dentro=naArea(),fora=l.filter(y=>!dentro.includes(y)),vs=dentro.map(y=>y.v),nome=y=>y.nome+(y.eu?' (quem jogou)':'');
     corpo.append(peca('h3',`Quem mais está na explosão? (raio de ${metros(RAIO_BOMBA)})`));
     if(dentro.length){
-      const g=peca('div',null,'na-area');
-      g.append(...dentro.map(y=>{const b=liga('✓ '+nome(y),true,()=>{e.area=vs.filter(v=>v!==y.v)});b.dataset.t=y.v;b.setAttribute('aria-label',`Tirar ${y.nome} da explosão`);return b}));
-      corpo.append(g,peca('small','Levam o mesmo dano. Toque em um nome para tirar.'));
+      const g=peca('ul',null,'na-area');
+      g.append(...dentro.map((y,i)=>{
+        const li=peca('li'),b=tecla('✕',()=>{e.area=vs.filter(v=>v!==y.v);desenhar();const l=corpo.querySelectorAll('.na-area button');(l[Math.min(i,l.length-1)]||corpo.querySelector('.pe button'))?.focus({preventScroll:true})},'sec');
+        b.setAttribute('aria-label',`Tirar ${y.nome} da explosão`);li.append(peca('b',nome(y)),b);return li;
+      }));
+      corpo.append(g,peca('small','Levam o mesmo dano. Toque no ✕ para tirar alguém.'));
     }else corpo.append(peca('small',l.some(y=>y.dentro!=null)?'No mapa, ninguém mais está perto o bastante.':'Sem a posição no mapa, escolha aqui quem estava perto.'));
     if(dentro.some(y=>y.eu))corpo.append(peca('p','Atenção: quem jogou também está no raio da explosão.','p'));
     if(fora.length)corpo.append(escolher('Pôr mais alguém',[['',[['','Escolha'],...fora.map(y=>[y.v,nome(y)])]]],'',v=>{if(v)e.area=[...vs,v]}));
