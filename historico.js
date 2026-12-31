@@ -94,10 +94,11 @@ function comNomes(){
   const re=new RegExp(`(?<![\\p{L}\\d])(${nomes.join('|')})(?![\\p{L}\\d])`,'gu');
   return t=>t.split(re).map((x,i)=>i%2?el('b',x):x);
 }
-// um botão só para ir ao fim da lista ou voltar ao começo
+// um botão só para ir ao fim da lista ou voltar ao começo. pontaVolta é o que está escrito nele: o toque faz isso, mesmo se a lista rolou no mesmo instante
+let pontaVolta=false;
 const noFimDaLista=()=>{const j=$('historico');return j.scrollHeight-j.scrollTop-j.clientHeight<40};
-function pontaHistorico(){const j=$('historico'),b=$('historico-ponta');b.hidden=j.scrollHeight<=j.clientHeight+40;b.textContent=noFimDaLista()?'Ver o começo':'Ver as últimas'}
+function pontaHistorico(){const j=$('historico'),b=$('historico-ponta');b.hidden=j.scrollHeight<=j.clientHeight+40;pontaVolta=noFimDaLista();b.textContent=pontaVolta?'Ver o começo':'Ver as últimas'}
 $('historico').addEventListener('scroll',pontaHistorico,{passive:true});
-$('historico-ponta').onclick=()=>{const j=$('historico');j.scrollTop=noFimDaLista()?0:j.scrollHeight};
+$('historico-ponta').onclick=()=>{const j=$('historico');j.scrollTop=pontaVolta?0:j.scrollHeight};
 $('abrir-historico').onclick=()=>{novasDesde=vistoAte;$('historico').showModal();desenhaHistorico();$('historico').scrollTop=0;pontaHistorico()};
 $('historico-fechar').onclick=()=>$('historico').close();

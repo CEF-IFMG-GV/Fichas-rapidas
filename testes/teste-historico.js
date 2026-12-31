@@ -26,8 +26,12 @@ assert.match(await J.locator('.feito').first().textContent(),/Rosa entrou/);asse
 const topo=()=>J.evaluate(()=>$('historico').scrollTop),fim=()=>J.evaluate(()=>{const j=$('historico');return j.scrollHeight-j.scrollTop-j.clientHeight<2});assert(await J.evaluate(()=>$('historico').scrollHeight>$('historico').clientHeight));
 // abre sempre na mais antiga, e o que chega não tira do lugar quem está lendo; o botão leva às últimas, e lá a lista acompanha
 await J.click('#historico-fechar');await J.click('#abrir-historico');assert.equal(await topo(),0);await J.evaluate(()=>desenha());assert.equal(await topo(),0);await foto(J,'h-topo');
-await J.click('text=Ver as últimas');assert(await fim());await J.evaluate(()=>desenha());assert(await fim());await J.waitForFunction(()=>$('historico-ponta').textContent==='Ver o começo');await foto(J,'h-fim');
-await J.click('#historico-ponta');assert.equal(await topo(),0);await J.click('#historico-ponta');
+// toque no lugar, como o de uma pessoa: o click() do Playwright às vezes rola a janela antes de tocar no botão preso embaixo
+const ponta=async()=>{const r=await J.locator('#historico-ponta').boundingBox();await J.touchscreen.tap(r.x+r.width/2,r.y+r.height/2)},escrito=t=>J.waitForFunction(t=>$('historico-ponta').textContent===t,t);
+await escrito('Ver as últimas');await ponta();await J.waitForFunction(()=>$('historico').scrollTop>0);assert(await fim());await J.evaluate(()=>desenha());assert(await fim());await J.waitForFunction(()=>$('historico-ponta').textContent==='Ver o começo');await foto(J,'h-fim');
+await ponta();await escrito('Ver as últimas');assert.equal(await topo(),0);
+// o botão faz o que está escrito nele, mesmo se a lista rolou no mesmo instante do toque
+assert(await J.evaluate(()=>{const j=$('historico');j.scrollTop=j.scrollHeight;$('historico-ponta').click();return j.scrollTop>0}));assert(await fim());
 await J.click('#historico-fechar');assert.equal(await J.textContent('#abrir-historico'),'Histórico');
 // pedido que não vale mais (sem mapa, não há para onde andar) não vira linha
 const quantas=(await linhas()).length;await J.evaluate(({luta})=>receberAtaques([{id:'va1',ref:'heroi11111',luta,vai:[1,1]}]),{luta});assert.equal((await linhas()).length,quantas);await J.evaluate(()=>passado.pop());
