@@ -1,4 +1,4 @@
-// Explosivo pega todos a até 1,5 m (1 quadro) do alvo, na Mesa e pela ficha, com e sem mapa.
+// Explosivo pega todos a até 1,5 m (1 quadro para cada lado, com os cantos) do alvo, na Mesa e pela ficha, com e sem mapa.
 const {chromium,devices}=require('playwright'),assert=require('assert');const U='http://localhost:8081/',S=process.env.FOTOS;
 const D={nome:'Dinamite (unidade)',preco:30,dano:'5 Vida'},h=(id,nome)=>({v:1,id,nome,mnome:'Raio',a:[2,1,0,1],n:[1,1,0,0,0,0,0,2],habs:['Marretada','Livramento'],mont:[1,2],armas:[{nome:'Revólver',preco:25,dano:'1 Vida'},D,D,D],itens:[],evo:[],ensinadas:[],ganho:0,achados:[],etapa:6});
 (async()=>{const b=await chromium.launch(),errs=[];
@@ -21,7 +21,7 @@ assert.deepEqual(await danos(),{...zero,Bandido:5,'Capanga 1':5,'Capanga 2':5});
 assert.equal(await J.locator('#mapa .explosao').count(),6);await J.locator('#mapa').scrollIntoViewIfNeeded();await foto(J,'e-mapa');await desfaz();assert.equal(await J.locator('#mapa .explosao').count(),0);
 // errar não explode; o Juiz tira e põe gente; mudar o alvo refaz a lista
 await doRosa();await bomba();await alvo(J,'Bandido, a 6 m');await J.click('#ataque >> text=Errou');assert.deepEqual(await danos(),zero);await J.click('#desfazer');
-await doRosa();await bomba();await alvo(J,'Capanga 1, a 6 m');assert.deepEqual(await quem(J),['Bandido','Capanga 4']);await alvo(J,'Bandido, a 6 m');await J.click('[aria-label="Tirar Capanga 1 da explosão"]');await J.selectOption('#ataque label:has-text("Pôr mais alguém") select',{label:'Rosa (quem jogou)'});assert.match(await J.textContent('#ataque'),/quem jogou também está no raio/);await J.click('#ataque >> text=Acertou');assert.deepEqual(await danos(),{...zero,Rosa:5,Bandido:5,'Capanga 2':5});await desfaz();
+await doRosa();await bomba();await alvo(J,'Capanga 1, a 6,75 m');assert.deepEqual(await quem(J),['Bandido','Capanga 4']);await alvo(J,'Bandido, a 6 m');await J.click('[aria-label="Tirar Capanga 1 da explosão"]');await J.selectOption('#ataque label:has-text("Pôr mais alguém") select',{label:'Rosa (quem jogou)'});assert.match(await J.textContent('#ataque'),/quem jogou também está no raio/);await J.click('#ataque >> text=Acertou');assert.deepEqual(await danos(),{...zero,Rosa:5,Bandido:5,'Capanga 2':5});await desfaz();
 // pela ficha: a mesma lista, e a Mesa marca em todos
 await A.waitForFunction(()=>armas.length===4&&resta(nuvem.mesaDe(atual).luta).acoes===2);
 const joga=async()=>{await A.click('[aria-label="Usar com Dinamite (unidade)"]');await alvo(A,'Bandido, a 6 m')};

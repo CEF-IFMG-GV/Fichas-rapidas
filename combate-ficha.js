@@ -129,7 +129,7 @@ function verMapa(){
     l.append(peca('span',y.s,'boneco '+(y.npc?'npc':'jogador')),t);lista.append(l);
   });
   const zoom=tecla('',()=>{perto=!perto;ajustarZoom(caixa,zoom,m.t,eu?.p||m.t.map(x=>x/2),true);if(perto)caixa.scrollIntoView({block:'nearest'})},'sec');zoom.id='mapa-zoom';caixa.append(mapa);
-  corpo.append(zoom,caixa,...(!semMont&&eu&&!eu.fora?[blocoMontado(verMapa)]:[]),blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m. +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 3 m (2 quadros), entra em cobertura ou sai dela. Montado (♞\ufe0e), anda 10 m: 6 quadros, ou 13 com 2 Movimentos.'+(m.x?' Em laranja, onde o explosivo pegou.':'')),lista,tecla('Fechar',()=>d.close(),'sec'));
+  corpo.append(zoom,caixa,...(!semMont&&eu&&!eu.fora?[blocoMontado(verMapa)]:[]),blocoPasso(passo),...(possoEscolher(m)&&!indo?[escolherCobertura(luta,eu.sit)]:[]),peca('small','Cada quadro tem 1,5 m, e na diagonal conta 1 e meio (2,25 m). +1 é cobertura parcial e +2 é completa. Onde há os dois, cada um escolhe. 1 Movimento anda 3 m (2 quadros), entra em cobertura ou sai dela. Montado (♞\ufe0e), anda 10 m: 6 quadros, ou 13 com 2 Movimentos.'+(m.x?' Em laranja, onde o explosivo pegou.':'')),lista,tecla('Fechar',()=>d.close(),'sec'));
   ajustarZoom(caixa,zoom,m.t,eu?.p,!onde);if(onde)caixa.scrollTo(...onde);
   d.scrollTop=rola;if(focado)mapa.focus({preventScroll:true});
 }

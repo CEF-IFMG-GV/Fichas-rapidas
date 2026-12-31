@@ -25,7 +25,7 @@ await J.evaluate(()=>document.getElementById('sortear').click());await A.waitFor
 await J.evaluate(()=>mudar(()=>{mesa.lista.forEach(c=>{c.carta=c.nome==='Rosa'?'A♥':'5♣'})}));await J.click('#avancar');await A.waitForSelector('text=/(Ver o|Mover no) mapa/');
 assert(await J.evaluate(()=>document.querySelector('#mapa .vez.escolhido')?.title==='Rosa'));await A.click('text=/(Ver o|Mover no) mapa/');assert.equal(await A.locator('#mapa .boneco').count(),6);await foto(A,'ficha');
 // arrastar, andar e ver na ficha ao vivo
-await arrasta([4,9],[4,8],[6,7]);assert.deepEqual(await m('Rosa'),{em:[6,7],sit:0});assert.match(await aviso(),/Rosa andou 3 m, saiu da cobertura: gastou 2 Movimentos|precisava de 2 Movimentos/);console.log(await aviso());
+await arrasta([4,9],[4,8],[6,7]);assert.deepEqual(await m('Rosa'),{em:[6,7],sit:0});assert.match(await aviso(),/Rosa andou 4,5 m, saiu da cobertura: precisava de 3 Movimentos/);console.log(await aviso());
 await A.waitForFunction(()=>document.querySelector('#mapa-combate .escolhido').style.left==='50%');await arrasta([6,7],[6,5]);assert.match(await aviso(),/parede/);assert.deepEqual((await m('Rosa')).em,[6,7]);
 await arrasta([6,7],[6,12]);assert.match(await aviso(),/Rodrigo já está/);await J.locator('[aria-label="Boneco de Rosa"]').press('ArrowLeft');assert.deepEqual((await m('Rosa')).em,[5,7]);
 await toca(8,3);assert.deepEqual(await m('Rosa'),{em:[8,3],sit:2});await foto(J,'combate');

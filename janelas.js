@@ -94,7 +94,7 @@ const gastoBomba=r=>r.npc?Array(Math.min(2,Math.max(1,r.max))).fill('acao'):['ac
 const podePagar=(arma,r)=>ehBomba(arma)?cabeNoResto(gastoBomba(r),r):pagarCom(arma,r).length>0;
 const faltaBomba=r=>`Bomba gasta ${somaGastos(gastoBomba(r))}, e não restam nesta rodada.`;
 // golpe corpo a corpo em quem não está ao lado: avisa, e quem decide é o Juiz
-const longeDemais=(arma,alvo)=>naMao(arma)&&alvo?.quadros>1?`${alvo.nome} está a ${metros(alvo.quadros)}: golpe corpo a corpo só alcança quem está ao lado (1,5 m).`:'';
+const longeDemais=(arma,alvo)=>naMao(arma)&&alvo?.quadros>DIAGONAL?`${alvo.nome} está a ${metros(alvo.quadros)}: golpe corpo a corpo só alcança quem está em um quadro vizinho.`:'';
 const usouMov=gasto=>gasto==='mov';
 // Tiro a mais que não gasta nada (pág. 58): a pistola automática dá 1 em cada Ação, e a carabina, 1 só na primeira Ação do turno
 const AUTOMATICA='Pistola automática',CARABINA='Carabina de repetição',ehLivre=gasto=>gasto==='livre';

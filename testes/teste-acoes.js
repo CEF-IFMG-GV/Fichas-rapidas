@@ -45,7 +45,7 @@ await caso('3 descarte desfeito pode ser pedido de novo; 7 Defesa e 8 Violência
 })(),(async()=>{
 await caso('5, 11 e 14 caiu, levantou, distância e Livramento',async()=>{const[J,A]=await mesa('ACOESCINCO');
  await J.evaluate(()=>mudar(()=>{eu()[1].em=[0,0];ele()[1].em=[11,13]}));await A.waitForFunction(()=>nuvem.mesaDe(atual).luta.mapa?.b.some(y=>y.p[1]===13));
- await A.click('[aria-label="Atacar com Faca"]');await A.selectOption('#ataque label:has-text("Em quem") select',{index:1});const t=await A.textContent('#ataque');assert.match(t,/Bandido está a 19,5 m: golpe corpo a corpo/);await foto(A,'longe');await A.click('#ataque >> text=Acertou');await aviso(J,'Bandido estava a 19,5 m');
+ await A.click('[aria-label="Atacar com Faca"]');await A.selectOption('#ataque label:has-text("Em quem") select',{index:1});const t=await A.textContent('#ataque');assert.match(t,/Bandido está a 27,75 m: golpe corpo a corpo/);await foto(A,'longe');await A.click('#ataque >> text=Acertou');await aviso(J,'Bandido estava a 27,75 m');
  // com 0 de Vida não ataca: nem abrindo a janela depois de cair, nem com ela já aberta
  await A.click('[aria-label="Atacar com Faca"]');await A.selectOption('#ataque label:has-text("Em quem") select',{index:1});await J.evaluate(()=>mudar(()=>{eu()[1].gastas=0;ferir(...eu(),99)}));await fim(A,'O Juiz marcou: Vida 0');
  const antes=await A.evaluate(()=>nuvem.ataques().length),b=A.locator('#ataque button',{hasText:'Acertou'});if(await b.isEnabled())await b.click();else await A.click('#ataque >> text=Cancelar');assert.equal(await A.evaluate(()=>nuvem.ataques().length),antes);
